@@ -2,7 +2,7 @@
 import { addDays, daysBetween } from '../dates';
 import type { Scheduled } from '../schedule';
 import { earlier, later } from '../schedule/anchors';
-import { isAskingAfter, isAskingIf } from '../schedule/tasks';
+import { isAskingAfter, isAskingIf, isThinning } from '../schedule/tasks';
 import type { Crop, DateWindow, ISODate, Task, TaskState } from '../types';
 import { latestDecisions } from './decisions';
 import { type PlotNames, titleWith } from './names';
@@ -172,11 +172,27 @@ export function shortList(
     return { closing, overdue, today, week, later: [], more: later.length };
   // However much is late, what can be done today is not pushed out by it.
   const mostLate = Math.max(limit - today.length, Math.ceil(limit / 2));
-  const late = overdue.slice(0, isBehind({ overdue }) ? FEW : mostLate);
-  const now = today.slice(0, limit - late.length);
+  const late = firstFew(overdue, isBehind({ overdue }) ? FEW : mostLate, MOST_THINNING);
+  const now = firstFew(today, limit - late.length, MOST_THINNING - late.filter(isToThin).length);
   const soon = week.slice(0, limit - late.length - now.length);
   const more = all - late.length - now.length - soon.length + later.length;
   return { closing, overdue: late, today: now, week: soon, later: [], more };
+}
+
+/** Of the thinning, no more than this many go before other jobs, so that those are seen as well. */
+const MOST_THINNING = 2;
+const isToThin = ({ tasks: [task] }: Job): boolean => isThinning(task);
+
+/**
+ * The first so many, in their order. Thinning is among them if there is any: a row that needs it
+ * looks well, so nobody is reminded by the plants, and by the time that they show it, it is late.
+ */
+function firstFew(jobs: readonly Job[], count: number, mostThinning: number): Job[] {
+  const thinning = jobs.filter(isToThin).slice(0, Math.max(0, mostThinning));
+  const chosen = new Set(
+    [...thinning, ...jobs.filter((job) => !thinning.includes(job))].slice(0, count),
+  );
+  return jobs.filter((job) => chosen.has(job));
 }
 
 /** With so many overdue, somebody has been away, and would rather go through them in one go. */

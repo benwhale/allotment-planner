@@ -266,6 +266,46 @@ describe('the short list', () => {
     expect([many.today.length, many.later, many.more]).toEqual([5, [], 5]);
   });
 
+  it('always has the thinning among the first few, without a longer list', () => {
+    const thin = (n: number, from: string, to: string) => {
+      const plantingId = ['lettuce', 'parsnip', 'leek'][n] ?? '';
+      return task(`${plantingId}:care:thin-the-seedlings`, from, to, { plantingId });
+    };
+    const shown = (tasks: Task[]) => {
+      const { overdue, today: due, week, more } = shortList(day(tasks));
+      return [overdue, due, week].map((l) => l.map((job) => job.id)).concat([[String(more)]]);
+    };
+    const busy = jobs(8, '2027-05-01', '2027-05-20', 'now');
+    const now = (n: number) => busy.slice(0, n).map((t) => t.key);
+    // It runs out after all the others, so it would have come last.
+    expect(shown([...busy, thin(0, '2027-05-10', '2027-05-25')])).toEqual([
+      [],
+      [...now(4), 'lettuce:care:thin-the-seedlings'],
+      [],
+      ['4'],
+    ]);
+    // Three weeks late, behind newer ones.
+    const late = jobs(6, '2027-05-01', '2027-05-10', 'late');
+    expect(shown([...late, ...busy, thin(1, '2027-04-11', '2027-04-21')])).toEqual([
+      ['late 5', 'late 4', 'parsnip:care:thin-the-seedlings'],
+      now(2),
+      [],
+      ['10'],
+    ]);
+    // With a lot to thin there is still room for the rest.
+    const lots = [0, 1, 2].map((n) => thin(n, '2027-05-10', '2027-05-25'));
+    expect(shown([...busy, ...lots])[1]).toEqual([
+      ...now(3),
+      'lettuce:care:thin-the-seedlings',
+      'parsnip:care:thin-the-seedlings',
+    ]);
+    // Two in all, and not two that are late and two more.
+    const lateToThin = [0, 1].map((n) => thin(n, '2027-04-11', '2027-04-21'));
+    const both = shown([...late, ...busy, ...lateToThin, thin(2, '2027-05-10', '2027-05-25')]);
+    expect(both.flat().filter((id) => id.includes(':thin-'))).toHaveLength(2);
+    expect(both[1]).toEqual(now(2));
+  });
+
   it('leaves room for today, however much is late', () => {
     expect(listed(4, 5, 2)).toEqual([3, 2, 0, 6]);
     // So many are gone through in one go, and not one by one.
