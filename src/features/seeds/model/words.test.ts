@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ReplaceLine, Wish } from '@/domain/seeds';
+import { type ReplaceLine, type Wish, wantedTitle } from '@/domain/seeds';
 import type { SeedPacket } from '@/domain/types';
 import { aPacket, cropOf, judged, meta } from './test-packets';
-import {
-  amountsAfter,
-  heldWords,
-  listText,
-  orderWords,
-  packetTitle,
-  planWords,
-  wantedTitle,
-} from './words';
+import { amountsAfter, heldWords, listText, orderWords, packetTitle, planWords } from './words';
 
 describe('a packet in the list', () => {
   it('is named by its crop and its variety, when it has one', () => {

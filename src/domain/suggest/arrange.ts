@@ -19,9 +19,10 @@ import {
 } from '../rotation';
 import { canLiftAll } from '../schedule';
 import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
+import { canShare, type Shared } from './among';
 import { type Con, isAvoided, rotationTerms, sumOf, type Term } from './fits';
 import type { Knowledge } from './knowledge';
-import { cut, isWhole, maskFor, PARTS, type Part } from './parts';
+import { cut, INSIDE, isWhole, maskFor, PARTS, type Part, partOf } from './parts';
 import type { Site, Standing } from './sites';
 import { type Chance, FOR_GOOD, isTogether, type Stay, type Wanted } from './timing';
 import { WEIGHTS } from './weights';
@@ -43,6 +44,8 @@ export interface Settled extends Entry {
   after: Standing | Settled | null;
   /** The day by which it has to be out for another, when that is sooner than it would have been. */
   outBy: ISODate | null;
+  /** It grows among this one, on the same ground. */
+  among: (Shared & { host: Standing | Settled }) | null;
 }
 
 export interface BedPlan {
@@ -56,6 +59,8 @@ export interface Arranger extends Pick<Knowledge, 'wanted' | 'sites' | 'usual'> 
   settle(site: number, entries: readonly Entry[]): BedPlan | null;
   /** The same with one crop more. */
   settleWith(site: number, entries: readonly Entry[], entry: Entry): BedPlan | null;
+  /** The parts of a bed that have a crop in them now that this one can grow among. */
+  sharedParts(site: number, entries: readonly Entry[], crop: number): Part[];
   /** How many arrangements of a bed were worked out so far: the measure of the effort. */
   effort(): number;
 }
@@ -108,13 +113,16 @@ interface Option {
   after: Present | null;
   /** They have to be out sooner for it. */
   hurried: Present[];
+  /** The one that it grows among. */
+  sharing?: { host: Present; shared: Shared };
 }
 
 export function createArranger(
   known: Knowledge,
   { held, chosen, leaning }: ArrangerOptions,
 ): Arranger {
-  const { season, wanted, sites, timing, placeTerms, timeTerms, soilWaits, byStart } = known;
+  const { season, wanted, sites, timing, placeTerms, timeTerms, soilWaits, byStart, isFiller } =
+    known;
 
   /** The best time for a crop, with others in its part of the bed. */
   function optionIn({ crop, part }: Entry, site: number, others: Present[]): Option | null {
@@ -123,12 +131,19 @@ export function createArranger(
     const waits = soilWaits(crop, site);
     const restDays = restAfter((wanted[crop] as Wanted).crop);
     const days = new Set([best.from, ...waits.map((wait) => wait.day)]);
-    if (!isDated) for (const other of others) days.add(other.until).add(other.soonest);
+    const isLast = isFiller(crop);
+    if (!isDated) {
+      for (const other of others) {
+        days.add(other.until);
+        // Nothing is lifted sooner for what only fills the gaps.
+        if (!isLast) days.add(other.soonest);
+      }
+    }
     let found: (Option & { points: number }) | null = null;
     for (const day of days) {
       if (day < best.from || day === FOR_GOOD) continue;
       const leaving = others.filter((other) => other.from <= day && other.until > day);
-      if (leaving.some((other) => other.soonest > day)) continue;
+      if (leaving.some((other) => isLast || other.soonest > day)) continue;
       const next = others.map((other) => other.from).filter((from) => from > day);
       const until = later(next.sort()[0] ?? FOR_GOOD, -restDays);
       const isBest = isDated || (day === best.from && best.until <= until);
@@ -156,6 +171,46 @@ export function createArranger(
     return found;
   }
 
+  /** At the same time as another crop, on the ground of that one. */
+  function sharedIn({ crop, part }: Entry, site: number, others: Present[]): Option | null {
+    const mask = maskFor(part) & INSIDE;
+    let found: (Option & { points: number }) | null = null;
+    for (const host of others) {
+      const { source } = host;
+      if ((host.mask & INSIDE) !== mask || !canShare(host, wanted[crop] as Wanted)) continue;
+      const shared = isSettled(source) && source.among ? null : known.among(crop, site, source);
+      if (!shared) continue;
+      const { chance, reason } = shared;
+      const stay = { from: chance.from, until: later(chance.until, restAfter(cropAt(crop))) };
+      if (others.some((other) => other !== host && isTogether(other, stay))) continue;
+      const terms: Term[] = [
+        ...timeTerms(crop, site, part, chance),
+        { points: WEIGHTS.among, ...(reason && { pro: reason }) },
+      ];
+      const points = sumOf(terms);
+      if (found && found.points >= points) continue;
+      found = { chance, terms, points, after: null, hurried: [], sharing: { host, shared } };
+    }
+    return found;
+  }
+  const cropAt = (crop: number): Crop => (wanted[crop] as Wanted).crop;
+
+  /** The main crops come first, then what grows among them, and then what fills the gaps. */
+  function inTurn(entries: readonly Entry[]): Entry[] {
+    const turnOf = ({ crop, part }: Entry) => {
+      if (isFiller(crop)) return 2;
+      const isGuest = entries.some(
+        (other) =>
+          other.crop !== crop &&
+          other.part.from === part.from &&
+          other.part.to === part.to &&
+          canShare({ crop: cropAt(other.crop) }, wanted[crop] as Wanted),
+      );
+      return isGuest ? 1 : 0;
+    };
+    return entries.toSorted((a, b) => turnOf(a) - turnOf(b) || byStart(a, b));
+  }
+
   /** At its best time, although something else has the ground then. */
   function crowdedIn({ crop, part }: Entry, site: number, others: Present[]): Option | null {
     const { best } = timing(crop, site);
@@ -179,18 +234,21 @@ export function createArranger(
     });
     const settled: Settled[] = [];
     const isStaying = ({ source }: Present) => !isSettled(source) || held.has(source.crop);
-    for (const entry of entries.toSorted(byStart)) {
+    for (const entry of inTurn(entries)) {
       const { crop, part } = entry;
       const mask = maskFor(part);
       const inPart = present.filter((other) => other.mask & mask);
-      const free = optionIn(entry, at, inPart);
+      const alone = optionIn(entry, at, inPart);
+      const shared = sharedIn(entry, at, inPart);
+      const isBetter = !alone || (shared && sumOf(shared.terms) > sumOf(alone.terms));
+      const free = isBetter ? shared : alone;
       const hold = held.get(crop);
       const isPutOff = hold !== undefined && (!free || free.chance.from > hold);
       if (isPutOff && !inPart.every(isStaying)) return null;
       const option = free ?? (hold === undefined ? null : crowdedIn(entry, at, inPart));
       if (!option) return null;
 
-      const { chance, after, hurried } = option;
+      const { chance, after, hurried, sharing } = option;
       for (const other of hurried) {
         other.until = chance.from;
         if (isSettled(other.source)) other.source.outBy = outOn(other);
@@ -209,7 +267,14 @@ export function createArranger(
         { points: lean?.bedId === site.bed.id ? lean.points : 0 },
       ];
       if (isAvoided(terms) && hold === undefined && chosen !== crop) return null;
-      const done: Settled = { ...entry, chance, terms, after: after?.source ?? null, outBy: null };
+      const done: Settled = {
+        ...entry,
+        chance,
+        terms,
+        after: after?.source ?? null,
+        outBy: null,
+        among: sharing ? { ...sharing.shared, host: sharing.host.source } : null,
+      };
       settled.push(done);
       const { from, until, soonest } = chance;
       const restDays = restAfter(wish.crop);
@@ -269,6 +334,16 @@ export function createArranger(
     sites,
     usual: known.usual,
     effort: () => effort,
+    sharedParts(site, entries, crop) {
+      const guest = wanted[crop] as Wanted;
+      const standing = sites[site]?.standing ?? [];
+      return [
+        ...entries.flatMap(({ crop: other, part }) =>
+          other !== crop && canShare({ crop: cropAt(other) }, guest) ? part : [],
+        ),
+        ...standing.flatMap((one) => (canShare(one, guest) ? (partOf(one.mask) ?? []) : [])),
+      ];
+    },
     settle: (site, entries) => answer(site, entries),
     settleWith: answer,
   };

@@ -87,19 +87,30 @@ function filledIn(
 
 /**
  * The change to store when a stage happens. For a crop that is lifted whole, the last harvest also
- * clears the ground.
+ * clears the ground. A date that is only about right is marked as such.
  */
 export function logStage(
-  planting: Pick<Planting, 'actual'>,
+  planting: Pick<Planting, 'actual' | 'about'>,
   stage: StageKey,
   date: ISODate | null,
   crop: Crop,
-): Pick<Planting, 'actual'> {
+  { isRough = false }: { isRough?: boolean } = {},
+): Pick<Planting, 'actual'> & { about?: Planting['about'] | undefined } {
   const actual = { ...planting.actual };
+  const about = { ...planting.about };
   const stages: StageKey[] = stage === 'lastHarvest' && isLifted(crop) ? [stage, 'clear'] : [stage];
   for (const s of stages) {
     if (date) actual[s] = date;
     else delete actual[s];
+    if (date && isRough) about[s] = date;
+    else delete about[s];
   }
-  return { actual };
+  if (Object.keys(about).length > 0) return { actual, about };
+  return planting.about ? { actual, about: undefined } : { actual };
 }
+
+/** Whether the day on which a stage happened is only about right. */
+export const isRoughly = (
+  { actual, about }: Pick<Planting, 'actual' | 'about'>,
+  stage: StageKey,
+): boolean => actual[stage] !== undefined && about?.[stage] === actual[stage];

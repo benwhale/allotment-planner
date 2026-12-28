@@ -30,6 +30,7 @@ export const TOGETHER: readonly (readonly string[])[] = [
   ['start', 'methodId'], // the day on which that way of growing begins
   ['start', 'seasonYear'], // and the season in which that is
   ['kind', 'butt'],
+  ['failed', 'failedWhy'],
 ];
 
 /**
@@ -37,7 +38,8 @@ export const TOGETHER: readonly (readonly string[])[] = [
  * that a group goes to one device whole: a way of growing fits its crop, and dates fit both.
  */
 const MERGED_TOGETHER: readonly (readonly string[])[] = [
-  ['bedId', 'region', 'hostId'],
+  // How many plants there are, and which way their rows run, is worked out for the place.
+  ['plotId', 'bedId', 'region', 'hostId', 'rowDirectionDeg', 'plantCount'],
   [
     'cropId',
     'varietyId',
@@ -55,13 +57,14 @@ const MERGED_TOGETHER: readonly (readonly string[])[] = [
   ['x', 'y'],
   ['soilDepthCm', 'raised'],
   ['place', 'leftOut'],
+  ['failed', 'failedWhy'],
 ];
 
 const groupOf = (key: string): readonly string[] =>
   MERGED_TOGETHER.find((group) => group.includes(key)) ?? [key];
 
 /** Fields that hold one entry for each step of a crop, which are logged one at a time. */
-const BY_ENTRY: readonly string[] = ['actual'];
+const BY_ENTRY: readonly string[] = ['actual', 'about'];
 
 /** Equal in content, ignoring key order. */
 export function sameContent(a: unknown, b: unknown): boolean {
@@ -118,7 +121,9 @@ export function restoreLost(row: SyncedRow, { keys, values, entries = {} }: Lost
   const next = withFields(row, keys, values);
   for (const [key, lost] of Object.entries(entries)) {
     const all = { ...(next[key] as Record<string, unknown> | undefined), ...lost };
-    next[key] = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null));
+    const kept = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null));
+    if (isLeftOut(key, kept)) delete next[key];
+    else next[key] = kept;
   }
   return next;
 }
@@ -136,7 +141,26 @@ const contentKeys = (...rows: SyncedRow[]): string[] =>
     (k) => !['id', 'createdAt', 'updatedAt', 'rev', 'deletedAt'].includes(k),
   );
 
-function mergeEntries(base: unknown, winner: unknown, loser: unknown) {
+/** Steps whose day both devices changed. Whether that day is only about right goes along with it. */
+const settledSteps = (base: SyncedRow, winner: SyncedRow, loser: SyncedRow): Set<string> => {
+  const [was, first, second] = [base, winner, loser].map(
+    ({ actual }) => (actual ?? {}) as Record<string, unknown>,
+  ) as [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
+  const steps = Object.keys({ ...was, ...first, ...second });
+  return new Set(steps.filter((k) => first[k] !== was[k] && second[k] !== was[k]));
+};
+
+/** What is optional is left out when nothing is left in it. `actual` is always there. */
+const isLeftOut = (key: string, entries: object): boolean =>
+  key !== 'actual' && Object.keys(entries).length === 0;
+
+/** `settled` are the entries that the winner decides, also where it did not change them. */
+function mergeEntries(
+  base: unknown,
+  winner: unknown,
+  loser: unknown,
+  settled: ReadonlySet<string> = new Set(),
+) {
   type Entries = Record<string, unknown>;
   const [was, first, second] = [base ?? {}, winner ?? {}, loser ?? {}] as [
     Entries,
@@ -146,7 +170,7 @@ function mergeEntries(base: unknown, winner: unknown, loser: unknown) {
   const merged: Entries = {};
   const lost: Entries = {};
   for (const k of new Set([...Object.keys(was), ...Object.keys(first), ...Object.keys(second)])) {
-    const isByWinner = !sameContent(first[k], was[k]);
+    const isByWinner = settled.has(k) || !sameContent(first[k], was[k]);
     const isByLoser = !sameContent(second[k], was[k]);
     const value = isByLoser && !isByWinner ? second[k] : first[k];
     if (value !== undefined) merged[k] = value;
@@ -181,8 +205,13 @@ export function mergeRow(
   const [winner, loser] = isLater(mine, theirs) ? [mine, theirs] : [theirs, mine];
   const whole = (): Merged => {
     if (loser.deletedAt !== null) return { row: winner, lost: null };
-    const keys = contentKeys(winner, loser);
-    return { row: winner, lost: { keys, values: pick(loser, keys) } };
+    const all = contentKeys(winner, loser);
+    // The steps of a crop that only the winner has stay when the rest is put back.
+    const stepped = all.filter((k) => BY_ENTRY.includes(k));
+    const keys = all.filter((k) => !stepped.includes(k));
+    const lost: Lost = { keys, values: pick(loser, keys) };
+    if (stepped.length === 0) return { row: winner, lost };
+    return { row: winner, lost: { ...lost, entries: pick(loser, stepped) as Lost['entries'] } };
   };
   if (winner.deletedAt !== null || loser.deletedAt !== null) return whole();
   if (!base || base.deletedAt !== null || !isLasting(table)) return whole();
@@ -194,8 +223,9 @@ export function mergeRow(
   for (const group of new Set(changedFields(base, loser).map(groupOf))) {
     const key = group[0] ?? '';
     if (BY_ENTRY.includes(key)) {
-      const { merged, lost } = mergeEntries(base[key], winner[key], loser[key]);
-      mixture = { ...mixture, [key]: merged };
+      const settled = key === 'about' ? settledSteps(base, winner, loser) : undefined;
+      const { merged, lost } = mergeEntries(base[key], winner[key], loser[key], settled);
+      mixture = withFields(mixture, [key], isLeftOut(key, merged) ? {} : { [key]: merged });
       if (Object.keys(lost).length > 0) entries[key] = lost;
     } else if (!group.some((k) => byWinner.has(k))) {
       mixture = withFields(mixture, group, pick(loser, group));

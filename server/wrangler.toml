@@ -1,0 +1,16 @@
+# The sync service on Cloudflare (docs/03-architecture.md §8), deployed by .github/workflows/sync.yml.
+# That fills in the id of the database, which it makes the first time, in the EU.
+#
+# It is a Pages project because this repository and the app are public: the address of a plain Worker
+# has the name of the owner's account in it, and that of a Pages project has not.
+name = "allotment-planner-sync"
+pages_build_output_dir = "site"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGINS = "https://benwhale.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "allotment-planner-sync"
+database_id = "DATABASE_ID"

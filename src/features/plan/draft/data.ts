@@ -6,13 +6,15 @@ import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
 import type { ReasonNames } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
-import { type DraftInput, type Drafting, drafting } from '@/domain/suggest';
+import { type DraftInput, type Drafting, drafting, type SuggestInput } from '@/domain/suggest';
+import type { TaskState } from '@/domain/types';
 import type { MapLayout } from '@/map';
 import { usePlotRecords } from '@/services/plan';
 import { useFrostDates } from '@/services/weather';
 
 export interface Drafted extends Drafting {
-  input: DraftInput;
+  input: DraftInput & Pick<SuggestInput, 'crops' | 'packets'>;
+  taskStates: readonly TaskState[];
   layout: MapLayout;
   /** What its owner calls what the reasons are about. */
   names: ReasonNames;
@@ -24,11 +26,17 @@ export function useDraft(season: number): Drafted | undefined {
   const catalogue = useCatalogue();
   const layout = useLayout();
   const items = useRows('growItems');
+  const packets = useRows('seedPackets');
+  const taskStates = useRows('taskStates');
+  const crops = catalogue?.crops;
   const records = usePlotRecords(catalogue);
   const frost = useFrostDates(yearOf(today));
   const input = useMemo(
-    () => items && records && { items, records, season, frost, today },
-    [items, records, season, frost, today],
+    () =>
+      items && records && packets && crops
+        ? { items, records, packets, crops, season, frost, today }
+        : undefined,
+    [items, records, packets, crops, season, frost, today],
   );
   const names = useMemo((): ReasonNames | undefined => {
     if (!layout || !catalogue) return undefined;
@@ -58,7 +66,9 @@ export function useDraft(season: number): Drafted | undefined {
   return useMemo(
     // Assigned to, and not copied, so that the draft is still worked out only when it is asked for.
     () =>
-      now && input && layout && names ? Object.assign(now, { input, layout, names }) : undefined,
-    [now, input, layout, names],
+      now && input && layout && names && taskStates
+        ? Object.assign(now, { input, layout, names, taskStates })
+        : undefined,
+    [now, input, layout, names, taskStates],
   );
 }

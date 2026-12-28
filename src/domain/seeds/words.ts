@@ -1,8 +1,10 @@
 /** A packet in words: what is in it, how much is left and how good it still is. */
+
 import { yearOf } from '../dates';
 import { describeReasons, plural } from '../reasons';
 import type { Crop, ISODate, Reason, SeedPacket } from '../types';
 import type { Packet, SeedBox } from './box';
+import type { ReplaceLine } from './replace';
 import type { Judgement, PacketState } from './state';
 import { type Amount, type Stock, stockIn, stockName, varietyOf } from './stock';
 
@@ -82,3 +84,13 @@ export const whyWords = (
       return crop && stockName(crop, unit === 'g' ? 'seeds' : unit);
     },
   });
+
+type Wanted = Pick<ReplaceLine, 'crop' | 'stock' | 'varietyName'>;
+
+/** What to ask for in a shop: 'Leek seed ‘Musselburgh’', 'Seed potatoes, first early' */
+export function wantedTitle({ crop, stock, varietyName }: Wanted): string {
+  const name = stockName(crop, stock);
+  if (varietyName) return `${name} ‘${varietyName}’`;
+  const [, kind] = /[,(]\s*([^)]+)/.exec(crop.name) ?? [];
+  return kind ? `${name}, ${kind}` : name;
+}

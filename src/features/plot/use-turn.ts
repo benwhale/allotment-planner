@@ -90,21 +90,31 @@ export function useTurnThatFits(): void {
 
 const hasField = () => document.activeElement?.matches('input, textarea') ?? false;
 
-/** Between two fields there is a moment in which neither has the focus, so it asks a little later. */
+/**
+ * It counts from the moment that a field is entered. A busy phone is late with its timers, and by
+ * then it can have been turned: the plot would turn too, and the number that is being typed would
+ * swap places with the one beside it, which takes the focus off it. Only a field that is left is
+ * asked about a little later, because between two fields neither has the focus.
+ */
 function useIsTyping(): boolean {
   const [isTyping, setTyping] = useState(hasField);
   useEffect(() => {
     let timer = 0;
-    const ask = () => {
+    const askLater = () => {
       clearTimeout(timer);
       timer = window.setTimeout(() => setTyping(hasField()));
     };
+    const ask = () => {
+      if (!hasField()) return askLater();
+      clearTimeout(timer);
+      setTyping(true);
+    };
     document.addEventListener('focusin', ask);
-    document.addEventListener('focusout', ask);
+    document.addEventListener('focusout', askLater);
     return () => {
       clearTimeout(timer);
       document.removeEventListener('focusin', ask);
-      document.removeEventListener('focusout', ask);
+      document.removeEventListener('focusout', askLater);
     };
   }, []);
   return isTyping;

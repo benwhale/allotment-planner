@@ -10,7 +10,7 @@ import { DraftPicture } from './draft/DraftPicture';
 import { useDraft } from './draft/data';
 import { PLOT, pathToChoose, pathToDraft, pathToSketch } from './draft/paths';
 import { TimelineView } from './timeline/TimelineView';
-import { stageOf, type YearStage, yearWords } from './year';
+import { nextWords, stageOf, type YearStage, yearWords } from './year';
 
 /** The year to plan for: how far it has got with one button to go on, and then month by month. */
 export function YearView() {
@@ -42,12 +42,11 @@ export function YearView() {
   );
 }
 
-const BUTTONS: Record<YearStage, string> = {
+const BUTTONS: Record<Exclude<YearStage, 'planned'>, string> = {
   empty: 'Draft my plan',
   aside: 'Open my draft',
   listed: 'Draft my plan',
   drafted: 'Open my draft',
-  planned: 'Change my plan',
 };
 
 /** The plot as it is drafted or planned, and the button for whatever comes next. */
@@ -68,13 +67,13 @@ function Season() {
     );
   }
   const soFar = stageOf(drafted, season);
-  const { stage, waiting } = soFar;
+  const { stage } = soFar;
   const paths: Record<YearStage, string> = {
     empty: pathToChoose(season),
     aside: pathToDraft(season),
     listed: pathToDraft(season),
     drafted: pathToDraft(season),
-    planned: pathToSketch(season),
+    planned: pathToDraft(season),
   };
   const isOnPicture = stage === 'drafted' || stage === 'planned';
   return (
@@ -83,11 +82,11 @@ function Season() {
       <p>{yearWords(soFar, season)}</p>
       {isOnPicture && <DraftPicture drafted={drafted} onPickBed={() => navigate(paths[stage])} />}
       <Button block onClick={() => navigate(paths[stage])}>
-        {BUTTONS[stage]}
+        {stage === 'planned' ? nextWords(soFar) : BUTTONS[stage]}
       </Button>
-      {stage === 'planned' && waiting > 0 && (
-        <Button block variant="secondary" onClick={() => navigate(pathToDraft(season))}>
-          Draft places for the rest
+      {stage === 'planned' && (
+        <Button block variant="secondary" onClick={() => navigate(pathToSketch(season))}>
+          Move crops on the plot
         </Button>
       )}
     </section>

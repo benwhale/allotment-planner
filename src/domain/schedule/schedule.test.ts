@@ -20,6 +20,7 @@ import {
   type GapPlan,
   groundPeriod,
   growthOn,
+  isRoughly,
   isSeasonTooShort,
   lastStartDate,
   logStage,
@@ -1227,6 +1228,22 @@ describe('changing dates', () => {
     expect(
       logStage(planting, 'lastHarvest', '2027-07-01', runnerBean).actual.clear,
     ).toBeUndefined();
+  });
+
+  it('marks a day that is only about right, until it is put right', () => {
+    const planting = aPlanting(garlic, { actual: { plantOut: '2026-10-20' } }, 2026);
+    const rough = {
+      ...planting,
+      ...logStage(planting, 'lastHarvest', '2027-07-01', garlic, { isRough: true }),
+    };
+    expect(rough.about).toEqual({ lastHarvest: '2027-07-01', clear: '2027-07-01' });
+    expect(isRoughly(rough, 'clear')).toBe(true);
+    expect(isRoughly(rough, 'plantOut')).toBe(false);
+    expect(logStage(rough, 'lastHarvest', '2027-07-01', garlic)).toHaveProperty('about', undefined);
+    // Another device can have changed the date alone.
+    const other = { ...rough, actual: { ...rough.actual, clear: '2027-07-05' } };
+    expect(isRoughly(other, 'clear')).toBe(false);
+    expect(logStage(planting, 'clear', '2027-07-01', garlic)).not.toHaveProperty('about');
   });
 
   it('leaves a perennial in the ground with the last of its season, also one that is dug up', () => {

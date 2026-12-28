@@ -434,14 +434,17 @@ const nameOfMilestone = (key: MilestoneKey, names: ReasonNames) =>
 
 /** What a forecast counts from, and how long the harvest usually takes from there. */
 function describeStart(
-  { event, date, days, planned }: Extract<Reason, { kind: 'counted-since' }>,
+  { event, date, days, planned, about }: Extract<Reason, { kind: 'counted-since' }>,
   names: ReasonNames,
 ): string {
   const day = formatDay(date);
   let from: string;
   if (!isStage(event)) from = `${nameOfMilestone(event, names)}, seen on ${day}`;
   else if (planned) from = `Counted from the ${stages[event]} planned for ${day}`;
-  else from = `Counted from ${event === 'firstHarvest' ? 'the ' : ''}${stages[event]} on ${day}`;
+  else {
+    const when = about ? `about ${formatAbout(date)}` : `on ${day}`;
+    from = `Counted from ${event === 'firstHarvest' ? 'the ' : ''}${stages[event]} ${when}`;
+  }
   return days ? `${from}, with the first harvest usually ${formatDuration(days)} later` : from;
 }
 

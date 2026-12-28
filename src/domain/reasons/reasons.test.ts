@@ -416,6 +416,10 @@ describe('describeReason', () => {
         'Counted from planting on Thu 20 May, with the first harvest usually 9 to 12 weeks later',
       ],
       [
+        { kind: 'counted-since', event: 'plantOut', date: '2027-04-15', about: true },
+        'Counted from planting about mid Apr',
+      ],
+      [
         { kind: 'counted-since', event: 'first-flower', date: '2027-05-06', days: [35, 50] },
         'First flowers, seen on Thu 6 May, with the first harvest usually 5 to 7 weeks later',
       ],

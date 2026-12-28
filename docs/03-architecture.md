@@ -68,7 +68,7 @@ src/
   services/         weather/ (client, cache, provider interface),
                     plan/ (what is on the grow list and in the beds, for the screens that plan),
                     water/ (every bed's water, worked out once for the whole app),
-                    backup/ (makes the file and hands it to the phone), sync/ (later)
+                    backup/ (makes the file and hands it to the phone), sync/ (§8)
   art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
                     family archetype), textures/, structures/, trees/; see its README.md
   ui/               tokens.css, components, format.ts (lengths and sizes in words)
@@ -78,7 +78,7 @@ src/
     today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/  seeds/
     suggest/  structures/  observe/  settings/  records/  onboarding/
 e2e/                Playwright specs, one per feature
-server/             the sync service (a Cloudflare Worker, §8)
+server/             the sync service (on Cloudflare Pages, §8)
 docs/               this folder
 ```
 
@@ -214,7 +214,10 @@ interface Planting extends SyncMeta {
   plan: Partial<Record<StageKey, { from: ISODate; to: ISODate }>>;   // resolved windows, user-editable
   pinned?: Pin[];                             // the dates in plan that stay as they were set, in the order set (§5.5)
   actual: Partial<Record<StageKey, ISODate>>;                         // what happened
+  about?: Partial<Record<StageKey, ISODate>>; // the dates in actual that are only about right, written out again; ask schedule.isRoughly
   failed?: boolean;                           // status is NOT stored: derive it with schedule.statusOf(planting, today)
+  failedWhy?: { cause: 'no-show' | 'pest' | 'disease' | 'weather' | 'dry' | 'bolted' | 'no-time' | 'other' | 'unknown';
+                problemId?: string; note?: string };   // absent for one that failed = nobody has said
   seed: number;                               // for stable glyph variation
   needsConfirm?: boolean;                     // "Check me": a smaller bed clipped its region, or its dates are a guess
   notes?: string;
@@ -267,7 +270,7 @@ interface WateringEvent extends SyncMeta {
 interface SoilCheck extends SyncMeta { bedId: string; date: ISODate; state: 'wet' | 'moist' | 'dry' }
 interface RainReading extends SyncMeta { plotId: string; date: ISODate; mm: number }   // user's rain gauge
 interface Amendment extends SyncMeta {                    // the bed condition ledger
-  bedId: string; date: ISODate;
+  bedId: string; date: ISODate; about?: boolean;          // about = the date is only about right
   kind: 'manure' | 'compost' | 'leafmould' | 'lime' | 'fertiliser' | 'mulch' | 'mulch-removed' | 'green-manure-sown'
       | 'green-manure-dug-in' | 'dug' | 'forked' | 'weeded' | 'covered' | 'uncovered' | 'ph-test';
   cover?: Bed['cover']; mulch?: Bed['mulch'];              // required for 'covered' and 'mulch': what was put on
@@ -458,7 +461,7 @@ type Reason =                                                          // struct
   | { kind: 'thermal-time'; pct: number } | { kind: 'drift'; days: number; plantingId: string }
   | { kind: 'harvest-rate'; lastDate: ISODate; trend: 'rising' | 'steady' | 'falling' }
   // forecasts (5.10)
-  | { kind: 'counted-since'; event: StageKey | MilestoneKey; date: ISODate; days?: [number, number]; planned?: boolean }
+  | { kind: 'counted-since'; event: StageKey | MilestoneKey; date: ISODate; days?: [number, number]; planned?: boolean; about?: boolean }
   | { kind: 'weather-pace'; days: number } | { kind: 'own-record'; days: number; seasons: number; general?: boolean }
   | { kind: 'readiness'; answer: Observation['readiness']; date: ISODate } | { kind: 'vigour'; vigour: Observation['vigour']; date: ISODate }
   | { kind: 'rough-figures' } | { kind: 'ends-with'; what: HarvestEnd; date: ISODate }
@@ -494,6 +497,7 @@ interface Task { key: string;                                          // stable
   kind: 'sow-indoors' | 'prick-out' | 'harden-off' | 'plant-out' | 'sow-direct' | 'harvest' | 'clear' | 'care'
       | 'water' | 'protect' | 'condition' | 'tree-care' | 'custom' | 'wait' | 'observe';
   title: string; window: { from: ISODate; to: ISODate }; bedId?: string; plantingId?: string; treeId?: string;
+  lastChance?: ISODate;                                               // the last day on which it is still worth doing
   reasons: Reason[]; action?: { stage: StageKey } | { amendment: Amendment['kind'] } | { water: true } | { observe: MilestoneKey }
     | { readiness: true } | { cover: Exclude<Cover, 'open'> } }          // the readiness test; and the bed counts as covered once it is done
 interface Alert { key: string; kind: 'frost' | 'blight' | 'pest-window' | 'wind' | 'heat' | 'dry-spell';
@@ -642,7 +646,7 @@ A *choice* is `{ crop, variety?, method }`, and a `Plan` is `Planting['plan']`: 
 - `groundPeriod` says when a planting takes up room in its bed: `from`, `until` (the middle of the clearing window: when it will probably be gone) and `soonest` (when it could be gone if the space were wanted: a week after it is ready for a crop that can all be lifted, or 60% of the way through picking for one that cannot). Both are null for a perennial, unless its plan says when it is to be cleared. The whole result is null for a crop that never got there. `growthOn(planting, date, ctx)` is how big it is on any day, for drawing.
 - `editWindow(planting, stage, when, ctx) → { plan, pinned }` is what to store when the user moves a date. The stage is then due just as they asked, unless it cannot be. It pins that date, leaves the other pinned ones as they are, and fills in the rest afresh. For a perennial that was added as growing already it stores the chosen dates only, because nobody planned to plant it. If the day on which it went in is then taken back, it has simply always been there.
 - `resetWindow(planting, stage, ctx) → { plan, pinned }` lets a stage follow the engine again. A clearing that only the user could want, such as a perennial's, goes. The first stage has nothing to follow, so its date stays.
-- `logStage` gives the `actual` to store when they log a stage. A crop that was started in another way than planned keeps only its pinned harvest and clearing, and the rest is worked out from that start.
+- `logStage` gives the `actual` to store when they log a stage. With `isRough` it notes the same day in `about`, for a date that is only about right. Such an entry counts while it is the same as the one in `actual`, so a date that is put right is exact, also when that was done on another device. `isRoughly` asks for it. A crop that was started in another way than planned keeps only its pinned harvest and clearing, and the rest is worked out from that start.
 - `tasksForPlanting(planting, ctx) → Task[]` and `tasksForTree(tree, crop, today)`. With `ctx.weather`, sowing outside waits for the soil: `soilTemperature` must be up to what the crop needs, with no morning ahead more than 1 °C colder. Soil under glass or plastic is not judged by the open ground. Planting out waits as well while `frostOutlook` shows a night that would harm the crop: any frost risk for a tender one, air frost for a half-hardy one, and 2 °C colder than that under a cover. Pass the plot's `frostSettings` and the `hour`. A job that has to wait has the kind `wait` and says why. Task keys stay the same from day to day, except that each picking round and each year has its own.
 - **Picking** comes round every `harvest.pickEveryDays`, or else at a rhythm that suits the style. When the season of a lifted crop is over, a job asks for the last harvest, because that is what frees the ground. Garlic, onions and other crops lifted all together for storing get that job as soon as the first are up. Other crops have one for clearing the bed.
 - **Words.** Every screen names a step or a number of plants in the same words: `stageWords(stage, crop, method) → { todo, done }` ("Plant out", "Planted out"), `harvestWords(crop) → { verb, doing, done }` ("Lift", "lifting", "lifted"), `cropNoun(crop)` ("leeks") and `cropCount(crop, n)` ("80 leeks", but "6 tomato plants").
@@ -735,7 +739,10 @@ What the user decides is a `TaskState` for each planting (`decisionKeys`), so a 
   4. **The points.** `fits` says how well a crop does in a part of a bed at a time, as points, most of them with a `Reason`: how late it is and what that costs of the harvest, `rotationCheck` with `soilDiseases`, `conditionRules` and what was fed to the bed, the water that trees and hedges take and how far the nearest butt or tap is, the sun in June, and what a tall crop does to the beds behind it or suffers from the wind. `arrange` adds what the crops of one bed mean to each other: their own family beside them, something good for them before them, and blight between potatoes and tomatoes. A repeat of a family costs points by how much of one it is, so the crop goes elsewhere if it can. A hungry crop in a bed that nobody has fed for a year loses points by how hungry it is, and says so. One hungry crop is no praise for the next (`leavesItHungry`) unless the bed was fed. Roots keep out of a bed for a year after manure if there is another. Starting late costs more than any praise is worth, so that nothing waits until summer for a bed while another stands empty. A bed with a disease in the soil that it catches is never proposed. A crop that finds a place counts for more than anything else, and a must-have for three times as much. All the weights are in one table (`weights`), each with a comment. They are our own judgements, to be tuned.
   5. **The search.** Each crop takes its best place, must-haves first, then those that need the most ground for the longest. Then a few of them, or all that is in one or two beds, are taken out and put back in another order, over and over, until nothing better has come of it for a while. The effort is counted in arrangements of a bed and not in time, so that every phone finds the same. "Try another" is the same search with points against the bed that each crop has now. With `only`, the other crops stay where they are, and one that was locked is still locked in its new place.
   6. **What it says.** A `Placement` has its dates, with a `Sowing` on ground of its own for each repeat, the crop that it goes in `after`, the day that it has to be `outBy`, and what speaks for its place (`pros`) and against it (`cons`), the strongest first. A con has a level and a title, as a warning of `bedsFor` has: a caution, or an "avoid" where the owner has put a crop. Small things that are no warning are `notes`. An `Unplaced` one says why, and how much of it would still fit in which bed. `asked` and `room` compare the list with the plot, both in ordinary beds that last all season. `movesFor(itemId)` ranks every other bed for a crop as `bedsFor` does, with where the crops that are in its way would go. Those that are locked stay.
-  7. **Using it.** `plantingsOf(placement)` makes one planting for each sowing, with its ground, its dates and the item in `growItemId`. The Plan feature adds them in one transaction, which also takes the `place` off the item. From then on the crop is in the plan and no longer drafted. When its last planting is deleted, it is back on the list and can be drafted again.
+  7. **Using it.** `plantingsOf(placement)` makes one planting for each sowing, with its ground, its dates and the item in `growItemId`. The Plan feature adds them in one transaction, which also takes the `place` off the item. From then on the crop is in the plan and no longer drafted. When its last planting is deleted, it is back on the list and can be drafted again. A crop that grows among another gets that one's planting as its `hostId`, so the main crop is added first, and using a quick crop by itself uses its main crop too. `reopened(input) → { plans, stays }` is the way back. `plans` are the crops of the list whose plantings are all still plans, with the place, variety, packet and number that those have now. What was sown, planted or put in a bed without the list is not touched. A crop `stays` when it is too late to start it again, when its plan has a note, or when something that stays grows among it. The screen names those.
+  8. **Sharing.** Quick crops (`FILLERS` in `data/tables`) take what the main crops leave, unless they are a must-have. The search finds the main crops their places first and never moves them for a filler. With `overFillers`, quick crops that nobody has locked make way for a main crop that comes onto the list later. A crop can also go among another one: `shareWith` (`among`) asks the rules of `domain/sharing` how that would go, and takes nothing with a warning, nothing that has too little room, and nothing that goes in before its main crop. A guest that has to make way is planned to be out by that day, and needs a week of picking before it. One that goes by the ground gets as many plants as on ground of its own. The two have the same part of the bed, so nothing about it is stored, and `Placement.among` names the main crop. Which pairs do well together is in `data/tables/sharing`.
+  9. **Seed.** `wantedFrom` (`from-box`) takes the variety and the way of growing from a usable packet when the list names none. When it is too late to sow, the other ways count again, such as plants from a shop. `seedFor(draft, season, box)` says which crops have their seed in the box and what there is to get, by `replaceList`, for all that is planned for the season and not started, with the draft as if it were in the plan.
+  10. **What is left.** `spareGround(input, draft, season)` is the ground that is still free once the draft is used: a quarter of a bed or more, by the end of August. `spareIn` adds crops for it that are not on the list, chosen as `gaps` does. That takes a phone a second or two, so the screen asks for it on a tap.
 
 **`tasks`** is what Today says.
 - `plotTasks(records, outlook) → Task[]` gathers every job there is: those of the plantings and trees (5.5), the soil jobs (5.6) and the user's own (`customJobs`). A yearly job that is about frost, such as "Protect blossom from frost", only comes up when a frosty night is forecast, once for each night. Beds to water are not jobs, because `usePlotWater()` has them (5.3). Nor are alerts, which have a block of their own.
@@ -896,13 +903,19 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 **Merging** is done on the devices, by `domain/sync` (pure) and `db/sync.ts`, with three versions of a record: the one last held in common, mine and theirs.
 
 - Lines in the logs are records of their own, so both devices' are kept. If both changed the same line, the later change wins whole.
-- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, or a crop with its way of growing, its dates and its season. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one.
-- The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back.
+- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, a crop with its way of growing, its dates and its season, or a failure and its cause. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one, and so do those in `about`: when both logged the same step, whether its day is only about right goes along with the day.
+- The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back. A deletion that lost is not listed, because the thing can be deleted again. What was changed in a thing just before it was deleted goes with the deletion.
 - Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
 - A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.
 - There is one `taskStates` row for a `taskKey` and one `rainReadings` row for a day: the later one.
 
+A change that was set aside is listed on the device that did the merge.
+
+**Answers get lost.** Before a device sends a version it writes down which one (`syncBase.sent`). If the answer never comes, it knows its own version when that comes back, so that an undo made meanwhile stands. One case is left: if another device changed the same record on top of the version whose answer got lost, the undo is overruled.
+
 **Other rules.** The first device's records are the ones that count: a device that joins takes them over, after offering a backup of its own. A record says which schema version wrote it. An older one is upgraded as in a backup, and a newer one stops sync until the app is updated. Restoring a backup on a paired device restores it for all, so what is not in the file is deleted. Settings, weather and undo history stay on the device. Photos follow in a later step, in Cloudflare's file storage. PR previews have no sync.
+
+**The parts.** `server/` is the service: `service.ts` with the whole of it, on Cloudflare Pages with a D1 database in the EU. It is a Pages project and not a plain Worker, because a Worker's address has the name of the account in it and this repository is public. `.github/workflows/sync.yml` runs `server/deploy.sh` when `server/` changes on `main`. The first device to come has the service to itself, and any other set of devices is refused. If the pairing code is lost on every device, run that workflow by hand with "reset", which deletes the encrypted copy so that a device can start again. `src/services/sync/` holds the code, the encryption and the exchange, and decides when: when the app opens or comes back, three seconds after a change, when there is signal again, and every minute while it is on the screen. An iPhone does nothing for an app that is closed.
 
 **Self-hosting** is no longer needed for sync, and package H1 (the static build at home, over Tailscale) waits until the owner wants it. The service is written against a small storage interface, so that it could move to a machine at home.
 
