@@ -4,7 +4,7 @@ import { heading, misfits, openSection, sheet } from './helpers';
 test('Plan shows the rotation, and it agrees with the sheet of a bed', async ({ page }) => {
   await page.clock.setFixedTime('2026-12-26T10:00:00');
   await page.goto('./#/plan');
-  await page.getByRole('radio', { name: 'Rotation' }).click();
+  await page.getByRole('button', { name: /^Rotation/ }).click();
 
   const beds = page.getByRole('list', { name: 'Beds', exact: true }).getByRole('button');
   const bed = beds.filter({ hasText: 'Bed 8' });

@@ -1,36 +1,69 @@
-import { CalendarRange } from 'lucide-react';
+import { CalendarRange, Search } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { ErrorBoundary, Screen, useExtensions } from '@/app/shell';
+import { IconButton } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { CROPS } from './draft/paths';
 
-/** The frame of Plan. Package U5 adds the timeline, calendar and rotation through `planViews`. */
+/** Plan has two views, My year and Crops, and the pages that My year leads to. */
 export function PlanScreen() {
-  const views = useExtensions('planViews');
+  const all = useExtensions('planViews');
   const { view } = useParams();
   const navigate = useNavigate();
-  const current = views.find((v) => v.id === view) ?? views[0];
-  return (
-    <Screen title="Plan">
-      {current ? (
-        <>
-          {views.length > 1 && (
-            <SegmentedControl
-              label="View"
-              value={current.id}
-              options={views.map((v) => ({ value: v.id, label: v.label }))}
-              onChange={(id) => navigate(`/plan/${id}`, { replace: true })}
-            />
-          )}
-          <ErrorBoundary key={current.id} inline>
-            <current.Component />
-          </ErrorBoundary>
-        </>
-      ) : (
+  const views = all.filter(({ under }) => !under);
+  const current = all.find((v) => v.id === view) ?? views[0];
+  if (!current) {
+    return (
+      <Screen title="Plan">
         <EmptyState icon={CalendarRange} title="Nothing planned yet">
-          Your crop timeline, sowing calendar and rotation will show here.
+          Your year will show here.
         </EmptyState>
+      </Screen>
+    );
+  }
+  const shown = (
+    <ErrorBoundary key={current.id} inline>
+      <current.Component />
+    </ErrorBoundary>
+  );
+  if (current.under === 'year') {
+    return (
+      <Screen title={current.label} back="/plan">
+        {shown}
+      </Screen>
+    );
+  }
+  const tab = current.under ?? current.id;
+  const parts = all.filter(({ id, under }) => id === tab || under === tab);
+  const go = (id: string) => navigate(`/plan/${id}`, { replace: true });
+  return (
+    <Screen
+      title="Plan"
+      aside={
+        current.id !== 'crops' && (
+          <IconButton icon={Search} label="Find a crop" onClick={() => navigate(CROPS)} />
+        )
+      }
+    >
+      <SegmentedControl
+        label="View"
+        value={tab}
+        options={views.map(({ id, label }) => ({ value: id, label }))}
+        onChange={go}
+      />
+      {tab === 'crops' && parts.length > 1 && (
+        <SegmentedControl
+          label="Which crops"
+          value={current.id}
+          options={parts.map(({ id, label }) => ({
+            value: id,
+            label: id === tab ? 'All crops' : label,
+          }))}
+          onChange={go}
+        />
       )}
+      {shown}
     </Screen>
   );
 }

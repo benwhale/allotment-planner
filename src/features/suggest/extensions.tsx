@@ -17,7 +17,14 @@ export const sheetSections: SheetSection[] = [
 ];
 
 export const planViews: PlanView[] = [
-  { id: 'gaps', label: 'Gaps', order: 45, Component: GapsView },
+  {
+    id: 'gaps',
+    label: 'Free ground',
+    order: 45,
+    under: 'year',
+    detail: 'Where there is room for more, and what would fit',
+    Component: GapsView,
+  },
 ];
 
 export const todayCards: TodayCard[] = [

@@ -1,4 +1,4 @@
-export { type BedMarks, marksIn, type SeenAs } from './bed-marks';
+export { type BedMarks, fitsIn, marksIn, type SeenAs } from './bed-marks';
 export { CropMark, type Sign, SignMark } from './crop-marks';
 export { isDeepEqual } from './equal';
 export { NorthPoint, RootsKey, ScaleBar } from './Furniture';

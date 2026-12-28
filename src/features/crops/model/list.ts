@@ -4,6 +4,7 @@ import { daysBetween } from '@/domain/dates';
 import { small } from '@/domain/reasons';
 import { rotationGroups } from '@/domain/rotation';
 import { nextStart, otherWays, type Start, startWords } from '@/domain/schedule';
+import { isUsedUp, type Packet } from '@/domain/seeds';
 import type { Crop, FrostDates, ISODate, RotationGroup } from '@/domain/types';
 
 export interface Entry extends CropMatch {
@@ -23,12 +24,11 @@ export interface Group {
   entries: Entry[];
 }
 
-export type Show = 'all' | 'now' | 'box' | 'own' | Crop['category'];
+export type Show = 'all' | 'now' | 'own' | Crop['category'];
 
 const SHOWS: readonly { value: Show; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'now', label: 'Start now' },
-  { value: 'box', label: 'Seed box' },
   { value: 'veg', label: 'Vegetables' },
   { value: 'fruit', label: 'Fruit' },
   { value: 'herb', label: 'Herbs' },
@@ -38,14 +38,10 @@ const SHOWS: readonly { value: Show; label: string }[] = [
 ];
 
 /** The crops that there are to look through. */
-export interface Shelf extends Pick<Catalogue, 'crops' | 'isCustom'> {
-  /** Those that something in the seed box can still be started from, by id. */
-  inBox: ReadonlySet<string>;
-}
+export type Shelf = Pick<Catalogue, 'crops' | 'isCustom'>;
 
-function isShown(show: Show, { id, category }: Crop, { isCustom, inBox }: Shelf): boolean {
+function isShown(show: Show, { id, category }: Crop, { isCustom }: Shelf): boolean {
   if (show === 'own') return isCustom(id);
-  if (show === 'box') return inBox.has(id);
   return show === 'all' || show === 'now' || category === show;
 }
 
@@ -121,3 +117,23 @@ function startingSoon(all: readonly Entry[], today: ISODate): Group[] {
     },
   ];
 }
+
+const STATES = [
+  'good',
+  'use-this-year',
+  'test-first',
+  'replace',
+] as const satisfies Packet['state'][];
+
+/** The packet of a crop, or of a variety of it, that is the best one to sow from. */
+export const bestPacket = (
+  packets: readonly Packet[],
+  cropId: string,
+  varietyId?: string,
+): Packet | undefined =>
+  packets
+    .filter(
+      ({ crop, packet }) =>
+        crop.id === cropId && !isUsedUp(packet) && (!varietyId || packet.varietyId === varietyId),
+    )
+    .sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state))[0];

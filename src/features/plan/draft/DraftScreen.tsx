@@ -1,5 +1,5 @@
 import { ClipboardList, Lock, SquareDashed } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Screen, useSaving, useToday } from '@/app/shell';
 import { CropTile } from '@/art';
@@ -14,17 +14,18 @@ import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SketchIcon } from '@/ui/icons';
+import { More } from '@/ui/More';
 import { CropSheet } from './CropSheet';
 import { DraftPicture } from './DraftPicture';
 import { type Drafted, useDraft } from './data';
 import {
-  GROW_LIST,
   PLOT,
   pathToBed,
   pathToBeds,
   pathToChoose,
   pathToPlanting,
   pathToSketch,
+  YEAR,
 } from './paths';
 import { type Tweaks, tweaksOf } from './tweaks';
 import { placeWords, reasonsOf, standingWords, summaryWords, whyWords } from './words';
@@ -40,7 +41,7 @@ export function DraftScreen() {
     <Screen
       title="Draft my plan"
       subtitle={`For ${season}. Nothing is planned until you use it.`}
-      back={GROW_LIST}
+      back={YEAR}
     >
       {drafted ? <Pages key={season} drafted={drafted} /> : <Loading />}
     </Screen>
@@ -138,21 +139,46 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
   const canUse = all.length > 0 && !isSaving;
   return (
     <>
-      <DraftPicture drafted={drafted} onPickBed={goToPart} />
       <p>{summaryWords(draft)}</p>
-      <div className="flex gap-3">
-        <Button className="flex-1" disabled={!canUse} onClick={takeAll}>
+      <DraftPicture drafted={drafted} onPickBed={goToPart} />
+      <p>
+        A dashed name or picture is only in this draft. One with a solid line is in your plan
+        already. Tap a bed to read about it.
+      </p>
+      <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
+        <Button block disabled={!canUse} onClick={takeAll}>
           Use this plan
         </Button>
+      </Choice>
+      <Choice words="The same crops in other beds. Those that you locked stay where they are.">
         <Button
+          block
           variant="secondary"
-          className="flex-1"
           disabled={!canUse}
           onClick={() => again(tweaks.tryAnother)}
         >
-          Try another
+          Try other beds
         </Button>
-      </div>
+      </Choice>
+      <More label="More ways to change it">
+        <div className="flex flex-col gap-4">
+          <Choice words="Add crops, take some off, or change how many.">
+            <Button block variant="secondary" onClick={() => navigate(pathToChoose(season))}>
+              Change what you grow
+            </Button>
+          </Choice>
+          <Choice words="Forgets the places so far, apart from the locked ones, and finds new ones.">
+            <Button
+              block
+              variant="secondary"
+              disabled={isSaving}
+              onClick={() => again(tweaks.draftAll)}
+            >
+              Draft again from the start
+            </Button>
+          </Choice>
+        </div>
+      </More>
 
       {unplaced.length > 0 && (
         <Card title="No place yet">
@@ -276,22 +302,9 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
           It turns into plans with dates and jobs, and you can still move them on the plot. One Undo
           takes it all back.
         </p>
-        <div className="mt-3 flex flex-col items-start gap-2">
-          <Button block disabled={!canUse} onClick={takeAll}>
-            Use all of it
-          </Button>
-          <Button
-            variant="quiet"
-            className="-ml-4"
-            disabled={isSaving}
-            onClick={() => again(tweaks.draftAll)}
-          >
-            Draft again from the start
-          </Button>
-          <Button variant="quiet" className="-ml-4" onClick={() => navigate(pathToChoose(season))}>
-            Change what you grow
-          </Button>
-        </div>
+        <Button block className="mt-3" disabled={!canUse} onClick={takeAll}>
+          Use all of it
+        </Button>
       </Card>
       <CropSheet
         drafted={drafted}
@@ -302,6 +315,14 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
     </>
   );
 }
+
+/** A button with what it does under it. */
+const Choice = ({ words, children }: { words: string; children: ReactNode }) => (
+  <div className="flex flex-col gap-1">
+    {children}
+    <p className="text-small">{words}</p>
+  </div>
+);
 
 function CropRow({
   wish: { item, crop, variety },
@@ -343,10 +364,10 @@ function BedPart({
             <Button
               variant="secondary"
               disabled={isSaving}
-              aria-label={`Use the draft for ${bed.name}`}
+              aria-label={`Use this bed: ${bed.name}`}
               onClick={onUse}
             >
-              Use
+              Use this bed
             </Button>
           )
         }

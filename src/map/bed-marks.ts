@@ -207,3 +207,7 @@ function asSeen(shape: Shape, { zoom, turn, measure }: SeenAs) {
     },
   };
 }
+
+/** Whether a name fits on its plate inside a shape, as the map would draw it there. */
+export const fitsIn = (shape: Shape, name: string, view: SeenAs): boolean =>
+  Boolean(asSeen(shape, view).plate(name));

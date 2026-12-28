@@ -237,7 +237,7 @@ test('what is in the box is on the page of its crop, and on that of its variety'
   await goToDate(page, '2027-01-10');
   await page.goto('./#/plan/crops');
   await expect(page.getByRole('radio', { name: 'Vegetables' })).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Seed box' })).toBeHidden();
+  await expect(page.getByText('You have seeds')).toHaveCount(0);
 
   // It goes in from the variety, and is there when that comes back.
   await page.goto('./#/crops/leek?variety=musselburgh');
@@ -251,9 +251,12 @@ test('what is in the box is on the page of its crop, and on that of its variety'
   await expect(rows(page, 'In your seed box')).toHaveText([/^Musselburgh2027, fullGood$/]);
 
   await page.goto('./#/plan/crops');
-  await page.getByText('Seed box', { exact: true }).click();
-  await expect(rows(page, 'Seed box')).toHaveText([/^Leek/]);
-  await rows(page, 'Seed box').getByRole('button', { name: /^Leek/ }).first().click();
+  const leek = page.getByRole('button', { name: /^Leek.*You have seeds.*Good/ });
+  await expect(leek).toBeVisible();
+  await page.getByRole('radio', { name: 'Your seeds' }).click();
+  await expect(rows(page, 'In the box')).toHaveText([/^Leek ‘Musselburgh’/]);
+  await page.getByRole('radio', { name: 'All crops' }).click();
+  await leek.click();
   await rows(page, 'In your seed box').getByRole('button').click();
   await expect(opened(page, 'Leek ‘Musselburgh’')).toBeVisible();
 });

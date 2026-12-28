@@ -134,9 +134,15 @@ export interface SettingsSection extends Ordered {
   Component: ComponentType;
 }
 
-/** A view behind the segmented control on Plan. */
+/** One of the views of Plan, at `#/plan/<id>`: "My year" and "Crops". */
 export interface PlanView extends Ordered {
   label: string;
+  /**
+   * The view that this one belongs to. Under `year` it is a page of its own, behind a row of My year
+   * with `detail` as its second line. Under `crops` it is one of the choices on top of Crops.
+   */
+  under?: 'year' | 'crops';
+  detail?: string;
   Component: ComponentType;
 }
 

@@ -34,7 +34,7 @@ const draft = async (page: Page) => {
   for (const crop of ['leek', 'garlic', 'courgette', 'tomato-greenhouse']) await list(page, crop);
   await page.goto('./#/plan/list');
   await page.getByRole('button', { name: 'Draft my plan' }).click();
-  await expect(page.getByRole('button', { name: 'Try another' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try other beds' })).toBeVisible();
   await page.waitForTimeout(400);
 };
 
@@ -315,6 +315,16 @@ const screens: Picture[] = [
     },
   },
   { name: 'plan', path: './#/plan', fullPage: true },
+  {
+    name: 'plan-drafted',
+    path: './#/plan/list',
+    steps: async (page) => {
+      await draft(page);
+      await page.goto('./#/plan');
+      await expect(page.getByRole('button', { name: 'Open my draft' })).toBeVisible();
+    },
+    fullPage: true,
+  },
   { name: 'calendar', path: './#/plan/calendar?month=3&show=all', fullPage: true },
   { name: 'rotation-plan', path: './#/plan/rotation', fullPage: true },
   {

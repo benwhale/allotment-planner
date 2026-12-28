@@ -265,6 +265,8 @@ export interface LabelNode extends NodeBase {
   edgeCm?: number;
   /** Hangs the plate under the middle of the shape, where a tree has its trunk. */
   isHung?: boolean;
+  /** A dashed key line, for what is only drafted. `PlotPicture` draws it. */
+  isDashed?: boolean;
 }
 
 /** A small drawing that stays upright and the same size on screen, such as a badge or a pin. */

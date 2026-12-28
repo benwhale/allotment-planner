@@ -62,6 +62,11 @@ export function PlotPicture({
     return place(nodes.filter((node) => node.type === 'label'));
   }, [nodes, zoom, turn, measure, plot]);
 
+  const dashed = useMemo(
+    () => new Set(nodes.flatMap((n) => (n.type === 'label' && n.isDashed ? [n.key] : []))),
+    [nodes],
+  );
+
   const tap = ({ clientX, clientY, currentTarget }: MouseEvent) => {
     const { left, top } = currentTarget.getBoundingClientRect();
     const at = { x: box.x + (clientX - left) / zoom, y: box.y + (clientY - top) / zoom };
@@ -95,7 +100,7 @@ export function PlotPicture({
           ))}
         </g>
         {labels.map(({ key, placed }) => (
-          <LabelView key={key} placed={placed} zoom={zoom} />
+          <LabelView key={key} placed={placed} zoom={zoom} isDashed={dashed.has(key)} />
         ))}
         {nodes.map((node) =>
           node.type === 'mark' && zoom >= (node.minZoom ?? 0) ? (

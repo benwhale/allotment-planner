@@ -4,7 +4,7 @@ import { SeedsCard, SeedsLine } from './components/SeedsCard';
 import { SeedsView } from './components/SeedsView';
 
 export const planViews: PlanView[] = [
-  { id: 'seeds', label: 'Seeds', order: 60, Component: SeedsView },
+  { id: 'seeds', label: 'Your seeds', order: 60, under: 'crops', Component: SeedsView },
 ];
 
 export const todayCards: TodayCard[] = [

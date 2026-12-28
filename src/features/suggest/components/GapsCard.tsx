@@ -52,7 +52,7 @@ function Now({
       />
       <div className="mt-1 flex flex-wrap gap-3">
         <Button variant="secondary" onClick={() => navigate(GAPS)}>
-          See all gaps
+          See all free ground
         </Button>
         <Button variant="quiet" onClick={() => void later()}>
           Not now

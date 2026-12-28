@@ -14,7 +14,7 @@ async function draft(page: Page, ...crops: string[]) {
   await listForNextYear(page, ...crops);
   await press(page, 'Draft my plan');
   await expect(heading(page, 'Draft my plan')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Try another' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try other beds' })).toBeVisible();
 }
 
 const openCrop = async (page: Page, crop: string) => {
@@ -48,7 +48,7 @@ test('a grow list becomes a draft, which becomes plans when it is used', async (
 test('using it can be undone, for all of it and for a bed', async ({ page }) => {
   await draft(page, 'Leek', 'Sweetcorn');
   const where = await bedOf(page, 'Leek').getAttribute('aria-label');
-  await press(page, `Use the draft for ${where}`);
+  await press(page, `Use this bed: ${where}`);
   await expect(placed(page, 'Leek')).toHaveCount(0);
   await press(page, 'Undo');
   await expect(placed(page, 'Leek')).toBeVisible();
@@ -96,7 +96,7 @@ test('what its owner put or kept somewhere stays there through another draft', a
   await page.keyboard.press('Escape');
   const beds = () => Promise.all(crops.map((crop) => bedOf(page, crop).getAttribute('aria-label')));
   const before = await beds();
-  await press(page, 'Try another');
+  await press(page, 'Try other beds');
   await expect.poll(beds).not.toEqual(before);
   expect((await beds()).slice(0, 2)).toEqual(before.slice(0, 2));
   await page.reload();
@@ -111,7 +111,7 @@ test('another draft can be tried, and undone', async ({ page }) => {
       ['Leek', 'Carrot', 'Runner bean'].map((crop) => bedOf(page, crop).getAttribute('aria-label')),
     );
   const before = await beds();
-  await press(page, 'Try another');
+  await press(page, 'Try other beds');
   await expect.poll(beds).not.toEqual(before);
   await press(page, 'Undo');
   await expect.poll(beds).toEqual(before);
@@ -144,4 +144,22 @@ test('the draft fits a phone', async ({ page }) => {
   await isRoomy();
   await press(page, 'Move it');
   await isRoomy();
+});
+
+test('Plan opens on the year with the one button that comes next', async ({ page }) => {
+  await listForNextYear(page, 'Leek', 'Carrot');
+  await page.goto('./#/plan');
+  await expect(page.getByText('You have 2 crops on your list.')).toBeVisible();
+  await press(page, 'Draft my plan');
+  await expect(page.getByText('All your 2 crops have a place.')).toBeVisible();
+  // The draft is found again from the first screen of Plan.
+  await press(page, 'Back');
+  await expect(page.getByText(/^Your draft has a place for 2 of your 2 crops\./)).toBeVisible();
+  await press(page, 'Open my draft');
+  await press(page, 'Use this plan');
+  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await page.goto('./#/plan');
+  await expect(page.getByText(/crops are in your beds for 2027\./)).toBeVisible();
+  await press(page, 'Change my plan');
+  await expect(heading(page, 'Sketch 2027')).toBeVisible();
 });

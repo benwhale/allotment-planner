@@ -8,7 +8,7 @@ test('Plan opens on the year ahead, bed by bed, and a row leads to its planting'
 }) => {
   await page.clock.setFixedTime('2026-12-26T10:00:00');
   await page.goto('./#/plan');
-  await expect(page.getByRole('radio', { name: 'Timeline' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'My year' })).toBeChecked();
   await expect(page.getByRole('radio', { name: '2027' })).toBeChecked();
 
   // A bed that is only for its trees is not an empty one.
@@ -28,7 +28,7 @@ test('Plan opens on the year ahead, bed by bed, and a row leads to its planting'
 
 test('by crop, for another year, and the choice is kept', async ({ page }) => {
   await page.clock.setFixedTime('2026-12-26T10:00:00');
-  await page.goto('./#/plan/timeline');
+  await page.goto('./#/plan');
   await page.getByRole('radio', { name: 'By crop' }).click();
   await page.getByRole('radio', { name: '2026' }).click();
   const rows = list(page, 'Crops').getByRole('button');

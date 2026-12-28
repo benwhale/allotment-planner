@@ -51,9 +51,9 @@ describe('the draft in a line', () => {
   });
 
   it('compares the list with the plot', () => {
-    expect(words(4, 0, 6.8, 8.1)).toContain('about 7 beds, and there is room for about 8 beds.');
-    expect(words(4, 3, 11, 8)).toContain('about 11 beds, and there is only room for about 8 beds.');
-    expect(words(1, 0, 0.5, 1)).toContain('about half a bed, and there is room for about one bed.');
+    expect(words(4, 0, 6.8, 8.1)).toContain('about 7 beds, and you have about 8 beds free.');
+    expect(words(4, 3, 11, 8)).toContain('about 11 beds, and you only have about 8 beds free.');
+    expect(words(1, 0, 0.5, 1)).toContain('about half a bed, and you have about one bed free.');
   });
 });
 

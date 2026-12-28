@@ -1,7 +1,10 @@
 import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { contains } from '@/domain/geometry';
+import { bounds, contains, localBedShape, overlapFraction, regionToWorld } from '@/domain/geometry';
 import { dayOf, SEASON_NAMES, SEASON_PARTS, type SeasonPart } from '@/domain/grow-list/season-days';
-import { CropMark, marksIn, PlotPicture, type SeenAs, useMapStore } from '@/map';
+import { capital } from '@/domain/reasons';
+import { cropNoun } from '@/domain/schedule';
+import type { Bed, Shape } from '@/domain/types';
+import { CropMark, fitsIn, marksIn, PlotPicture, type SeenAs, useMapStore } from '@/map';
 import type { LabelNode, Scene, SceneNode } from '@/map/types';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Drafted } from './data';
@@ -81,6 +84,8 @@ function marksFor(
     const label = labels.get(`bed:${bed.id}:label`);
     const crops = seen.filter(({ bedId }) => bedId === bed.id);
     if (!label || crops.length === 0) return [];
+    const names = namesIn(bed, label.text, crops, view);
+    if (names) return [hidden(label), ...names];
     const { name, px, tiles } = marksIn(bed, label, crops, { ...view, hasSign: false });
     const { short: _, ...plate } = label;
     return [
@@ -102,6 +107,55 @@ function marksFor(
       }),
     ];
   });
+}
+
+/**
+ * The names of the crops, each on the ground that it has, and under each other for those that share
+ * it. One of them has the name of the bed in front, where that fits. (Its number alone would be
+ * taken for that of the plants.) Null when there is no room for all of them, or when there is a
+ * caution about one, and then a tile stands for each.
+ */
+function namesIn(
+  bed: Pick<Bed, 'id' | 'shape'>,
+  bedName: string,
+  crops: readonly Seen[],
+  view: Required<SeenAs>,
+): SceneNode[] | null {
+  if (crops.some(({ flag }) => flag)) return null;
+  const grounds = crops.map(({ region }) =>
+    region ? regionToWorld(bed.shape, region) : bed.shape,
+  );
+  const isShared = grounds.some((one, i) =>
+    grounds.slice(i + 1).some((other) => overlapFraction(one, other) > 0.05),
+  );
+  const places = isShared ? stripsOf(bed.shape, crops.length) : grounds;
+  let isBedNamed = false;
+  const nodes = crops.flatMap(({ id, crop, isDrafted }, i): SceneNode[] => {
+    const within = places[i];
+    const name = capital(cropNoun(crop));
+    if (!within || !fitsIn(within, name, view)) return [];
+    const both = `${bedName}: ${name}`;
+    const text = !isBedNamed && fitsIn(within, both, view) ? both : name;
+    isBedNamed ||= text === both;
+    const key = `draft:${id}`;
+    return [{ key, band: 'labels', type: 'label', text, within, isDashed: isDrafted }];
+  });
+  return nodes.length === crops.length ? nodes : null;
+}
+
+/** A bed cut into so many strips along its longer side. */
+function stripsOf(shape: Shape, count: number): Shape[] {
+  const { x, y, w, h } = bounds(localBedShape(shape));
+  const [across, down] = w >= h ? [w, h / count] : [w / count, h];
+  return Array.from({ length: count }, (_, i) =>
+    regionToWorld(shape, {
+      type: 'rect',
+      x: w >= h ? x : x + i * across,
+      y: w >= h ? y + i * down : y,
+      w: across,
+      h: down,
+    }),
+  );
 }
 
 const hidden = ({ key }: LabelNode): SceneNode => ({
