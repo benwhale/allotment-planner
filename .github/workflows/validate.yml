@@ -13,7 +13,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [checks, speed, unit 1/3, unit 2/3, unit 3/3, iPhone 1/11, iPhone 2/11, iPhone 3/11, iPhone 4/11, iPhone 5/11, iPhone 6/11, iPhone 7/11, iPhone 8/11, iPhone 9/11, Pixel 1/5, Pixel 2/5, Pixel 3/5, Pixel 4/5]
+        part:
+          [
+            checks,
+            speed,
+            unit 1/3,
+            unit 2/3,
+            unit 3/3,
+            iPhone 1/11,
+            iPhone 2/11,
+            iPhone 3/11,
+            iPhone 4/11,
+            iPhone 5/11,
+            iPhone 6/11,
+            iPhone 7/11,
+            iPhone 8/11,
+            iPhone 9/11,
+            Pixel 1/5,
+            Pixel 2/5,
+            Pixel 3/5,
+            Pixel 4/5,
+          ]
         w: [4]
         include:
           - { part: iPhone 1/11, w: 2 }
@@ -36,5 +56,5 @@ jobs:
         timeout-minutes: 3
         run: .github/scripts/prepare-validate.sh "$BROWSER"
       - name: Test
-        env: { PART: '${{ matrix.part }}', IPHONE_WORKERS: '${{ matrix.w }}' }
+        env: { PART: "${{ matrix.part }}", IPHONE_WORKERS: "${{ matrix.w }}" }
         run: node scripts/validate-part.mjs $PART

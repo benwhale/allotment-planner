@@ -73,12 +73,12 @@ const perform = (command, env = {}) =>
 
 async function browserPart(project, part, of) {
   const work = mkdtempSync(join(tmpdir(), 'part-'));
-  const [list, ...builds] = await Promise.all([
+  const [list, builds] = await Promise.all([
     perform(`npx playwright test --list --project=${project} --grep-invert ${speedTest}`),
-    perform('npm run build'),
-    perform('npm run build:preview'),
+    // Vite refuses to make both at the same time.
+    perform('npm run build && npm run build:preview'),
   ]);
-  if (!list.isPassed || builds.some((b) => !b.isPassed)) return { isPassed: false };
+  if (!list.isPassed || !builds.isPassed) return { isPassed: false };
   const all = testsIn(list.printed);
   const mine = split(all, readJson(timesFile) ?? {}, of)[part - 1];
   writeFileSync(join(work, 'list.txt'), mine.join('\n'));
