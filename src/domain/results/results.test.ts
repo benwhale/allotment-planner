@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+import { problemById } from '@/data/problems';
+import { crop, planting, plot } from '@/test/drafting';
+import type { Harvest, Planting, ProblemLog } from '../types';
+import { type ResultRecords, resistantWords, resultDetail, resultsUntil, resultTitle } from '.';
+
+const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+const nameOf = (id: string) => problemById(id)?.name;
+
+const sown = (cropId: string, id: string, over: Partial<Planting> = {}): Planting =>
+  planting(cropId, 'Bed 1', {
+    id,
+    seasonYear: 2027,
+    actual: { plantOut: '2027-05-20' },
+    ...over,
+  });
+const blight = { failed: true, failedWhy: { cause: 'disease', problemId: 'late-blight' } } as const;
+const pick = (plantingId: string, quantity: Harvest['quantity']): Harvest => ({
+  ...meta,
+  id: `${Math.random()}`,
+  plantingId,
+  date: '2027-08-01',
+  quantity,
+});
+const trug = { kind: 'rough', size: 'trug' } as const;
+const handful = { kind: 'rough', size: 'handful' } as const;
+const log = (over: Partial<ProblemLog>): ProblemLog => ({
+  ...meta,
+  id: `${Math.random()}`,
+  plantingId: 'a',
+  date: '2027-07-01',
+  title: 'Something',
+  severity: 2,
+  ...over,
+});
+
+const resultOf = (cropId: string, records: Partial<ResultRecords>, until = 2027) =>
+  resultsUntil(until, plot(records)).get(cropId);
+function said(cropId: string, records: Partial<ResultRecords>, until?: number) {
+  const result = resultOf(cropId, records, until);
+  return result && [resultTitle(result), resultDetail(result, nameOf)];
+}
+
+describe('how a crop did', () => {
+  it('says that it failed, of what, and which varieties resist that', () => {
+    const plantings = [sown('tomato', 'a', blight)];
+    expect(said('tomato', { plantings })).toEqual(['Failed in 2027', 'Blight.']);
+    const result = resultOf('tomato', { plantings });
+    expect(result?.outcome).toBe('failed');
+    const words = result ? resistantWords(result, nameOf) : '';
+    expect(words).toMatch(/ resists? blight\.$/);
+    const resistant = crop('tomato').varieties.filter((v) =>
+      v.resistances?.includes('late-blight'),
+    );
+    expect(resistant.some(({ name }) => words.includes(name))).toBe(true);
+  });
+
+  it('does not recommend the variety that failed, or any to who has one already', () => {
+    const [first] = crop('tomato').varieties.filter((v) => v.resistances?.includes('late-blight'));
+    if (!first) throw new Error('None resists blight');
+    const result = resultOf('tomato', {
+      plantings: [sown('tomato', 'a', { ...blight, varietyId: first.id })],
+    });
+    expect(result && resistantWords(result, nameOf, first)).toBe('');
+    expect(result && resistantWords(result, nameOf)).not.toContain(first.name);
+  });
+
+  it('says so too where nobody knows why, and gives an own reason in its own words', () => {
+    const failed = (over: Partial<Planting>) => ({
+      plantings: [sown('leek', 'a', { failed: true, ...over })],
+    });
+    expect(said('leek', failed({}))).toEqual(['Failed in 2027', '']);
+    expect(said('leek', failed({ failedWhy: { cause: 'unknown' } }))?.[1]).toBe('');
+    const own = { cause: 'other', note: 'a badger dug it up' } as const;
+    expect(said('leek', failed({ failedWhy: own }))?.[1]).toBe('A badger dug it up.');
+  });
+
+  it('tells the varieties apart where only some of them failed', () => {
+    const records = {
+      plantings: [
+        sown('tomato', 'a', { ...blight, varietyName: 'Moneymaker' }),
+        sown('tomato', 'b', { varietyName: 'Old Faithful' }),
+      ],
+      harvests: [pick('b', trug), pick('b', trug)],
+    };
+    expect(said('tomato', records)).toEqual([
+      'Partly failed in 2027',
+      '1 of 2 sowings. Blight. Old Faithful came through. Picked twice: 2 trugs.',
+    ]);
+  });
+
+  it('counts what was picked before it failed', () => {
+    const records = { plantings: [sown('tomato', 'a', blight)], harvests: [pick('a', handful)] };
+    expect(said('tomato', records)).toEqual([
+      'Partly failed in 2027',
+      'Blight. Picked once: 1 handful.',
+    ]);
+  });
+
+  it('did well when it gave plenty, for its number of plants where that is known', () => {
+    const plantings = [sown('leek', 'a', { plantCount: 20 })];
+    const outcome = (...harvests: Harvest[]) => resultOf('leek', { plantings, harvests })?.outcome;
+    expect(outcome(pick('a', trug))).toBe('well');
+    expect(outcome(pick('a', handful))).toBe('grown');
+    expect(outcome(pick('a', handful), pick('a', handful))).toBe('grown');
+    // Twenty leeks should give 3.6 kg.
+    expect(outcome(pick('a', { kind: 'g', g: 1400 }))).toBe('grown');
+    expect(outcome(pick('a', { kind: 'g', g: 1900 }))).toBe('well');
+  });
+
+  it('counts what goes by number, and what is lifted by its plants', () => {
+    const cobs = { plantings: [sown('sweetcorn', 'a', { plantCount: 16 })] };
+    const count = (n: number) => ({ harvests: [pick('a', { kind: 'count', n })] });
+    expect(resultOf('sweetcorn', { ...cobs, ...count(15) })?.outcome).toBe('well');
+    expect(resultOf('sweetcorn', { ...cobs, ...count(3) })?.outcome).toBe('grown');
+    const leeks = { plantings: [sown('leek', 'a', { plantCount: 20 })] };
+    expect(said('leek', { ...leeks, ...count(12) })).toEqual([
+      'Did well in 2027',
+      'Picked once: 12 in all.',
+    ]);
+    const courgettes = { plantings: [sown('courgette', 'a', { plantCount: 3 })] };
+    expect(resultOf('courgette', { ...courgettes, ...count(2) })?.outcome).toBe('grown');
+  });
+
+  it('names the trouble it had, the worst first, and that keeps it from having done well', () => {
+    const records = {
+      plantings: [sown('leek', 'a')],
+      harvests: [pick('a', trug)],
+      problemLogs: [
+        log({ title: 'Slugs' }),
+        log({ title: 'Leek rust', problemId: 'leek-rust', severity: 3 }),
+        log({ title: 'A few holes', severity: 1 }),
+      ],
+    };
+    expect(said('leek', records)).toEqual([
+      'Grown in 2027',
+      `Picked once: 1 trug. Trouble with ${nameOf('leek-rust')?.toLowerCase()} and slugs.`,
+    ]);
+  });
+
+  it('does not say the cause of a failure twice', () => {
+    const problemLogs = [log({ title: 'Blight', problemId: 'late-blight', severity: 3 })];
+    const plantings = [sown('tomato', 'a', blight)];
+    expect(said('tomato', { plantings, problemLogs })?.[1]).toBe('Blight.');
+  });
+
+  it('goes by the last season with anything to tell, and remembers that it failed before', () => {
+    const plantings = [
+      sown('tomato', 'a', blight),
+      sown('tomato', 'b', { ...blight, seasonYear: 2026 }),
+      sown('tomato', 'c', { seasonYear: 2028 }),
+    ];
+    expect(said('tomato', { plantings }, 2028)?.[0]).toBe('Failed in 2027 and 2026');
+    expect(said('tomato', { plantings }, 2026)?.[0]).toBe('Failed in 2026');
+    const harvests = [pick('a', trug)];
+    const better = [sown('tomato', 'a'), ...plantings.slice(1)];
+    expect(said('tomato', { plantings: better, harvests })).toEqual([
+      'Did well in 2027',
+      'Picked once: 1 trug. It failed in 2026.',
+    ]);
+  });
+
+  it('has nothing to say of what was never started, stays for years or has no record', () => {
+    expect(resultOf('leek', { plantings: [sown('leek', 'a', { actual: {} })] })).toBeUndefined();
+    expect(resultOf('leek', { plantings: [sown('leek', 'a')] })).toBeUndefined();
+    const harvests = [pick('a', trug)];
+    expect(resultOf('rhubarb', { plantings: [sown('rhubarb', 'a')], harvests })).toBeUndefined();
+  });
+});
