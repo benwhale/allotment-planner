@@ -46,7 +46,7 @@ Versions were the npm `latest` on 23 Dec 2026 and were smoke-tested together. Th
 | Map rendering | React-managed SVG with an imperative camera and native Pointer Events (§6) |
 | Tests | Vitest 5 (+ `fake-indexeddb`, Testing Library), Playwright 1.66 with iPhone (WebKit) and Pixel (Chromium) projects |
 | Lint, format | Biome 2.6 |
-| Checks, deploy | `npm run validate` before every merge, on the machine of whoever merges (04 §2.2). GitHub Actions: `deploy` (quick checks, then main → `gh-pages`), `preview` (each PR → `gh-pages/pr-preview/pr-N/`) |
+| Checks, deploy | `npm run validate` before every merge (04 §2.2). GitHub Actions: `validate` (all tests, when that command asks for it), `deploy` (quick checks, then main → `gh-pages`), `preview` (each PR → `gh-pages/pr-preview/pr-N/`) |
 
 Adding a dependency needs its own PR, because `package-lock.json` is the likeliest merge conflict.
 
@@ -68,7 +68,7 @@ src/
   services/         weather/ (client, cache, provider interface),
                     plan/ (what is on the grow list and in the beds, for the screens that plan),
                     water/ (every bed's water, worked out once for the whole app),
-                    backup/ (makes the file and hands it to the phone), sync/ (later)
+                    backup/ (makes the file and hands it to the phone), sync/ (§8)
   art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
                     family archetype), textures/, structures/, trees/; see its README.md
   ui/               tokens.css, components, format.ts (lengths and sizes in words)
@@ -78,7 +78,7 @@ src/
     today/  plot/  plot-edit/  bed/  plantings/  plan/  journal/  crops/  seeds/
     suggest/  structures/  observe/  settings/  records/  onboarding/
 e2e/                Playwright specs, one per feature
-server/             the sync service (a Cloudflare Worker, §8)
+server/             the sync service (on Cloudflare Pages, §8)
 docs/               this folder
 ```
 
@@ -869,13 +869,13 @@ The map core lives in `src/map/` (not in a feature) so that the Plot tab, the ed
 - Text and badges keep their size on screen, so they are drawn at `1 / zoom` and redrawn when the map comes to rest at a new scale. `labels.ts` finds the place of each name by the rule in 02 §5.2, with text measured in the app's font. Outlines with a width in pixels use `vector-effect: non-scaling-stroke` and need no redrawing.
 - No SVG `<filter>` in the live scene. Shadows are extra shapes. Textures are small pre-rendered tiles in `<pattern>`, with a flat-colour fallback setting. 
 - **Plants are written out, not instanced.** `plants.ts` takes the drawings of a planting from `src/art` and joins everything that has the same paint into one path, plant after plant. That is the same picture as a `<use>` for each plant, for far less work: for a summer's 1,100 plants, 104 elements in place of 2,238, and a repaint in 20 ms where it had taken 60 to 150 ms. What is written is kept, so going back and forth through the year does not write it again. Plants that touch are painted in turns, so that each lies wholly over or under its neighbour. A glyph is never rotated, because its shadow and lit side would turn with it and the map has one sun: each planting gets a few variants instead, shared out among its plants. Ridges and covers end where the soil does, and leaves may reach over the boards. Below 12 px a planting is drawn as its drills (`drills.ts`).
-- **Frame budget:** `e2e/map-frames.spec.ts` pans and pinches across the stress scene with the processor slowed four times, and fails when fewer than 95% of frames take under 32 ms. So it does while the flag is pulled through a year and back in two seconds. It runs in Chromium only: WebKit on Linux has no graphics chip to move the picture with. `npm run validate` runs it after the other tests and on its own, because anything beside it slows it down. `e2e/map.spec.ts` checks on both browsers that nothing is redrawn while the map moves, which is what makes it fast on a phone.
+- **Frame budget:** `e2e/map-frames.spec.ts` pans and pinches across the stress scene with the processor slowed four times, and fails when fewer than 95% of frames take under 32 ms. So it does while the flag is pulled through a year and back in two seconds. It runs in Chromium only: WebKit on Linux has no graphics chip to move the picture with. `npm run validate` runs it on its own, because anything beside it slows it down. `e2e/map.spec.ts` checks on both browsers that nothing is redrawn while the map moves, which is what makes it fast on a phone.
 - The editor surface sets `touch-action: none`; the rest of the page scrolls normally.
 - **Early risk check:** the first map PR must be opened on the owner's phone through its preview link with a stress scene (60 beds, 400 glyphs, textures on). `#/dev/stress` counts slow frames live, and its "Drag beds" button shows what the editor will have to work with.
 
 ## 7. Delivery and phone access
 
-- `deploy.yml` checks the types, the unit tests and the privacy of every new `main`, builds it, and publishes `dist/` to the root of the `gh-pages` branch. If something fails, the app stays at the version before it and GitHub emails the owner. A version that the next merge overtakes on the way is not published, and that one brings it along. `preview.yml` publishes every PR to `gh-pages/pr-preview/pr-<n>/` with its own database namespace, a few minutes after each push. It is at `https://benwhale.github.io/allotment-planner/pr-preview/pr-<n>/`. No workflow runs the browser tests: `npm run validate` does, before every merge (04 §2.2).
+- `deploy.yml` checks the types, the unit tests and the privacy of every new `main`, builds it, and publishes `dist/` to the root of the `gh-pages` branch. If something fails, the app stays at the version before it and GitHub emails the owner. A version that the next merge overtakes on the way is not published, and that one brings it along. `preview.yml` publishes every PR to `gh-pages/pr-preview/pr-<n>/` with its own database namespace, a few minutes after each push. It is at `https://benwhale.github.io/allotment-planner/pr-preview/pr-<n>/`. `validate.yml` runs all tests, but only when `npm run validate` starts it, before every merge (04 §2.2). A test that fails there does not make the workflow fail, because GitHub would email that to the owner.
 - **Primary address (needs one setting from the owner):** `https://benwhale.github.io/allotment-planner/`, once GitHub Pages is set to "Deploy from a branch: `gh-pages` / root" in the repository settings. This gives a proper origin, so the PWA installs to the home screen and storage persists.
 - **Fallback that needs nothing:** `https://raw.githack.com/benwhale/allotment-planner/gh-pages/index.html`. Look-only: it shares an origin with other projects and cannot run a service worker, so data there should be treated as disposable.
 - `.github/scripts/publish.sh` does all writes to `gh-pages`. It retries when two jobs publish at once, because GitHub cancels queued jobs that share a concurrency group and that would drop previews.
@@ -901,12 +901,18 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 
 - Lines in the logs are records of their own, so both devices' are kept. If both changed the same line, the later change wins whole.
 - For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, a crop with its way of growing, its dates and its season, or a failure and its cause. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one, and so do those in `about`: when both logged the same step, whether its day is only about right goes along with the day.
-- The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back.
+- The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back. A deletion that lost is not listed, because the thing can be deleted again. What was changed in a thing just before it was deleted goes with the deletion.
 - Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
 - A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.
 - There is one `taskStates` row for a `taskKey` and one `rainReadings` row for a day: the later one.
 
+A change that was set aside is listed on the device that did the merge.
+
+**Answers get lost.** Before a device sends a version it writes down which one (`syncBase.sent`). If the answer never comes, it knows its own version when that comes back, so that an undo made meanwhile stands. One case is left: if another device changed the same record on top of the version whose answer got lost, the undo is overruled.
+
 **Other rules.** The first device's records are the ones that count: a device that joins takes them over, after offering a backup of its own. A record says which schema version wrote it. An older one is upgraded as in a backup, and a newer one stops sync until the app is updated. Restoring a backup on a paired device restores it for all, so what is not in the file is deleted. Settings, weather and undo history stay on the device. Photos follow in a later step, in Cloudflare's file storage. PR previews have no sync.
+
+**The parts.** `server/` is the service: `service.ts` with the whole of it, on Cloudflare Pages with a D1 database in the EU. It is a Pages project and not a plain Worker, because a Worker's address has the name of the account in it and this repository is public. `.github/workflows/sync.yml` runs `server/deploy.sh` when `server/` changes on `main`. The first device to come has the service to itself, and any other set of devices is refused. If the pairing code is lost on every device, run that workflow by hand with "reset", which deletes the encrypted copy so that a device can start again. `src/services/sync/` holds the code, the encryption and the exchange, and decides when: when the app opens or comes back, three seconds after a change, when there is signal again, and every minute while it is on the screen. An iPhone does nothing for an app that is closed.
 
 **Self-hosting** is no longer needed for sync, and package H1 (the static build at home, over Tailscale) waits until the owner wants it. The service is written against a small storage interface, so that it could move to a machine at home.
 
@@ -915,10 +921,12 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 - Every domain function has unit tests, including worked examples from the research docs (for example the apple-tree uptake example: 2 m canopy, 5 m roots, 4 mm ET0 takes about 1.2 mm a day from under the canopy, 1.0 mm of it from the top 50 cm).
 - Each feature has at least one Playwright path at phone size on both projects, run against a build served under a sub-path.
 - **Browser tests must not depend on speed.** They run side by side on machines of any speed, where a test that presses something in the wrong frame fails now and then. So they run with reduced motion (`playwright.config.ts`), and nothing slides away under a press. A file that tests movement itself asks for motion with `test.use({ reducedMotion: 'no-preference' })`, waits with `sheetAtRest` before it presses anything in or behind a sheet that has moved, and makes gestures whose speed matters inside the page, with fixed times. Wait for something to show, not for time to pass: only a check that nothing happens has to wait a moment.
-- The iPhone project is WebKit and finds things that Chromium does not. `scripts/get-webkit.sh` puts it into a cloud sandbox.
+- The iPhone project is WebKit and finds things that Chromium does not. `scripts/get-webkit.sh` puts it into a cloud sandbox. It draws one dot per pixel, because three times as many take WebKit a fifth more work without a graphics chip. A file that takes pictures, or looks at how the map is drawn, asks for as many as the phone has with `test.use(sharp)` (`e2e/pictures.ts`). The Pixel project always has its real number.
+- **All tests at once.** `npm run validate` shares them out to 19 machines of GitHub (`PARTS` in `scripts/validate.mjs`), by how long each took before (`scripts/test-times.json`). A new test counts as a usual one until `npm run validate -- <n> --save-times` writes the file again, which is worth it once some parts take much longer than others. The slowest single test sets the limit, so split one that takes more than 20 seconds.
+- Unit tests of `src/domain`, `src/data` and `scripts` run without a page, which is quicker and holds the domain to its rule.
 - Crop data is validated against the Zod schema in a test; every crop must resolve to a sensible calendar for a sample frost date (a snapshot table that reviewers can read).
 - Every schema change ships with a Dexie migration and a migration test.
-- Playwright takes pictures of the key screens for the reviewer. `npm run validate` leaves them in `screenshots/`.
+- Playwright takes pictures of the key screens for the reviewer, in `screenshots/`. `npm run e2e -- --trace off <file>` makes those of one file, and `npm run validate -- <n> --here` all of them. From GitHub's machines they do not come back.
 
 ## 10. Risks
 

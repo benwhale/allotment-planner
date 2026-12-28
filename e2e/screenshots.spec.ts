@@ -1,5 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openSection, openView, showExamples, showLayer, showList } from './helpers';
+import { sharp } from './pictures';
+
+test.use(sharp);
 
 /** Starts Edit layout with this chosen, and waits for the map to come close to it. */
 const edit = async (page: Page, name: RegExp) => {
@@ -113,7 +116,7 @@ interface Picture {
   steps?: (page: Page) => Promise<void>;
 }
 
-// Pictures of key screens for reviewers. `npm run validate` leaves them in screenshots/.
+// Pictures of key screens for reviewers. They go to screenshots/.
 const screens: Picture[] = [
   { name: 'today', path: './#/today' },
   { name: 'plot', path: './#/plot' },

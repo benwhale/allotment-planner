@@ -107,8 +107,27 @@ export default defineConfig({
     buildMarker(),
   ],
   test: {
-    environment: 'happy-dom',
-    setupFiles: ['src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
+    projects: [
+      {
+        // These know nothing of a page (docs/03-architecture.md), and to set one up for each of the
+        // files took longer than most of the tests.
+        extends: true,
+        test: {
+          name: 'logic',
+          environment: 'node',
+          include: ['src/{domain,data}/**/*.test.{ts,tsx}', '{scripts,server}/**/*.test.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'screens',
+          environment: 'happy-dom',
+          setupFiles: ['src/test/setup.ts'],
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: ['src/{domain,data}/**'],
+        },
+      },
+    ],
   },
 });

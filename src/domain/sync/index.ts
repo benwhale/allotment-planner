@@ -38,7 +38,8 @@ export const TOGETHER: readonly (readonly string[])[] = [
  * that a group goes to one device whole: a way of growing fits its crop, and dates fit both.
  */
 const MERGED_TOGETHER: readonly (readonly string[])[] = [
-  ['bedId', 'region', 'hostId'],
+  // How many plants there are, and which way their rows run, is worked out for the place.
+  ['plotId', 'bedId', 'region', 'hostId', 'rowDirectionDeg', 'plantCount'],
   [
     'cropId',
     'varietyId',
@@ -204,8 +205,13 @@ export function mergeRow(
   const [winner, loser] = isLater(mine, theirs) ? [mine, theirs] : [theirs, mine];
   const whole = (): Merged => {
     if (loser.deletedAt !== null) return { row: winner, lost: null };
-    const keys = contentKeys(winner, loser);
-    return { row: winner, lost: { keys, values: pick(loser, keys) } };
+    const all = contentKeys(winner, loser);
+    // The steps of a crop that only the winner has stay when the rest is put back.
+    const stepped = all.filter((k) => BY_ENTRY.includes(k));
+    const keys = all.filter((k) => !stepped.includes(k));
+    const lost: Lost = { keys, values: pick(loser, keys) };
+    if (stepped.length === 0) return { row: winner, lost };
+    return { row: winner, lost: { ...lost, entries: pick(loser, stepped) as Lost['entries'] } };
   };
   if (winner.deletedAt !== null || loser.deletedAt !== null) return whole();
   if (!base || base.deletedAt !== null || !isLasting(table)) return whole();

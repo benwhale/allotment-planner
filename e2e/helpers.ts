@@ -193,7 +193,11 @@ export async function listForNextYear(page: Page, ...crops: string[]): Promise<v
   const search = page.getByRole('searchbox', { name: 'Find a crop or variety' });
   for (const crop of crops) {
     await search.fill(crop);
-    const plus = page.getByRole('button', { name: `${crop} on your grow list`, exact: true });
+    const name = `${crop} on your grow list`;
+    // The list is a moment behind what is typed, and moves under a press that comes before that.
+    const first = page.getByRole('button', { name: / on your grow list$/ }).first();
+    await expect(first).toHaveAccessibleName(name);
+    const plus = page.getByRole('button', { name, exact: true });
     await plus.click();
     await expect(plus).toHaveAttribute('aria-pressed', 'true');
   }
