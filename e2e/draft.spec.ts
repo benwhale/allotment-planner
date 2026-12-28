@@ -38,6 +38,9 @@ test('a grow list becomes a draft, which becomes plans when it is used', async (
   await expect(bedOf(page, 'Leek')).toHaveAttribute('aria-label', where ?? '');
 
   await press(page, 'Use this plan');
+  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Seed for 2027' })).toBeVisible();
+  await press(page, 'See it on the plot');
   await expect(heading(page, 'Sketch 2027')).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(`^${where}\\b.*Leek`) })).toBeVisible();
   await page.goto('./#/plan/list');
@@ -53,11 +56,9 @@ test('using it can be undone, for all of it and for a bed', async ({ page }) => 
   await press(page, 'Undo');
   await expect(placed(page, 'Leek')).toBeVisible();
   await press(page, 'Use this plan');
-  await expect(heading(page, 'Sketch 2027')).toBeVisible();
-  // The sketch has an Undo as well, for what is done there.
+  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
   const message = page.getByRole('dialog', { name: 'Your plan for 2027' });
   await message.getByRole('button', { name: 'Undo' }).click();
-  await page.goto('./#/plan/draft?season=2027');
   await expect(placed(page, 'Leek')).toBeVisible();
 });
 
@@ -146,6 +147,29 @@ test('the draft fits a phone', async ({ page }) => {
   await isRoomy();
 });
 
+test('ground that is left gets ideas, and a plan that is not started can be drafted again', async ({
+  page,
+}) => {
+  await draft(page, 'Leek', 'Courgette');
+  await press(page, 'Suggest crops for it');
+  const add = page.getByRole('button', { name: /^Add to Bed/ }).first();
+  await expect(add).toBeVisible({ timeout: 20_000 });
+  const crop = (await add.getAttribute('aria-label'))?.replace(/^.*: /, '') ?? '';
+  const { width, small } = await misfits(page);
+  expect(small).toEqual([]);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  await add.click();
+  await expect(page.getByText(/ added to Bed/).first()).toBeVisible();
+  await expect(page.getByText('All your 3 crops have a place.')).toBeVisible();
+  expect(crop).not.toBe('');
+
+  await press(page, 'Use this plan');
+  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await press(page, 'Rearrange what isn’t started');
+  await expect(placed(page, 'Leek')).toBeVisible();
+  await expect(page.getByText('All your 3 crops have a place.')).toBeVisible();
+});
+
 test('Plan opens on the year with the one button that comes next', async ({ page }) => {
   await listForNextYear(page, 'Leek', 'Carrot');
   await page.goto('./#/plan');
@@ -157,9 +181,12 @@ test('Plan opens on the year with the one button that comes next', async ({ page
   await expect(page.getByText(/^Your draft has a place for 2 of your 2 crops\./)).toBeVisible();
   await press(page, 'Open my draft');
   await press(page, 'Use this plan');
-  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
   await page.goto('./#/plan');
-  await expect(page.getByText(/crops are in your beds for 2027\./)).toBeVisible();
-  await press(page, 'Change my plan');
+  await expect(
+    page.getByText(/crops are in your beds for 2027\. \d beds have no plan yet\./),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Plan the empty beds' })).toBeVisible();
+  await press(page, 'Move crops on the plot');
   await expect(heading(page, 'Sketch 2027')).toBeVisible();
 });

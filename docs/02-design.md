@@ -253,7 +253,7 @@ One month at a time, for the twelve months from this one, with a bar under each 
 
 ### 4.8 Crops and the seed box
 
-**Plan has two views** (`PlanScreen`). *My year* opens first. It has the plot as it is drafted or planned, a sentence on how far that has got ("Your draft has a place for 18 of your 20 crops. Nothing is planned until you use it."), and one button, which is always the next step: "Draft my plan", "Open my draft" or "Change my plan". So a draft that was made before is found again without knowing where it is kept. Under it are the grow list, the sowing calendar, the rotation and the free ground, each a page of its own, and then the months (4.7b). *Crops* has "All crops" and "Your seeds". In the list each crop says whether there is seed for it, and how good that still is. A magnifying glass in the title bar of My year leads to the search. A feature adds a page or a choice with `under` on its `planView`.
+**Plan has two views** (`PlanScreen`). *My year* opens first. It has the plot as it is drafted or planned, a sentence on how far that has got ("Your draft has a place for 18 of your 20 crops. Nothing is planned until you use it."), and one button, which is always the next step: "Draft my plan", "Open my draft", "Plan the empty beds" or "Change my plan" (4.10). So a draft that was made before is found again without knowing where it is kept. Under it are the grow list, the sowing calendar, the rotation and the free ground, each a page of its own, and then the months (4.7b). *Crops* has "All crops" and "Your seeds". In the list each crop says whether there is seed for it, and how good that still is. A magnifying glass in the title bar of My year leads to the search. A feature adds a page or a choice with `under` on its `planView`.
 
 **Crops** is the catalogue (`#/crops`), with an "Add to seed box" action on each variety. A variety that is in the box shows its packets, and the action goes once one of them is good. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
 
@@ -385,7 +385,16 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 
 Reasons are shown with the strongest first. A caution is always shown, and never hidden behind a good score.
 
-**Limits, said plainly in the app.** It is a starter. It gives each crop one part of one bed. It does not grow one crop among another, which the planting form does (4.2). It leaves everything alone that is planted or planned already, and every bed that is kept for something else, such as one for fruit trees. And it only knows the beds of the plot, so it cannot offer to grow a crop in pots at home.
+**Limits, said plainly in the app.** It is a starter. It gives each crop one part of one bed. It leaves everything alone that is planted or planned already, and every bed that is kept for something else, such as one for fruit trees. And it only knows the beds of the plot, so it cannot offer to grow a crop in pots at home.
+
+**Sharing, space and seed.** The owner asked for beds "sharing" and not "just monoculture", for enough from the list first and others suggested "if there's still space", and for the seed they have to be used "when sensible".
+
+- A quick crop, such as radish or lettuce, goes where there is room among a slow one, or into ground that is free before or after it. It never costs a main crop its place. Its row says so: "Among the courgettes with room for about 40 radishes".
+- "Space left" lists the ground that the draft leaves. "Suggest crops for it" shows up to three for each piece that are not on the list. "Add" puts one on the list and in the draft. Nothing is added by itself.
+- "Seed for it" says for which crops the seed box has what they need, and lists what to get and why. With an empty box it lists all of it. It does not order anything or remind anybody.
+- "Rearrange what isn’t started", under "More ways to change it", takes the plans that nobody has begun back into the draft, at the places that they have. What is sown or planted stays, and so does what is too late to start again or has a note. The button and the message name those. It has one Undo.
+- Using the draft stays on this page. It then says that everything is in the beds, with what seed to get, the way to the plot, and "Rearrange what isn’t started" as a button of its own. So a plan can be changed at any point in the season from the place where it was made.
+- My year (4.8) goes by the beds and not by whether anything is planned. While beds have no plan for the season, its button is "Plan the empty beds", even if garlic or beans from autumn are in others. After that it is "Draft places for the rest", and then "Change my plan". "Move crops on the plot" is the way to the sketch.
 
 ## 5. Visual design: "Living Plot"
 

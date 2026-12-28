@@ -196,23 +196,32 @@ export async function setLocation(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Use these' }).click();
   await expect(page.getByText('Location saved')).toBeVisible();
   await expect(page.getByText('Each dot is one of the last 30 years')).toBeVisible();
+  // The page still says "Updating…" for a moment, and a film that starts then has two pages on it.
+  await expect(page.getByText('Updated just now')).toBeVisible();
+}
+
+/**
+ * Searches the Crops view, and waits until it lists only what was found. The list follows the typing
+ * a moment later with new rows, and a tap that began on an old one would go nowhere.
+ */
+export async function findCrop(page: Page, words: string): Promise<void> {
+  await page.getByRole('searchbox', { name: 'Find a crop or variety' }).fill(words);
+  await expect(page.getByRole('group', { name: 'Kind of crop' })).toBeHidden();
+}
+
+/** Puts a crop on the grow list from the Crops view, which is open. */
+export async function putOnList(page: Page, crop: string): Promise<void> {
+  await findCrop(page, crop);
+  const plus = page.getByRole('button', { name: `${crop} on your grow list`, exact: true });
+  await plus.click();
+  await expect(plus).toHaveAttribute('aria-pressed', 'true');
 }
 
 /** At Christmas, with the whole of next year to plan: puts crops on the grow list and opens that. */
 export async function listForNextYear(page: Page, ...crops: string[]): Promise<void> {
   await page.clock.setFixedTime('2026-12-25T10:00:00');
   await page.goto('./#/plan/crops');
-  const search = page.getByRole('searchbox', { name: 'Find a crop or variety' });
-  for (const crop of crops) {
-    await search.fill(crop);
-    const name = `${crop} on your grow list`;
-    // The list is a moment behind what is typed, and moves under a press that comes before that.
-    const first = page.getByRole('button', { name: / on your grow list$/ }).first();
-    await expect(first).toHaveAccessibleName(name);
-    const plus = page.getByRole('button', { name, exact: true });
-    await plus.click();
-    await expect(plus).toHaveAttribute('aria-pressed', 'true');
-  }
+  for (const crop of crops) await putOnList(page, crop);
   await page.goto('./#/plan/list');
   await page.reload(); // the messages are gone by that
 }

@@ -6,13 +6,14 @@ import {
   isUsedUp,
   notGrowingKey,
   type ReplaceLine,
+  wantedTitle,
   whyWords,
 } from '@/domain/seeds';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Dialog } from '@/ui/Dialog';
 import type { Box } from '../data';
-import { HOW_TO_TEST, isToTest, wantedTitle, wishWords } from '../model/words';
+import { HOW_TO_TEST, isToTest, wishWords } from '../model/words';
 import { pathToEditPacket } from '../paths';
 import { say } from '../say';
 import { dismiss, savePacket, saveTested } from '../writes';

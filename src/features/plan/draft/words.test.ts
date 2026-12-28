@@ -57,6 +57,19 @@ describe('the draft in a line', () => {
   });
 });
 
+describe('a crop among another one', () => {
+  it('is said to be, with its count and its bed', () => {
+    const [radish] = placements(
+      drafted(inputFor(list('leek', ['radish', { plants: 30 }]), plot({ beds: oneBed }))),
+    ).filter((one) => one.crop.id === 'radish');
+    if (!radish) throw new Error('It has a place');
+    expect(placeWords(radish)).toMatch(
+      /^Among the leeks with room for about 30 radishes, .* to .*\.$/,
+    );
+    expect(aboutWords(radish)).toBe('Among the leeks with room for about 30 radishes in Bed 1.');
+  });
+});
+
 describe('a crop in its bed', () => {
   const input = inputFor(
     list(['potato-second-early', lots], ['leek', lots]),
