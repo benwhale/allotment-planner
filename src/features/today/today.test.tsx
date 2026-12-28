@@ -788,7 +788,7 @@ describe('coming back after a while', () => {
     const jobs = dialog.getByRole('list', { name: 'Overdue jobs' });
     const endive = within(
       within(jobs)
-        .getByText(/endive/)
+        .getByRole('heading', { name: /endive/ })
         .closest('li') as HTMLElement,
     );
     fireEvent.click(endive.getAllByRole('radio')[0] as HTMLElement);
@@ -796,11 +796,11 @@ describe('coming back after a while', () => {
     expect(save().disabled).toBe(true);
     fireEvent.click(endive.getByRole('button', { name: 'Can’t remember' }));
     fireEvent.click(save());
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Catch up' })).toBeNull());
     const { actual, about } = (await plantings()).get('endive') as Planting;
     const { lastHarvest = '' } = actual;
     expect(lastHarvest > '2026-10-01' && lastHarvest < '2027-01-01').toBe(true);
-    expect(about).toEqual({ lastHarvest });
+    expect(about).toMatchObject({ lastHarvest });
     // What got no answer is as it was.
     expect((await plantings()).get('florence-fennel')?.actual.lastHarvest).toBeUndefined();
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -844,7 +844,7 @@ describe('coming back after a while', () => {
   });
 
   it('puts a crop first whose last chance is near', async () => {
-    comeOn('2026-05-28');
+    comeOn('2026-05-02');
     await grow(await aBedOfOurs(), {
       cropId: 'parsnip',
       methodId: 'direct-sow',

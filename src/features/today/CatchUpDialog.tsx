@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { useSaving } from '@/app/shell';
 import { isAskingAfter, isAskingIf, withHarvests } from '@/domain/schedule';
-import { doneAnswers, type Job, jobTitle, jobWords, type WhenAnswer } from '@/domain/tasks';
+import {
+  customIdOf,
+  doneAnswers,
+  type Job,
+  jobTitle,
+  jobWords,
+  type WhenAnswer,
+} from '@/domain/tasks';
 import type { Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
@@ -170,7 +177,7 @@ function SkipWords({ job }: { job: Job }) {
   const { records } = useDay();
   const [first] = job.tasks;
   if (first.kind !== 'custom') return null;
-  const own = records.customTasks.find(({ id }) => first.key.endsWith(id));
+  const own = records.customTasks.find(({ id }) => id === customIdOf(first));
   return (
     <p className="text-small">
       {own?.repeat
