@@ -1,0 +1,58 @@
+name: validate
+on:
+  push:
+    branches: [claude/project-thread-9hpg56]
+permissions:
+  contents: read
+jobs:
+  probe-container:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - run: node --version; ls /ms-playwright
+  probe-apt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --version; google-chrome --version; nproc; free -g
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: ci without cache
+        run: npm ci --no-audit --no-fund
+      - name: webkit only
+        run: npx playwright install webkit
+      - name: chromium only
+        run: npx playwright install chromium
+      - name: dry
+        run: npx playwright install-deps --dry-run webkit
+      - name: deps
+        run: |
+          sudo rm -f /var/lib/man-db/auto-update
+          time sudo apt-get update
+          time npx playwright install-deps webkit
+      - name: size
+        run: du -sh ~/.cache/ms-playwright/* /var/cache/apt/archives; ls /var/cache/apt/archives | wc -l
+  time:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [iPhone, Pixel]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.project == 'iPhone' && 'webkit' || 'chromium' }}
+      - name: test
+        continue-on-error: true
+        env: { PLAYWRIGHT_JSON_OUTPUT_FILE: /tmp/r.json, CI: 'true' }
+        run: |
+          npx playwright test --list --project=${{ matrix.project }} | grep '›' | grep -v map-frames | awk 'NR%8==${{ matrix.shard }}-1' > /tmp/list
+          wc -l /tmp/list; head -2 /tmp/list
+          npx playwright test --test-list /tmp/list --trace off --retries 1 --reporter line,json
+      - run: |
+          node -e '
+          const out=[];const walk=(s)=>{(s.suites??[]).forEach(walk);(s.specs??[]).forEach(x=>x.tests.forEach(t=>out.push([t.projectName,x.file,x.line,x.title,t.status,t.results.map(r=>r.duration)])))};
+          const r=JSON.parse(require("fs").readFileSync("/tmp/r.json"));walk(r);console.log("STATS",JSON.stringify(r.stats));for(const o of out)console.log("T",JSON.stringify(o))'
