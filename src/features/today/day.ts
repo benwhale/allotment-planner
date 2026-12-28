@@ -108,7 +108,9 @@ export function useWorkedOutDay(): Day | undefined {
     };
   }, [water.beds, water.poured]);
 
-  const isEarly = isPatient && (weather.status === 'loading' || water.status === 'loading');
+  // The forecasts come out of the records, so they are never long. Only the weather can take its time.
+  const isLate = weather.status === 'loading' || water.status === 'loading';
+  const isEarly = !forecasts || (isPatient && isLate);
   return useMemo(() => (day && !isEarly ? { ...day, ...beds } : undefined), [day, isEarly, beds]);
 }
 
