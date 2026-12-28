@@ -1,13 +1,13 @@
 import type { SettingsSection, TodayCard } from '@/app/extensions';
-import { BackupCard } from './components/BackupCard';
+import { BackupCard, BackupLine } from './components/BackupCard';
 import { InstallHelp } from './components/InstallHelp';
-import { SetupCard } from './components/SetupCard';
+import { SetupCard, SetupLine } from './components/SetupCard';
 import { SetupSection } from './components/SetupSection';
 
-/** Below what the day needs, which leaves them the top of the page on a plot with nothing to do. */
+/** Neither has a day, so they are behind the last row of Today. */
 export const todayCards: TodayCard[] = [
-  { id: 'setup', order: 54, Component: SetupCard },
-  { id: 'backup', order: 56, Component: BackupCard },
+  { id: 'setup', order: 54, Component: SetupCard, Line: SetupLine },
+  { id: 'backup', order: 56, Component: BackupCard, Line: BackupLine },
 ];
 
 export const settingsSections: SettingsSection[] = [

@@ -46,12 +46,12 @@ test('a plot can come out of a backup instead', async ({ page }) => {
 });
 
 test('the list on Today gets shorter with what is done', async ({ page }) => {
-  await page.goto('./#/today');
+  await page.goto('./#/today/later');
   await press(page, /^Show \d more$/);
   await row(page, 'Say what your soil is like').click();
   await expect(heading(page, 'Your soil')).toBeVisible();
   await row(page, 'Clay loam').click();
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expect(heading(page, 'No hurry')).toBeVisible();
   await expect(page.getByText('The plot is clay loam now')).toBeVisible();
   await expect(row(page, 'Say what your soil is like')).toHaveCount(0);
 
@@ -59,8 +59,8 @@ test('the list on Today gets shorter with what is done', async ({ page }) => {
   await press(page, 'Put this list away');
   await expect(page.getByRole('heading', { name: 'Set up' })).toHaveCount(0);
   await page.goto('./#/settings');
-  await page.getByRole('switch', { name: 'Show it on Today' }).click();
-  await page.goto('./#/today');
+  await page.getByRole('switch', { name: 'Show it under “No hurry”' }).click();
+  await page.goto('./#/today/later');
   await expect(page.getByRole('heading', { name: 'Set up' })).toBeVisible();
 });
 

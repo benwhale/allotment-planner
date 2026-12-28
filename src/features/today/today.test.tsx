@@ -17,7 +17,7 @@ import { aBed, aPlot } from '@/test/db';
 import { archiveReply, forecastReply, type MadeUpDay } from '@/test/weather';
 import { Toaster } from '@/ui/Toast';
 import { MonthSection } from './MonthSection';
-import { TodayScreen } from './TodayScreen';
+import { LaterScreen, TodayScreen } from './TodayScreen';
 import { canComeToNothing } from './writes';
 
 // Every step reads and writes the whole plot, which can take a while on a busy machine.
@@ -123,6 +123,17 @@ async function open() {
     </MemoryRouter>,
   );
   await screen.findByRole('list', { name: 'Weather' });
+}
+
+/** Opens the page of what has no day. */
+async function openLater() {
+  render(
+    <MemoryRouter>
+      <LaterScreen />
+      <Toaster />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(screen.queryByText('Working out the day')).toBeNull());
 }
 
 /** Leaves the app, and opens it again on another day. */
@@ -233,8 +244,11 @@ describe('watering from Today', () => {
       within(screen.getByRole('list', { name: 'Beds to water' }))
         .getAllByRole('checkbox')
         .map((box) => box.getAttribute('aria-label')?.replace('Watered: ', ''));
+    const MORE_CANS = 'Carry more or fewer cans';
     /** The strip shows it at once, before anything has been looked up. */
     const choose = (cans: string) => {
+      const more = screen.queryByRole('button', { name: MORE_CANS });
+      if (more) fireEvent.click(more);
       const choice = screen.getByRole('radio', { name: cans });
       fireEvent.click(choice);
       expect(choice).toHaveProperty('checked', true);
@@ -250,7 +264,8 @@ describe('watering from Today', () => {
       expect(rows()).toEqual(['Bed 4']);
       expect(textContent).toContain('Courgettes, newly planted.');
       expect(textContent).toContain('Water close to the plants, not all over the bed.');
-      expect(textContent).toContain('Next in line: Bed 1, Bed 2 and Bed 3.');
+      await press(MORE_CANS);
+      expect((await card()).textContent).toContain('Next in line: Bed 1, Bed 2 and Bed 3.');
       await press('Water it');
       const done = /^What matters most has had its water\. The rest would take/;
       await screen.findByText(done, undefined, later);
@@ -271,6 +286,7 @@ describe('watering from Today', () => {
       await open();
       // Nothing here can wait, so it opens with all of it.
       expect((await card()).textContent).toMatch(/^Needs waterWater it20 cans in all, about/);
+      await press(MORE_CANS);
       expect(screen.getByRole('radio', { name: 'All' })).toHaveProperty('checked', true);
       choose('5');
       await screen.findByText(/A good soak would take 20 cans\.$/);
@@ -375,10 +391,10 @@ describe('a job on Today', () => {
     await repo.add('customTasks', { title: 'Mend the gate' });
     await open();
     await screen.findByRole('checkbox', { name: 'Done: Mend the gate' });
-    expect(boxIn(await rowOf(/not yet/))).toBeNull();
+    expect(boxIn(await rowOf(/Not yet\./))).toBeNull();
 
     // Whoever has done it all the same can say so.
-    await press(/not yet/);
+    await press(/Not yet\./);
     await press('I did it anyway');
     await waitFor(async () => {
       const sown = (await db.plantings.toArray()).map((row) => row.actual.sowDirect);
@@ -435,9 +451,11 @@ describe('a job on Today', () => {
     screen.getByText('Under “Show more” until Wed 13 Jan.');
     expect(await db.customTasks.toArray()).toHaveLength(1);
 
-    expect(screen.queryByRole('list', { name: 'Later' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Jobs: Elsewhere' })).toBeNull();
     await press('Show 1 more job');
-    expect(screen.getByRole('list', { name: 'Later' }).textContent).toContain('By Wed 20 Jan.');
+    expect(screen.getByRole('list', { name: 'Jobs: Elsewhere' }).textContent).toContain(
+      'By Wed 20 Jan.',
+    );
     // It can be changed or deleted. There is no sense in putting it off to a day before that.
     await press(/^Order seed potatoes/);
     await screen.findByRole('button', { name: 'Change it' });
@@ -483,7 +501,7 @@ describe('a harvest on Today', () => {
     await press(/^Pick courgettes/);
     await press('Not ready yet');
     // To tick it off would silence it for good, with nothing picked.
-    const row = await rowOf(/^Pick courgettes.*from about Wed 22 Jul/);
+    const row = await rowOf(/^Pick courgettes.*From about Wed 22 Jul/);
     expect(boxIn(row)).toBeNull();
     pull(row, 200);
     await press(/^Pick courgettes/);
@@ -576,6 +594,12 @@ describe('the jobs of the month', () => {
 
   const flip = async (name: string) => fireEvent.click(await screen.findByRole('switch', { name }));
 
+  const comeBackLater = async (day: string) => {
+    leave();
+    comeOn(day);
+    await openLater();
+  };
+
   /** Opens the part of Settings that is about them. */
   function openSettings() {
     leave();
@@ -590,7 +614,7 @@ describe('the jobs of the month', () => {
   it('are four at the most, ticked off like any other job', async () => {
     comeOn('2027-11-20');
     await aBedOfOurs();
-    await open();
+    await openLater();
     const compost = 'Get in compost for the beds';
     const leaves = 'Collect leaves for leaf mould';
     const seed = 'Order seed for the year ahead';
@@ -612,7 +636,7 @@ describe('the jobs of the month', () => {
     await waitFor(() => expect(inMonth()).toEqual([compost, stores, leaves, seed]));
 
     // Not late in December, but gone.
-    await comeBackOn('2027-12-16');
+    await comeBackLater('2027-12-16');
     expect(inMonth()).toEqual([stores, seed, 'Clean and sharpen the tools']);
   });
 
@@ -623,7 +647,7 @@ describe('the jobs of the month', () => {
     for (const kind of ['greenhouse', 'waterbutt'] as const) {
       await repo.add('structures', { ...place, kind, name: `Our ${kind}` });
     }
-    await open();
+    await openLater();
     await press('Show 3 more for this month');
     expect(inMonth()).toHaveLength(7);
     for (const name of [
@@ -645,7 +669,7 @@ describe('the jobs of the month', () => {
   it('say how and why, and can be put off', async () => {
     comeOn('2027-05-20');
     await aBedOfOurs();
-    await open();
+    await openLater();
     await press(/^Hoe off the small weeds/);
     const sheet = within(await screen.findByRole('dialog', { name: 'Hoe off the small weeds' }));
     sheet.getByText('Weed by hand close to young plants.');
@@ -656,14 +680,14 @@ describe('the jobs of the month', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Next month' }));
     await screen.findByText('Put off until next month: hoe off the small weeds');
     await waitFor(() => expect(inMonth()).not.toContain('Hoe off the small weeds'));
-    await comeBackOn('2027-06-03');
+    await comeBackLater('2027-06-03');
     expect(inMonth()).toContain('Hoe off the small weeds');
   });
 
   it('are pulled aside like the others: right for done, and left for later', async () => {
     comeOn('2027-05-20');
     await aBedOfOurs();
-    await open();
+    await openLater();
     pull(await rowOf(/^Look for slugs/), 200);
     await screen.findByText('Done: look for slugs after dark');
     pull(await rowOf(/^Make a feed/), -200);
@@ -678,7 +702,7 @@ describe('the jobs of the month', () => {
   it('can be hidden for good, one or all of them, and brought back in Settings', async () => {
     comeOn('2027-02-15');
     await aBedOfOurs();
-    await open();
+    await openLater();
     const all = inMonth();
     expect(all).toHaveLength(4);
     await press(/^Clean and sharpen the tools/);
@@ -692,17 +716,17 @@ describe('the jobs of the month', () => {
     await press('Show again: Clean and sharpen the tools');
     await screen.findByText('Shown again: clean and sharpen the tools');
     await waitFor(() => expect(screen.queryByText('Hidden for good.')).toBeNull());
-    await flip('Show them on Today');
+    await flip('Show them under “No hurry”');
     await waitFor(async () =>
       expect(await decisions()).toEqual([expect.objectContaining({ taskKey: 'month' })]),
     );
-    await comeBackOn('2027-02-16');
+    await comeBackLater('2027-02-16');
     expect(inMonth()).toBeNull();
 
     openSettings();
-    await flip('Show them on Today');
+    await flip('Show them under “No hurry”');
     await waitFor(async () => expect(await decisions()).toEqual([]));
-    await comeBackOn('2027-02-17');
+    await comeBackLater('2027-02-17');
     expect(inMonth()).toEqual(all);
   });
 });
@@ -747,7 +771,7 @@ describe('coming back after a while', () => {
     fireEvent.click(dialog.getByRole('checkbox', { name: /Used up the endive/ }));
     fireEvent.click(dialog.getByRole('radio', { name: 'Drop them' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByText('Overdue jobs')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Catch up/ })).toBeNull());
     const { lastHarvest = '' } = (await plantings()).get('endive')?.actual ?? {};
     expect(lastHarvest > '2026-10-01' && lastHarvest < '2027-01-01').toBe(true);
     expect((await plantings()).get('florence-fennel')?.actual.lastHarvest).toBeUndefined();
@@ -784,7 +808,7 @@ describe('coming back after a while', () => {
     fireEvent.click(dialog.getByRole('radio', { name: 'Drop them' }));
     expect(dialog.getByText(/one that repeats waits for its next time/)).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByText('Overdue jobs')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Catch up/ })).toBeNull());
     const left = (await db.customTasks.toArray()).filter(({ deletedAt }) => deletedAt === null);
     expect(left.map(({ title, due }) => [title, due]).sort()).toEqual([
       ['Service the mower', '2027-10-02'],

@@ -11,10 +11,19 @@ import { say } from '../say';
 import { dismiss } from '../writes';
 import { CropTile } from './CropTile';
 
+function useNews() {
+  const box = useSeedBox();
+  return [box, useMemo(() => box && seedNews(box), [box])] as const;
+}
+
+export function SeedsLine() {
+  const [, news] = useNews();
+  return news && <span>{news.kind === 'order' ? 'Seed to order.' : 'A packet to sow.'}</span>;
+}
+
 /** What Today says about the seed box: one thing at most, and only while it helps. */
 export function SeedsCard() {
-  const box = useSeedBox();
-  const news = useMemo(() => box && seedNews(box), [box]);
+  const [box, news] = useNews();
   return box && news ? <News box={box} news={news} /> : null;
 }
 

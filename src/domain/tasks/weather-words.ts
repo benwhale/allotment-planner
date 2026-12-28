@@ -113,24 +113,18 @@ export function weekOfWater({ days, todayIndex }: Pick<Timeline, 'days' | 'today
   return { rainMm: sum((day) => day.fallenMm), lostMm: sum((day) => day.et0Mm) };
 }
 
-/** '9 mm of rain in the last 7 days.' */
-export const rainPastWords = (mm: number): string =>
-  mm < NOTABLE_MM
-    ? `No rain in the last ${LOOK_BACK_DAYS} days.`
-    : `${Math.round(mm)} mm of rain in the last ${LOOK_BACK_DAYS} days.`;
-
 /**
- * 'About 4 mm is likely in the next two days, starting tomorrow afternoon (80%).' Empty when the
+ * 'About 4 mm of rain is likely in the next two days, starting tomorrow afternoon (80%).' Empty when the
  * forecast does not reach far enough to say.
  */
 export function rainAheadWords(ahead: RainAhead, now: PlotTime): string {
   const { mm, probPct, startsAt, hoursKnown } = ahead;
   if (hoursKnown < ENOUGH_HOURS) return '';
-  if (mm < NOTABLE_MM) return 'None is expected in the next two days.';
+  if (mm < NOTABLE_MM) return 'No rain is expected in the next two days.';
   const start = startsAt ? `, starting ${momentWords(startsAt, now)}` : '';
   const chance = probPct === undefined ? '' : ` (${Math.round(probPct)}%)`;
   const how = probPct === undefined ? 'expected' : probPct >= LIKELY_PCT ? 'likely' : 'possible';
-  return `About ${Math.max(1, Math.round(mm))} mm is ${how} in the next two days${start}${chance}.`;
+  return `About ${Math.max(1, Math.round(mm))} mm of rain is ${how} in the next two days${start}${chance}.`;
 }
 
 /** 'now', 'this afternoon', 'tonight', 'tomorrow morning', 'on Sat 26 Dec in the evening' */

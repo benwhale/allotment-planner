@@ -2,7 +2,7 @@ import { CloudOff, MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSetting } from '@/db';
-import { rainAheadWords, rainPastWords, skyWords, weekAhead, weekOfWater } from '@/domain/tasks';
+import { rainAheadWords, skyWords, weekAhead, weekOfWater } from '@/domain/tasks';
 import { buildTimeline } from '@/domain/water';
 import { rainAhead } from '@/domain/weather';
 import { useWeather, weatherSource } from '@/services/weather';
@@ -18,9 +18,9 @@ import { useDay } from './day';
 /** Older than this, the weather says how old it is. */
 const STALE_MS = 12 * 3_600_000;
 
-/** What it is like out there, and the rain of the last week and the next two days. */
+/** What it is like out there. The rain of the last week and the days ahead are a tap away. */
 export function WeatherCard() {
-  const { today, hour, plot, records, thirsty, waiting } = useDay();
+  const { today, hour, plot, records } = useDay();
   const { status, days, problem, age, updatedAt } = useWeather();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
@@ -60,14 +60,8 @@ export function WeatherCard() {
 
   const ahead = rainAhead(days, now);
   const { rainMm, lostMm } = weekOfWater(timeline);
-  const isDry = thirsty.length + waiting.length > 0;
   const isStale = updatedAt !== null && problem !== null && Date.now() - updatedAt > STALE_MS;
-  const more = [
-    sky.night,
-    sky.gusts,
-    ...(isDry ? [] : [rainPastWords(rainMm), rainAheadWords(ahead, now)]),
-    isStale && `This forecast is from ${age}.`,
-  ];
+  const more = [sky.night, rainAheadWords(ahead, now), isStale && `This forecast is from ${age}.`];
   return (
     <Card>
       <List label="Weather">
@@ -78,8 +72,8 @@ export function WeatherCard() {
           onSelect={() => setIsOpen(true)}
         />
       </List>
-      {isDry && (
-        <div className="mt-2">
+      <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="The week ahead">
+        <div className="mb-4">
           <BalanceBars
             label="Rain, against what sun and wind took"
             unit="mm"
@@ -90,8 +84,6 @@ export function WeatherCard() {
             ]}
           />
         </div>
-      )}
-      <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="The week ahead">
         <List label="The week ahead">
           {weekAhead(days, today, plot.frost, windUnit).map(
             ({ date, name, conditions, sky, gusts, rainMm, probPct }) => (

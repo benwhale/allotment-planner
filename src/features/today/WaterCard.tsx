@@ -20,6 +20,7 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
 import { WaterIcon } from '@/ui/icons';
 import { RainIcon } from '@/ui/icons/weather';
+import { More } from '@/ui/More';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { TickBox } from '@/ui/TickBox';
 import { StateBadge } from '@/ui/Water';
@@ -29,7 +30,9 @@ import { useDay } from './day';
 import { save, say } from './save';
 
 /** The first beds stand here. The others are a tap away, and the button is for every one. */
-const LISTED = 6;
+const LISTED = 3;
+/** For whoever has said how much to carry, the list is the way round. */
+const LISTED_ROUND = 6;
 /** More cans than this, or minutes, are more than one round. It starts with what matters most. */
 const MANY = 10;
 /** With the number that matters most, and "All", these fit side by side on a usual phone. */
@@ -96,13 +99,15 @@ export function WaterCard() {
 
   const all = planRound(thirsty, defaults);
   // Nobody measures the water of a drip line out from bed to bed.
+  const usesCan = defaults.wateringMethod === 'can';
   const isMuch = defaults.wateringMethod !== 'drip' && all.units > MANY;
   const hasFirst = all.urgentUnits > 0 && all.urgentUnits < all.units;
   const usual = isMuch && hasFirst ? all.urgentUnits : Number.POSITIVE_INFINITY;
   const most = carry.units === undefined ? usual : carry.left;
   const { stops, next, units } = planRound(thirsty, defaults, most);
   const rest = stops.filter(({ bed }) => !ticks.isTicked(bed.bedId));
-  const isLong = stops.length > LISTED + 1;
+  const listed = carry.units === undefined ? LISTED : LISTED_ROUND;
+  const isLong = stops.length > listed + 1;
   const rain = roundAdviceWords(
     stops.map(({ bed }) => bed),
     today,
@@ -137,14 +142,11 @@ export function WaterCard() {
               )}
               {rain && <p>{rain}</p>}
               {where && <p>{where}</p>}
-              {(isMuch || carry.units !== undefined) && (
-                <CarryChoice carry={carry} usual={usual} total={all.units} />
-              )}
             </div>
           )}
           {stops.length > 0 && (
             <List label="Beds to water">
-              {stops.slice(0, isLong && !isAll ? LISTED : undefined).map((stop) => (
+              {stops.slice(0, isLong && !isAll ? listed : undefined).map((stop) => (
                 <BedRow
                   key={stop.bed.bedId}
                   stop={stop}
@@ -156,21 +158,33 @@ export function WaterCard() {
           )}
           {isLong && (
             <Button variant="quiet" className="-ml-4" onClick={() => setIsAll(!isAll)}>
-              {isAll ? 'Show fewer' : `Show ${stops.length - LISTED} more beds`}
+              {isAll ? 'Show fewer' : `Show ${stops.length - listed} more beds`}
             </Button>
           )}
-          {next.length > 0 && (
-            <p className="py-2">
-              {stops.length === 0 && `That was your ${unitWords(carry.units ?? 0, defaults)}. `}
-              Next in line:{' '}
-              {nextWords(
-                next.map((bed) => {
-                  const isStop = stops.some((stop) => stop.bed === bed);
-                  return `${isStop ? 'the rest of ' : ''}${nameOf(bed.bedId)}`;
-                }),
-              )}
-              .
-            </p>
+          {thirsty.length > 0 && (isMuch || carry.units !== undefined) && (
+            // Open from the moment that somebody has chosen, because then it counts down.
+            <More
+              label={usesCan ? 'Carry more or fewer cans' : 'Take more or less time'}
+              isOpen={carry.units !== undefined}
+            >
+              <div className="flex flex-col gap-3 py-2">
+                {next.length > 0 && (
+                  <p>
+                    {stops.length === 0 &&
+                      `That was your ${unitWords(carry.units ?? 0, defaults)}. `}
+                    Next in line:{' '}
+                    {nextWords(
+                      next.map((bed) => {
+                        const isStop = stops.some((stop) => stop.bed === bed);
+                        return `${isStop ? 'the rest of ' : ''}${nameOf(bed.bedId)}`;
+                      }),
+                    )}
+                    .
+                  </p>
+                )}
+                <CarryChoice carry={carry} usual={usual} total={all.units} />
+              </div>
+            </More>
           )}
           {waiting.length > 0 && (
             <List label="Beds that can wait for rain">

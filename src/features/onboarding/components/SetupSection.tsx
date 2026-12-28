@@ -15,7 +15,7 @@ export function SetupSection() {
     <div className="flex flex-col gap-3">
       <Steps steps={left} />
       <SwitchRow
-        label="Show it on Today"
+        label="Show it under “No hurry”"
         checked={!checklist.hidden}
         onChange={(isShown) => void check({ hidden: !isShown })}
       />

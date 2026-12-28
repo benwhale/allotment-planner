@@ -8,7 +8,7 @@ import { useDay } from './day';
 import { HarvestDialog } from './HarvestDialog';
 import { Words } from './Words';
 
-const LISTED = 5;
+const LISTED = 3;
 
 /** What is ready to pick, most pressing first. A tap asks how much there was. */
 export function HarvestCard() {

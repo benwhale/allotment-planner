@@ -1,5 +1,6 @@
 import { Clock } from 'lucide-react';
 import { useState } from 'react';
+import { monthName, plural } from '@/domain/reasons';
 import { type MonthJob, showAgain } from '@/domain/tasks';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -80,4 +81,10 @@ export function MonthCard() {
       {open && <MonthJobDialog key={open.key} job={open} onClose={() => setOpen(null)} />}
     </>
   );
+}
+
+export function MonthLine() {
+  const { month, today } = useDay();
+  const left = month.shown.length;
+  return left > 0 && <span>{`${plural(left, 'small job')} for ${monthName(today)}.`}</span>;
 }

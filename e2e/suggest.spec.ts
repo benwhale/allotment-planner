@@ -103,7 +103,7 @@ test('the gaps of the plot are a view of Plan, and Today names two at most', asy
   await expect(page.getByRole('heading', { name: 'Fruit bed' })).toHaveCount(0);
   expect(await misfits(page)).toEqual({ small: [], width: page.viewportSize()?.width });
 
-  await page.goto('./#/today');
+  await page.goto('./#/today/later');
   await page.clock.runFor(1000);
   await expect(list(page, 'You have ground free').getByRole('button')).toHaveCount(2);
   await button(page, 'Not now').last().press('Enter');
