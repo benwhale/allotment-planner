@@ -24,7 +24,7 @@ Wave 3   (parallel)
          U6 Suggestions + gaps UI    U7 Journal + problems UI
          U8 Structures + water butts    X1 Onboarding + install coach
 
-Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pass    S1 Sync server (Release 3)
+Wave 4   X2 Ambience + polish    X3 Accessibility + performance + end-to-end pass    S1 Sync between devices   
 ```
 
 - Release 1 ("usable at Christmas") is waves 0 to 2. Release 2 is waves 3 and 4 without S1. This matches 01 §4.
@@ -500,9 +500,19 @@ A fresh thread audits the whole app against 02 §6 and §7 (use the `design:acce
 
 **Acceptance:** `node server/static/serve.mjs` and `docker run` each serve `dist/` on a port with correct caching headers (no-cache for `index.html` and the service worker, long cache for hashed assets), checked by a test that fetches them; `docs/self-hosting.md` gives the exact `tailscale serve` command for HTTPS on the tailnet and the export-then-import steps to move data from the hosted address. The Tailscale step itself can only be confirmed by the owner and is listed as such.
 
-### S1. Sync server (Release 3)
+### S1. Sync between devices
 
-**Owns:** `server/`, `src/services/sync/`. Scope in 03 §8. Acceptance: two browser profiles converge after offline edits on both, in an automated test; `docker compose up` works; `docs/self-hosting.md` is extended.
+**Goal:** the owner's phone and PC show the same records. Approved by the owner on 28 December 2026, on Cloudflare's free plan (03 §8).
+
+**Owns:** `server/`, `src/services/sync/`, `src/db/sync.ts`, `src/domain/sync/`, the sync section in Settings.
+
+**Acceptance:**
+
+- Two browser profiles that both change things offline end up with the same records, in an automated test.
+- Nothing that leaves the device can be read without the pairing code, and the service refuses a device that does not have it.
+- The app works as before with no signal, and Settings says when it last synced and what is wrong if it could not.
+- What a merge set aside can be put back from Settings.
+- Photos follow as a step of their own.
 
 ## 4. Suggested thread allocation
 
@@ -540,4 +550,4 @@ F0 is the only serial step, and M1 is the next most critical: P1, P2, U1 and U3 
 1. **One repository setting for the proper phone address:** Settings → Pages → Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`. Until then the raw.githack address works for looking, without installing.
 2. **On first run in the app:** set the plot's location, confirm the starter layout (objects marked "Check me"), and choose soil type.
 3. **A two-minute check on a real phone** of the map (smoothness of pan and pinch at `#/dev/stress`), since automated tests cannot run real iOS Safari.
-4. Later, for Release 3: a machine on the tailnet to run the sync server.
+4. For sync: a Cloudflare token in the repository's secrets (done on 28 December 2026).

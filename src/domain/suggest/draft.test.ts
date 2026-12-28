@@ -224,10 +224,10 @@ it('says how many there is room for, however many were asked for', () => {
   expect(unplaced[0]?.fits?.plants).toBeLessThanOrEqual(50);
 });
 
-it('takes as many as it said that there is room for, also when they are sown again', () => {
-  const refused: string[] = [];
-  let offers = 0;
-  for (const w of [150, 200, 225]) {
+describe.each([150, 200, 225])('beside a crop that is %s cm wide', (w) => {
+  it('takes as many as it said that there is room for, also when they are sown again', () => {
+    const refused: string[] = [];
+    let offers = 0;
     const kept = planned('onion', 'Bed 1', `${SEASON}-03-10`, {
       region: { type: 'rect', x: 0, y: 0, w, h: 120 },
       plan: { sowDirect: { from: `${SEASON}-03-01`, to: `${SEASON}-03-07` } },
@@ -241,13 +241,13 @@ it('takes as many as it said that there is room for, also when they are sown aga
         const plants = place().unplaced[0]?.fits?.plants;
         if (!plants) continue;
         offers++;
-        if (place(plants).unplaced.length > 0) refused.push(`${plants} ${id} beside ${w} cm`);
+        if (place(plants).unplaced.length > 0) refused.push(`${plants} ${id}`);
       }
     }
-  }
-  expect(refused).toEqual([]);
-  expect(offers).toBeGreaterThan(20);
-}, 30_000); // The whole library, which takes a busy machine more than the usual five seconds.
+    expect(refused).toEqual([]);
+    expect(offers).toBeGreaterThan(20);
+  });
+});
 
 describe('why a crop has no place', () => {
   const why = (items: DraftInput['items'], records = plot(), over: Partial<DraftInput> = {}) =>
