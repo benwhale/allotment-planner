@@ -162,6 +162,32 @@ describe('two devices', () => {
     },
   );
 
+  it.each([
+    ['another field of the crop', 'phone'],
+    ['another field of the crop', 'pc'],
+    ['the corner of the bed', 'phone'],
+    ['the corner of the bed', 'pc'],
+  ] as const)(
+    'keep a note from before the bed went when the other changed %s, with the %s first',
+    async (what, first) => {
+      const { phone, pc, bed, crop, tick, settle, service } = await twoDevices();
+      await pc.repo.update('plantings', crop.id, { notes: 'From the PC' });
+      await pc.repo.remove('beds', bed.id);
+      tick(10_000);
+      const shape = { type: 'rect' as const, x: -100, y: 0, w: 400, h: 120 };
+      await phone.repo.update('beds', bed.id, { name: 'Wanted' });
+      if (what === 'the corner of the bed') await phone.repo.update('beds', bed.id, { shape });
+      else await phone.repo.update('plantings', crop.id, { varietyName: 'From the phone' });
+      if (first === 'pc') await service.sync(pc);
+      await settle();
+      expect(await phone.db.plantings.get(crop.id)).toMatchObject({
+        deletedAt: null,
+        notes: 'From the PC',
+        ...(what === 'the corner of the bed' ? {} : { varietyName: 'From the phone' }),
+      });
+    },
+  );
+
   it('do not put a crop back into a bed that is gone', async () => {
     const { phone, pc, plot, crop, tick, settle } = await twoDevices();
     const { result: a } = await phone.repo.add('beds', aBed(plot.id, { name: 'A' }));

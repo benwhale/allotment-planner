@@ -309,7 +309,15 @@ export function createSyncStore(parts: Parts) {
         }
         const myBed = goneHere.get((mine && asPlanting(mine).bedId) ?? '');
         if (mine && isLive(theirs) && myBed && wentWithBed(mine, myBed)) {
-          await put('plantings', mine, housed(measured(theirs, theirShapes)), theirs);
+          // It is back here, with what this device had changed before it went. The deletion may have
+          // been sent already, and then it is in the base as well.
+          const back = merge(
+            'plantings',
+            base && measured({ ...base, deletedAt: null }, shapes.base),
+            measured({ ...mine, deletedAt: null }, shapes.mine),
+            measured(theirs, theirShapes),
+          );
+          await put('plantings', mine, housed(back), theirs);
           toFit.push(theirs.id);
           continue;
         }
