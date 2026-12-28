@@ -13,6 +13,13 @@ const placeOf = async (thing: Locator) => {
   return { ...box, right: box.x + box.width, bottom: box.y + box.height };
 };
 
+/** Takes the line with what is to check from above the map, which is higher once that has gone. */
+async function settleChecks(page: Page) {
+  const settle = page.getByRole('button', { name: 'They’re all right' });
+  await settle.click();
+  await expect(settle).toHaveCount(0);
+}
+
 test.beforeEach(({ page }) => page.setViewportSize(computer));
 
 test('Today stands beside the plot, and a bed takes its place without moving the map', async ({
@@ -53,7 +60,7 @@ test('what a mode works with takes the place of Today, and the plot keeps its si
 }) => {
   await page.goto('./#/plot');
   // That line over the map is not there in a mode.
-  await page.getByRole('button', { name: 'They’re all right' }).click();
+  await settleChecks(page);
   const zoom = await mapAtRest(page);
   const place = await placeOf(bed(page));
 
@@ -140,7 +147,7 @@ test('a mouse that rests on a bed is told what it is', async ({ page }) => {
 test('the plot is clear of Today again when Done is pressed with a bed open', async ({ page }) => {
   await page.goto('./#/plot');
   // That line comes and goes with the mode, and would have the map look at its size again.
-  await page.getByRole('button', { name: 'They’re all right' }).click();
+  await settleChecks(page);
   const zoom = await mapAtRest(page);
   await page.getByRole('button', { name: 'Edit layout' }).click();
   await bed(page).press('Enter');
@@ -172,7 +179,7 @@ test('the plot does not turn for a mode in a window that is nearly square', asyn
 
 test('a tool that a form has on leaves the map where it is', async ({ page }) => {
   await page.goto('./#/plot');
-  await page.getByRole('button', { name: 'They’re all right' }).click();
+  await settleChecks(page);
   await bed(page).press('Enter');
   await page.getByRole('button', { name: 'Plant', exact: true }).click();
   await page.getByRole('button', { name: /^Leek/ }).first().click();
