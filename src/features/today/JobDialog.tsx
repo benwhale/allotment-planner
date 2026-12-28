@@ -23,6 +23,7 @@ import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
 import { NothingDialog } from './NothingDialog';
 import { doneWords, laterWords, seeSpace, whereWords } from './said';
+import { useDateProblem } from './use-date-problem';
 import { save } from './save';
 import { Words } from './Words';
 import {
@@ -56,6 +57,7 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
   const [isChanging, setIsChanging] = useState(false);
   const [isFailing, setFailing] = useState(false);
   const [isSaving, saveOnce] = useSaving();
+  const problemOn = useDateProblem();
 
   const own = records.customTasks.find((row) => row.id === customIdOf(first));
   if (isFailing) return <NothingDialog task={first} onClose={onClose} />;
@@ -67,7 +69,10 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
   const crop = names.crop(first);
   const isStart = startsCrop(first);
   const isWaiting = first.kind === 'wait';
-  const isFuture = doneOn > today;
+  const problem =
+    doneOn > today
+      ? 'That day is still to come.'
+      : chosen.map((task) => problemOn(task, doneOn)).find(Boolean);
   const days = laterDays(today, job.window, first.lastChance);
 
   /** Does it for the places that are ticked, which may be fewer. */
@@ -95,7 +100,7 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
       actions={
         <>
           <Button
-            disabled={isSaving || chosen.length === 0 || isFuture}
+            disabled={isSaving || chosen.length === 0 || Boolean(problem)}
             variant={isWaiting ? 'secondary' : 'primary'}
             onClick={() =>
               act(doneWords, (label) => finish(label, chosen, doneOn, records, answers))
@@ -232,7 +237,7 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
             type="date"
             label="Done on"
             max={today}
-            error={isFuture ? 'That day is still to come.' : undefined}
+            error={problem}
             value={doneOn}
             onChange={(e) => e.target.value && setDoneOn(e.target.value)}
           />

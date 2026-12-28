@@ -14,6 +14,7 @@ import { useDay } from './day';
 import { NothingDialog } from './NothingDialog';
 import { laterWords } from './said';
 import { save } from './save';
+import { useDateProblem } from './use-date-problem';
 import { canComeToNothing, putOff } from './writes';
 
 /** Asks how much was picked. An amount is chosen already, so "Log harvest" can be the next tap. */
@@ -41,7 +42,9 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
   const { quantity, isLast, on: pickedOn } = picked;
   const [isSaving, saveOnce] = useSaving();
   const [isFailing, setFailing] = useState(false);
-  const isFuture = pickedOn > today;
+  const problemOn = useDateProblem();
+  const problem =
+    pickedOn > today ? 'That day is still to come.' : problemOn(task, pickedOn, 'firstHarvest');
   // Once some of it was picked, whatever became of the rest, it has not failed.
   const isUntouched = canComeToNothing(crop, plantingId, records);
   const noun = cropNoun(crop);
@@ -70,7 +73,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
       actions={
         <>
           <Button
-            disabled={isSaving || isFuture || isNoAmount(quantity)}
+            disabled={isSaving || Boolean(problem) || isNoAmount(quantity)}
             onClick={() => saveOnce(onSave)}
           >
             Log harvest
@@ -101,6 +104,7 @@ function Form({ task, crop, onClose }: { task: Task; crop: Crop; onClose: () => 
         <HarvestFields
           value={picked}
           today={today}
+          problem={problem}
           counted={countedAs(crop)}
           lastWords={lastPickWords(crop, treeId !== undefined)}
           onChange={setPicked}

@@ -513,6 +513,31 @@ describe('a harvest on Today', () => {
     await screen.findByRole('list', { name: 'Ready to harvest' });
   });
 
+  it('was not picked before the crop went in, though it can be earlier than the first pick', async () => {
+    comeOn('2026-07-18');
+    const { id } = await grow(await aBedOfOurs(), {
+      cropId: 'courgette',
+      methodId: 'plants',
+      actual: { plantOut: '2026-06-02', firstHarvest: '2026-07-13' },
+    });
+    const quantity = { kind: 'rough', size: 'bowl' } as const;
+    await repo.add('harvests', { plantingId: id, date: '2026-07-13', quantity });
+    await open();
+    await press(/^Pick courgettes/);
+    await press('It was on another day');
+    await write('Picked on', '2026-05-20');
+    await screen.findByText(/^That is before it was planted/);
+    const log = screen.getByRole('button', { name: 'Log harvest' }) as HTMLButtonElement;
+    expect(log.disabled).toBe(true);
+    await write('Picked on', '2026-07-10');
+    await press('Log harvest');
+    await screen.findByText('Harvest logged: courgettes');
+    expect((await db.harvests.toArray()).map(({ date }) => date).sort()).toEqual([
+      '2026-07-10',
+      '2026-07-13',
+    ]);
+  });
+
   it('can be the last of the season, on a day before, and leaves a perennial in the ground', async () => {
     comeOn('2027-03-02');
     const { id } = await grow(await aBedOfOurs(), {
