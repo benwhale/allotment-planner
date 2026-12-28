@@ -82,6 +82,8 @@ const planAlone = async (page: Page, crop: RegExp) => {
   await choose(page, 'Plant');
   await choose(page, crop);
   await choose(page, /^Plan \d+ /);
+  // The form goes a moment later, and has buttons with "plant" in their names too.
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Plan \d+ / })).toBeHidden();
   await dismiss(page);
 };
 

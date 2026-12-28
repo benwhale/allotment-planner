@@ -137,11 +137,13 @@ test('pictures of the sun and shade', async ({ page }, info) => {
   await openChoices(page, 'June');
   await picture('choices');
   await choices(page).getByRole('button', { name: 'Close' }).click();
+  await expect(choices(page)).toBeHidden();
   await mapAtRest(page);
   await picture('layer');
   await openChoices(page, 'June');
   await choose(page, '9:00');
   await choices(page).getByRole('button', { name: 'Close' }).click();
+  await expect(choices(page)).toBeHidden();
   await mapAtRest(page);
   await picture('shadows');
   await openSunOf(page, 'Fruit bed');
