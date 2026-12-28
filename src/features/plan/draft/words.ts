@@ -57,8 +57,10 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
 }
 
 /** Once there is nothing left to draft. */
-export const doneWords = (season: number): string =>
-  `What you chose for ${season} is in your beds. You can change it at any time.`;
+export const doneWords = (season: number, isAll: boolean): string =>
+  isAll
+    ? `What you chose for ${season} is in your beds. You can change it at any time.`
+    : `The rest of what you chose for ${season} is in your beds. Crops without one are listed on this page.`;
 
 /** How much ground the list asks for, beside what there is. */
 export function needWords({ asked, room }: Need): string {

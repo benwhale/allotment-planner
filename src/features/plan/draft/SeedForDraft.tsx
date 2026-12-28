@@ -19,21 +19,17 @@ export function SeedForDraft({ drafted }: { drafted: Drafted }) {
     () => seedFor(draft, season, { packets, taskStates, crops, beds, plantings, frost, today }),
     [draft, season, packets, taskStates, crops, beds, plantings, frost, today],
   );
-  // Without a box there is nothing to say of each crop but that it is not there.
-  if (packets.length === 0) {
-    return (
-      <Card title={`Seed for ${season}`}>
-        <p>Note the seed you have, and a draft uses that first and lists what to get.</p>
-        <Button variant="secondary" className="mt-3 self-start" onClick={() => navigate(SEEDS)}>
-          Open your seeds
-        </Button>
-      </Card>
-    );
-  }
+  const hasBox = packets.length > 0;
   if (fromBox.length + toGet.length === 0) return null;
   const names = fromBox.map(({ name }) => name);
   return (
     <Card title={`Seed for ${season}`}>
+      {!hasBox && (
+        <p>
+          Your seed box is empty here, so this lists all of it. Add the seed you have, and a draft
+          uses that first.
+        </p>
+      )}
       {names.length > 0 && <p>You have what you need for {listOf(names, 'and')}.</p>}
       {toGet.length > 0 ? (
         <>
@@ -48,8 +44,13 @@ export function SeedForDraft({ drafted }: { drafted: Drafted }) {
               />
             ))}
           </List>
-          <Button block variant="secondary" className="mt-3" onClick={() => navigate(SEEDS_TO_GET)}>
-            Open your shopping list
+          <Button
+            block
+            variant="secondary"
+            className="mt-3"
+            onClick={() => navigate(hasBox ? SEEDS_TO_GET : SEEDS)}
+          >
+            {hasBox ? 'Open your shopping list' : 'Open your seeds'}
           </Button>
         </>
       ) : (

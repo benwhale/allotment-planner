@@ -13,7 +13,7 @@ import {
   TODAY,
 } from '../../test/drafting';
 import { testBed } from '../../test/growing';
-import type { GrowItem, SeedPacket } from '../types';
+import type { GrowItem, Planting, SeedPacket } from '../types';
 import { type DraftInput, drafting, plantingsOf, reopened, seedFor, spareIn, withPlaces } from '.';
 
 const oneBed = plot({ beds: [testBed('Bed 1')] });
@@ -49,6 +49,39 @@ describe('a quick crop', () => {
         .sort();
     const alone = when(inputFor(main, plot()));
     expect(when(inputFor([...some, ...main], plot()))).toEqual(alone);
+  });
+
+  it('is planned to be out by the day that the reason says', () => {
+    for (const id of ['radish', 'rocket', 'spinach', 'lettuce-loose-leaf']) {
+      for (const host of ['courgette', 'parsnip', 'leek', 'brussels-sprouts']) {
+        const found = find(inputFor(list(host, id), oneBed), id);
+        const inTime = found?.pros.find((r) => r.kind === 'sharing' && r.fact === 'in-time');
+        if (!found?.among || inTime?.kind !== 'sharing') continue;
+        const until = found.harvest?.to ?? found.until;
+        expect([id, host, until <= (inTime.date ?? '')]).toEqual([id, host, true]);
+      }
+    }
+  });
+
+  it('is no more of it than on ground of its own', () => {
+    const own = find(inputFor(list('rocket'), oneBed), 'rocket');
+    const actual = { sowIndoors: '2027-04-01', plantOut: '2027-06-20' };
+    const plantings = [planned('leek', 'Bed 1', '2027-04-01', { actual })];
+    const later = { ...oneBed, plantings };
+    const among = find(inputFor(list('rocket'), later, { today: '2027-06-26' }), 'rocket');
+    expect(among?.among).toBeTruthy();
+    const count = (one: typeof own) => one?.sowings[0]?.fit.count ?? 0;
+    expect(count(among)).toBeLessThanOrEqual(count(own) * 1.5);
+  });
+
+  it('makes way for a main crop that comes onto the list later', () => {
+    const quick = list('radish', 'rocket', 'spinach', 'kohlrabi', 'turnip', 'pak-choi');
+    const places = drafting(inputFor(quick, oneBed)).propose();
+    const potatoes = list(['potato-maincrop', { plants: 60 }]);
+    const all = inputFor([...withPlaces(quick, places), ...potatoes], oneBed);
+    const only = new Set(['potato-maincrop']);
+    const found = drafting(all).propose({ only, overFillers: true });
+    expect(found.get('potato-maincrop')).toBeTruthy();
   });
 
   it('keeps ground of its own when it is sown again and again', () => {
@@ -132,6 +165,12 @@ describe('seed that is in the box', () => {
     });
   });
 
+  it('does not stop a crop that can still be planted from a shop', () => {
+    const tomato = { ...packet, cropId: 'tomato', varietyId: undefined } as unknown as SeedPacket;
+    const late = { packets: [tomato], today: '2027-05-25' };
+    expect(find(inputFor(list('tomato'), oneBed, late), 'tomato')).toBeDefined();
+  });
+
   it('is told from what there is to get', () => {
     const draft = drafted(inputFor(list('leek', 'carrot'), plot(), { packets: [packet] }));
     const { frost, today, records } = inputFor([], plot());
@@ -164,7 +203,7 @@ describe('a plan that is taken back into the draft', () => {
   const records = { ...starterPlot(), plantings: [...starterPlot().plantings, ...rows] };
 
   it('has the places that it had', () => {
-    const found = reopened(inputFor(items, records));
+    const { plans: found } = reopened(inputFor(items, records));
     expect(found.map(({ item }) => item.id)).toEqual(['courgette', 'leek', 'beetroot']);
     const places = new Map(found.map(({ item, place }) => [item.id, place ?? null]));
     const again = drafting(inputFor(withPlaces(items, places), starterPlot())).draft;
@@ -175,7 +214,39 @@ describe('a plan that is taken back into the draft', () => {
     const begun = rows.map((row) =>
       row.cropId === 'leek' ? { ...row, actual: { sowIndoors: TODAY } } : row,
     );
-    const found = reopened(inputFor(items, { ...records, plantings: begun }));
+    const { plans: found } = reopened(inputFor(items, { ...records, plantings: begun }));
     expect(found.map(({ item }) => item.id)).toEqual(['courgette', 'beetroot']);
+  });
+
+  const planOf = (id: string, more: Partial<Planting> = {}) => ({
+    ...planned(id, 'Bed 1', '2027-04-15'),
+    growItemId: id,
+    ...more,
+  });
+  const openedFrom = (plantings: Planting[], today = TODAY) => {
+    const listed = list(...plantings.map(({ cropId }) => cropId));
+    return reopened(inputFor(listed, plot({ plantings }), { today }));
+  };
+  const idsOf = ({ plans }: ReturnType<typeof reopened>) => plans.map(({ item }) => item.id);
+
+  it('leaves in the plan what is too late to start again', () => {
+    const found = openedFrom([planOf('carrot'), planOf('leek')], '2027-08-20');
+    expect(idsOf(found)).toEqual([]);
+    expect(found.stays.map(({ id }) => id)).toEqual(['carrot', 'leek']);
+  });
+
+  it('leaves a main crop with what was sown among it, or with what stays among it', () => {
+    const leek = planOf('leek');
+    const among = { hostId: leek.id };
+    const sown = planOf('radish', { ...among, actual: { sowDirect: '2027-04-15' } });
+    expect(openedFrom([leek, sown], '2027-04-20').stays.map(({ id }) => id)).toEqual(['leek']);
+    const noted = planOf('radish', { ...among, notes: 'For the show' });
+    expect(idsOf(openedFrom([leek, noted, planOf('carrot')]))).toEqual(['carrot']);
+    expect(idsOf(openedFrom([leek, planOf('radish', among)]))).toEqual(['leek', 'radish']);
+  });
+
+  it('keeps the variety and the number that the plan was given', () => {
+    const { plans } = openedFrom([planOf('leek', { varietyId: 'musselburgh', plantCount: 12 })]);
+    expect(plans[0]?.asked).toMatchObject({ varietyId: 'musselburgh', plants: 12 });
   });
 });

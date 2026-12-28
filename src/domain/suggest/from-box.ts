@@ -1,5 +1,5 @@
 /** Growing from the seed that there is: the packet that a crop would be started from. */
-
+import { outlookFor } from '../grow-list';
 import type { PlotRecords } from '../grow-list/beds';
 import {
   cropFrom,
@@ -32,12 +32,12 @@ export function wantedFrom(
   const all = packetsFor({ packets, crops: records.crop, frost, today }, crop);
   const packet = packetFor(crop, item, all);
   const varietyId = item.varietyId ?? (packet && varietyOn(packet)?.varietyId);
-  return {
-    item,
-    crop: packet && !item.methodId ? cropFrom(packet) : crop,
-    variety: records.variety(crop.id, varietyId),
-    packet,
-  };
+  const variety = records.variety(crop.id, varietyId);
+  const sown = packet && !item.methodId ? cropFrom(packet) : crop;
+  // When it is too late to sow it, there may still be time for plants from a shop.
+  const isInTime =
+    outlookFor({ crop: sown, variety }, item, frost, today).seasonYear <= item.seasonYear;
+  return { item, crop: isInTime ? sown : crop, variety, packet };
 }
 
 /** What it would be started from. What needs a test first, or is too old, is not a reason to grow it. */

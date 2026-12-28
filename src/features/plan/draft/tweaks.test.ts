@@ -339,7 +339,22 @@ it('puts a crop that is not on the list into ground that is left', async () => {
   await begin('leek');
   const { draft, tweaks } = await open();
   const free = draft.beds.find(({ placements }) => placements.length === 0)?.bed.id ?? '';
-  await tweaks.addTo({ crop: crop('beetroot'), bedId: free });
+  const window = { from: '2027-05-01', to: '2027-05-31' };
+  await tweaks.addTo({ crop: crop('beetroot'), bedId: free, window, methodId: 'direct-sow' });
   expect(await placeOf('beetroot')).toMatchObject({ bedId: free, seasonYear: SEASON });
+  const added = the((await open()).draft, 'beetroot') as Placement;
+  expect(added.sowings[0]?.plan.sowDirect).toEqual(window);
   expect(await plantings()).toEqual([]);
+});
+
+it('sees what was sown on another phone before it takes a plan back', async () => {
+  await begin('leek', ['radish', { plants: 30 }]);
+  const before = await open();
+  await before.tweaks.use(placements(before.draft), 'Your plan');
+  const page = await open();
+  const radish = (await plantings()).find(({ cropId }) => cropId === 'radish');
+  expect(radish?.hostId).toBeDefined();
+  await repo.update('plantings', radish?.id ?? '', { actual: { sowDirect: '2027-05-01' } });
+  await page.tweaks.reopen();
+  expect(await plantings()).toHaveLength(2);
 });

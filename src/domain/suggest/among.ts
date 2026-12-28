@@ -3,9 +3,10 @@
  * pairs that are known to do well together, and only where neither is worse off for it.
  */
 import { FILLERS } from '../../data/tables/fillers';
+import { addDays, daysBetween } from '../dates';
 import { planned } from '../grow-list/slot';
 import { usualRepeat } from '../grow-list/stand';
-import { frostUnderCover, methodOf } from '../schedule';
+import { editWindow, frostUnderCover, methodOf } from '../schedule';
 import {
   companyFor,
   fitOf,
@@ -24,7 +25,7 @@ import { type Fit, usualLayout } from '../spacing';
 import type { CropMethod, FrostDates, ISODate, Planting, Reason } from '../types';
 import { type Part, regionOf } from './parts';
 import type { Site, Standing } from './sites';
-import { isShort, plantsAsked } from './sizes';
+import { isShort, plantsAsked, plotsFor, sizeIn } from './sizes';
 import type { Chance, Timing, Wanted } from './timing';
 
 /** The main crop of some ground: one that is there already, or one of the draft. */
@@ -39,6 +40,9 @@ export interface Shared {
   fit: Fit;
 }
 
+/** Time to pull a row of radishes, or to cut a few leaves twice. With less, it is not worth sowing. */
+const LEAST_PICKING_DAYS = 7;
+
 /** It takes what the main crops leave. One that its owner calls a must-have is a main crop. */
 export const isFiller = ({ item, crop }: Pick<Wanted, 'item' | 'crop'>): boolean =>
   !item.mustHave && FILLERS.has(crop.id);
@@ -47,7 +51,7 @@ export const canShare = (host: { crop: { id: string } }, guest: Pick<Wanted, 'cr
   goWellTogether(host.crop.id, guest.crop.id);
 
 export interface Ground {
-  site: Pick<Site, 'bed'>;
+  site: Pick<Site, 'bed' | 'ground' | 'areaM2'>;
   /** The plot's own, before any cover. */
   frost: FrostDates;
   today: ISODate;
@@ -59,9 +63,10 @@ export function shareWith(
   host: Host,
   guest: Wanted,
   timing: Timing,
-  { site: { bed }, frost: open, today, household }: Ground,
+  { site, frost: open, today, household }: Ground,
 ): Shared | null {
   const { item, crop, variety } = guest;
+  const { bed } = site;
   // Repeat sowings have a time and a place each.
   if (!canShare(host, guest) || (item.succession && usualRepeat(crop).times > 1)) return null;
   const frost = frostUnderCover(open, bed.cover);
@@ -70,9 +75,9 @@ export function shareWith(
   const among = [main] as const;
   const layout = usualLayout(crop);
   const joining: Joining = { growing: { crop, variety }, layout, frost, today };
-  const asked = plantsAsked(guest, household);
+  const asked = plantsAsked(guest, household) ?? onItsOwn(guest, site, household);
 
-  const tryOn = (chance: Chance | null): Shared | null => {
+  const tryOn = (chance: Chance | null, isLast = false): Shared | null => {
     const [dated] = chance?.sowings ?? [];
     if (!chance || !dated) return null;
     const { plan, pinned } = dated;
@@ -84,6 +89,17 @@ export function shareWith(
     if (!isThereAmong(ground, among)) return null;
     const company = companyFor(alone, among);
     if (!company || company.reasons.some(isWarning)) return null;
+    const end = company.reasons.find(({ fact }) => fact === 'in-time')?.date;
+    const picked = plan.lastHarvest ?? plan.clear;
+    if (end && picked && picked.to > end) {
+      // It is only in time if it is out by then, so that is how it is planned.
+      const planting = { ...dated, methodId: chance.method.id };
+      const last = { from: addDays(end, -7), to: end };
+      const sooner = editWindow(planting, 'lastHarvest', last, { crop, variety, frost, today });
+      const first = plan.firstHarvest?.from;
+      if (isLast || !first || daysBetween(first, end) < LEAST_PICKING_DAYS) return null;
+      return tryOn(timing.onDates(chance.method, { ...dated, ...sooner }, true), true);
+    }
     const room = fitOf(alone, bed, [...among, alone]);
     if (room.tight || isShort(room.capacity, asked)) return null;
     const plantCount = asked === null ? undefined : Math.min(asked, room.capacity);
@@ -106,6 +122,13 @@ export function shareWith(
     if (found) return found;
   }
   return null;
+}
+
+/** As many as it would have on ground of its own, for a crop that goes by the ground. */
+function onItsOwn(guest: Wanted, site: Ground['site'], household: number | undefined) {
+  const size = sizeIn(guest, site, { bedM2: site.areaM2, household });
+  const [plot] = size === null ? [] : plotsFor(guest, site, { from: 0, to: size }, 1);
+  return plot ? plot.fit.count || null : null;
 }
 
 function plantedAs(

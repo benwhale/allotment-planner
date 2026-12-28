@@ -123,7 +123,7 @@ export function tweaksOf(page: Page) {
     /** Places for some crops, with all the others where they are. */
     findPlaces: (ids: readonly ItemId[]) =>
       act(async ({ propose }) => {
-        const places = propose({ only: new Set(ids) });
+        const places = propose({ only: new Set(ids), overFillers: true });
         const found = [...places.values()].filter(Boolean).length;
         if (found > 0)
           return save(`${plural(found, 'crop')} added to the draft`, changesFor(places));
@@ -202,7 +202,7 @@ export function tweaksOf(page: Page) {
     putBack: ({ item, crop }: Wish) =>
       act((now) => {
         const changes: Changes = new Map([[item.id, { leftOut: undefined }]]);
-        const places = proposeWith(now, changes, { only: new Set([item.id]) });
+        const places = proposeWith(now, changes, { only: new Set([item.id]), overFillers: true });
         return save(`${capital(the(crop))} back in the draft`, changesFor(places, changes));
       }),
 
@@ -211,7 +211,7 @@ export function tweaksOf(page: Page) {
       act((now) => {
         // Where it was before the others were planted counts no more, even if it was kept there.
         const changes: Changes = new Map([[item.id, { mustHave: true, place: undefined }]]);
-        const places = proposeWith(now, changes, { only: new Set([item.id]) });
+        const places = proposeWith(now, changes, { only: new Set([item.id]), overFillers: true });
         const title = places.get(item.id)
           ? `More ${cropNoun(crop)} in the draft`
           : `No room for more ${cropNoun(crop)}`;
@@ -220,18 +220,32 @@ export function tweaksOf(page: Page) {
 
     /** Plans that nobody has started, back in the draft at the places that they have. */
     reopen: () =>
-      act((now) => {
-        const plans = reopened(now.input);
+      act(async ({ input }) => {
+        // Another phone may have sown something since the page was opened.
+        const rows = await db.plantings.toArray();
+        const plantings = rows.filter(({ deletedAt }) => deletedAt === null);
+        const { plans, stays } = reopened({ ...input, records: { ...records, plantings } });
+        if (plans.length === 0) {
+          showToast({ title: 'There is nothing to rearrange now' });
+          return false;
+        }
         const title = `${plural(plans.length, 'crop')} back in the draft`;
-        return saved(title, reopenPlans(plans, title));
+        const detail =
+          stays.length > 0 ? `Still in your plan: ${listOf(stays.map(the), 'and')}.` : undefined;
+        return saved(title, reopenPlans(plans, title), { detail });
       }),
 
     /** One that is not on the list, for ground that the draft leaves in a bed. */
-    addTo: ({ crop, bedId }: Pick<BedSuggestion, 'crop' | 'bedId'>) =>
+    addTo: ({
+      crop,
+      bedId,
+      window,
+      methodId,
+    }: Pick<BedSuggestion, 'crop' | 'bedId' | 'window' | 'methodId'>) =>
       act(async ({ input, groundwork }) => {
         const plotId = input.records.beds.find(({ id }) => id === bedId)?.plotId;
         if (!plotId) return false;
-        const base = { plotId, cropId: crop.id, seasonYear: season };
+        const base = { plotId, cropId: crop.id, seasonYear: season, start: window, methodId };
         const saves = { id: 'new', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 0 };
         for (const size of [{}, { amount: 'little' }] as const) {
           const item: GrowItem = { ...base, ...size, ...saves };
@@ -290,7 +304,9 @@ export function tweaksOf(page: Page) {
         const { unplaced } = now.draft;
         const fresh = unplaced.filter(({ why }) => why === 'untried').map(({ item }) => item.id);
         const beside: Places =
-          fresh.length > 0 ? now.propose({ only: new Set(fresh) }) : new Map<ItemId, null>();
+          fresh.length > 0
+            ? now.propose({ only: new Set(fresh), overFillers: true })
+            : new Map<ItemId, null>();
         const musts = unplaced.filter(({ item }) => item.mustHave && !beside.get(item.id));
         if (musts.length > 0) {
           const places = now.propose();

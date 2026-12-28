@@ -89,6 +89,8 @@ export interface ProposeOptions {
   within?: Bed['id'];
   /** Other beds than now, wherever they do about as well. */
   isAnother?: boolean;
+  /** Quick crops that nobody has locked make way if a main crop finds no place otherwise. */
+  overFillers?: boolean;
 }
 
 export interface PlantsIn {
@@ -152,7 +154,25 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   };
 }
 
-function propose(board: Board, { only, within, isAnother = false }: ProposeOptions = {}): Places {
+function propose(board: Board, options: ProposeOptions = {}): Places {
+  const places = proposed(board, options);
+  const { only, overFillers, within } = options;
+  if (!only || !overFillers) return places;
+  const { wanted, known, stored } = board;
+  const idOf = (crop: number) => (wanted[crop] as Wanted).item.id;
+  const all = wanted.map((_, crop) => crop);
+  const lacks = (found: Places) =>
+    all.filter((crop) => only.has(idOf(crop)) && !known.isFiller(crop) && !found.get(idOf(crop)));
+  if (lacks(places).length === 0) return places;
+  const fillers = all.filter(
+    (crop) => known.isFiller(crop) && stored.get(crop)?.isLocked === false,
+  );
+  const wider = new Set([...only, ...fillers.map(idOf)]);
+  const others = proposed(board, { ...(within && { within }), only: wider });
+  return lacks(others).length < lacks(places).length ? others : places;
+}
+
+function proposed(board: Board, { only, within, isAnother = false }: ProposeOptions): Places {
   const { wanted, sites, stored, arrangerFor, worthOf } = board;
   const sizeOf: Board['sizeOf'] = (crop, site, amount) =>
     within && sites[site]?.bed.id !== within ? null : board.sizeOf(crop, site, amount);

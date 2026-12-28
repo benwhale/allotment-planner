@@ -63,8 +63,11 @@ export interface Timing {
   isDated: boolean;
   /** Once the ground is free, and out again before it is needed. */
   between(from: ISODate, to: ISODate): Chance | null;
-  /** With dates that were found in another way. Null when that is too late in the season. */
-  onDates(method: CropMethod, dated: Dated): Chance | null;
+  /**
+   * With dates that were found in another way. Null when that is too late in the season, or when most
+   * of the harvest is lost to it, unless that `isEnough`.
+   */
+  onDates(method: CropMethod, dated: Dated, isEnough?: boolean): Chance | null;
 }
 
 /** For how long there is something to pick. */
@@ -151,9 +154,10 @@ export function timingOf(
     outlook,
     best,
     isDated: start !== undefined && !outlook.isPast,
-    onDates(method, dated) {
+    onDates(method, dated, isEnough = false) {
       if (seasonFor(crop, { plan: dated.plan, seasonYear }) > seasonYear) return null;
       const found = chance(method, dated);
+      if (isEnough) return found.overdueDays <= MOST_OVERDUE_DAYS ? found : null;
       return isWorthIt(found) ? found : null;
     },
     between(from, to) {

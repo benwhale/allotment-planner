@@ -1,14 +1,29 @@
 /** Taking what is planned back into the draft, as long as nobody has started it. */
+
+import { isSameVariety } from '../grow-list';
+import type { PlotRecords } from '../grow-list/beds';
 import { statusOf } from '../schedule';
-import type { Bed, GrowItem, Planting } from '../types';
-import type { DraftInput } from './board';
+import type { Bed, Crop, FrostDates, GrowItem, ISODate, Planting } from '../types';
 import { groundOf, maskOf, type Place, partOf } from './parts';
+import { plantsAsked } from './sizes';
+import { timingOf } from './timing';
 
 /** A crop of the list with its plantings, and the place that they have now. */
 export interface Reopened {
   item: GrowItem;
   plantings: Planting[];
   place: Place | undefined;
+  /** What was changed about the plan since, which the list has to know now. */
+  asked: Partial<Pick<GrowItem, 'varietyId' | 'varietyName' | 'seedPacketId' | 'plants'>>;
+}
+
+export interface Reopening {
+  plans: Reopened[];
+  /**
+   * Crops that are not started either, but stay in the plan: it is too late to start them again,
+   * somebody has written a note about them, or something that stays grows among them.
+   */
+  stays: Crop[];
 }
 
 /**
@@ -19,24 +34,71 @@ export function reopened({
   items,
   records,
   season,
+  frost,
   today,
-}: Pick<DraftInput, 'items' | 'records' | 'season' | 'today'>): Reopened[] {
-  const listed = new Set(items.map(({ id }) => id));
-  // Something that nobody can take back grows among it.
-  const isHost = ({ id }: Planting) =>
-    records.plantings.some(
-      ({ hostId, growItemId }) => hostId === id && !(growItemId && listed.has(growItemId)),
-    );
-  return items.flatMap((item): Reopened[] => {
+}: {
+  items: readonly GrowItem[];
+  records: PlotRecords;
+  season: number;
+  frost: FrostDates;
+  today: ISODate;
+}): Reopening {
+  const { beds, plantings: all, plot } = records;
+  const waiting = items.flatMap((item): (Reopened & { crop: Crop; isKept: boolean })[] => {
     const crop = records.crop(item.cropId);
     if (!crop || item.seasonYear !== season) return [];
-    const plantings = records.plantings.filter(({ growItemId }) => growItemId === item.id);
+    const plantings = all.filter(({ growItemId }) => growItemId === item.id);
     const isPlan = (row: Planting) =>
       Object.keys(row.actual).length === 0 &&
       statusOf(row, today, crop, records.variety(crop.id, row.varietyId)) === 'planned';
-    if (plantings.length === 0 || !plantings.every(isPlan) || plantings.some(isHost)) return [];
-    return [{ item, plantings, place: placeOf(plantings, records.beds, season) }];
+    const [first] = plantings;
+    if (!first || !plantings.every(isPlan)) return [];
+    const asked = changesIn(plantings, item, crop, plot.household);
+    const variety = records.variety(crop.id, asked.varietyId ?? item.varietyId);
+    const cover = beds.find(({ id }) => id === first.bedId)?.cover ?? 'open';
+    const { place: _, ...wish } = { ...item, ...asked };
+    const { best } = timingOf({ item: wish, crop, variety }, cover, { frost, today });
+    const isKept = best === null || plantings.some(({ notes }) => notes?.trim());
+    return [{ item, plantings, place: placeOf(plantings, beds, season), asked, crop, isKept }];
   });
+  // What grows among a crop needs it there, so that one stays as well, and so on.
+  let plans = waiting.filter(({ isKept }) => !isKept);
+  for (;;) {
+    const ids = new Set(plans.flatMap(({ plantings }) => plantings.map(({ id }) => id)));
+    const hosts = new Set(all.flatMap(({ id, hostId }) => (hostId && !ids.has(id) ? hostId : [])));
+    const left = plans.filter(({ plantings }) => !plantings.some(({ id }) => hosts.has(id)));
+    if (left.length === plans.length) break;
+    plans = left;
+  }
+  return {
+    plans: plans.map(({ item, plantings, place, asked }) => ({ item, plantings, place, asked })),
+    stays: waiting.filter((one) => !plans.includes(one)).map(({ crop }) => crop),
+  };
+}
+
+/** The variety, the packet and the number of plants that the plan has by now. */
+function changesIn(
+  plantings: readonly Planting[],
+  item: GrowItem,
+  crop: Crop,
+  household: number | undefined,
+): Reopened['asked'] {
+  const [first] = plantings;
+  if (!first) return {};
+  const { varietyId, varietyName, seedPacketId, plantCount } = first;
+  const isNamed =
+    (varietyName ?? varietyId) !== undefined && plantings.every((p) => isSameVariety(p, first));
+  const isFromOne = plantings.every((p) => p.seedPacketId === seedPacketId);
+  const isCounted =
+    plantCount !== undefined &&
+    plantCount !== plantsAsked({ item, crop }, household) &&
+    plantsAsked({ item, crop }, household) !== null &&
+    plantings.every((p) => p.plantCount === plantCount);
+  return {
+    ...(isNamed && { varietyId, varietyName }),
+    ...(seedPacketId && isFromOne && { seedPacketId }),
+    ...(isCounted && { plants: plantCount }),
+  };
 }
 
 /** All of its sowings together. Undefined when they are not side by side in one bed. */

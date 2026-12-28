@@ -51,12 +51,14 @@ export function changesFor(places: Places, others: Changes = new Map()): Changes
 /** Takes plans that nobody has started out of the beds, and has their crops in the draft instead. */
 export async function reopenPlans(plans: readonly Reopened[], label: string): Saved {
   const { historyId } = await repo.transaction(label, async (tx) => {
-    for (const { item, plantings, place } of plans) {
+    for (const { item, plantings, place, asked } of plans) {
       const rows = await Promise.all(plantings.map(({ id }) => tx.get('plantings', id)));
       // Somebody sowed it on another phone in the meantime.
       if (rows.some((row) => !row || Object.keys(row.actual).length > 0)) continue;
       for (const { id } of plantings) await tx.remove('plantings', id);
-      await tx.update('growItems', item.id, { place });
+      if (await tx.get('growItems', item.id)) {
+        await tx.update('growItems', item.id, { ...asked, place });
+      }
     }
   });
   return historyId;

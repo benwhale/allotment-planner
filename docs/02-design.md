@@ -391,8 +391,8 @@ Reasons are shown with the strongest first. A caution is always shown, and never
 
 - A quick crop, such as radish or lettuce, goes where there is room among a slow one, or into ground that is free before or after it. It never costs a main crop its place. Its row says so: "Among the courgettes with room for about 40 radishes".
 - "Space left" lists the ground that the draft leaves. "Suggest crops for it" shows up to three for each piece that are not on the list. "Add" puts one on the list and in the draft. Nothing is added by itself.
-- "Seed for it" says for which crops the seed box has what they need, and lists what to get and why. It does not order anything or remind anybody.
-- "Rearrange what isn’t started", under "More ways to change it", takes the plans that nobody has begun back into the draft, at the places that they have. What is sown or planted stays. It has one Undo.
+- "Seed for it" says for which crops the seed box has what they need, and lists what to get and why. With an empty box it lists all of it. It does not order anything or remind anybody.
+- "Rearrange what isn’t started", under "More ways to change it", takes the plans that nobody has begun back into the draft, at the places that they have. What is sown or planted stays, and so does what is too late to start again or has a note. The button and the message name those. It has one Undo.
 - Using the draft stays on this page. It then says that everything is in the beds, with what seed to get, the way to the plot, and "Rearrange what isn’t started" as a button of its own. So a plan can be changed at any point in the season from the place where it was made.
 - My year (4.8) goes by the beds and not by whether anything is planned. While beds have no plan for the season, its button is "Plan the empty beds", even if garlic or beans from autumn are in others. After that it is "Draft places for the rest", and then "Change my plan". "Move crops on the plot" is the way to the sketch.
 

@@ -6,7 +6,7 @@ import { CropTile } from '@/art';
 import { amountWords, varietyNameOf } from '@/domain/grow-list/words';
 import { listOf } from '@/domain/reasons';
 import { seasonAfter } from '@/domain/rotation';
-import { titleOf } from '@/domain/schedule';
+import { cropNoun, titleOf } from '@/domain/schedule';
 import {
   type BedDraft,
   type Placement,
@@ -146,6 +146,11 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
       letAgain();
     });
   const isDrafted = all.length > 0;
+  const isPlanned =
+    already.length > 0 ||
+    input.records.plantings.some(({ growItemId }) =>
+      input.items.some(({ id, seasonYear }) => id === growItemId && seasonYear === season),
+    );
   const canUse = isDrafted && !isSaving;
   return (
     <>
@@ -154,7 +159,9 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
         first={
           <>
             <p id={TOP} className="scroll-mt-24">
-              {isDrafted || unplaced.length > 0 ? summaryWords(draft) : doneWords(season)}
+              {isDrafted || unplaced.length > 0 || !isPlanned
+                ? summaryWords(draft)
+                : doneWords(season, leftOut.length + staying.length === 0)}
             </p>
             <DraftPicture drafted={drafted} onPickBed={goToPart} />
             <p>
@@ -386,12 +393,20 @@ function Reopen({
   isSaving: boolean;
   again: (work: () => Promise<unknown>) => void;
 }) {
-  const { length } = reopened(drafted.input);
+  const { plans, stays } = useMemo(() => reopened(drafted.input), [drafted.input]);
+  const { length } = plans;
   if (length === 0) return null;
   const which = length === 1 ? 'the crop that is' : `the ${length} crops that are`;
   return (
     <Choice
-      words={`Takes ${which} planned but not started out of your plan, with their dates and jobs, and into this draft. What you have started stays. You can undo it.`}
+      words={[
+        `Takes ${which} planned but not started out of your plan and into this draft, to find new places and dates.`,
+        'Note what you have sown first, because that stays.',
+        ...(stays.length > 0
+          ? [`So ${stays.length > 1 ? 'do' : 'does'} the ${listOf(stays.map(cropNoun), 'and')}.`]
+          : []),
+        'You can undo it.',
+      ].join(' ')}
     >
       <Button block variant="secondary" disabled={isSaving} onClick={() => again(tweaks.reopen)}>
         Rearrange what isn’t started
