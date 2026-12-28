@@ -75,6 +75,20 @@ const isEatenRaw = (crop: Crop) => crop.glyph === 'salad' || crop.glyph === 'str
 export const wantsLime = (crop: Crop) =>
   crop.limeBefore ?? (countsAs(crop) === 'brassica' && crop.category !== 'green-manure');
 
+/**
+ * Why a crop wants manure or compost. Beans make their own nitrogen, and want it for the water that
+ * such soil holds (RHS on runner beans).
+ */
+export const soilLikes = ({ family }: Pick<Crop, 'family'>): string =>
+  family === 'fabaceae' ? 'It likes rich soil that holds water' : 'A hungry crop';
+
+/** From this far apart, the ground between the plants needs none of it. */
+const FED_BY_PLANT_CM = 90;
+
+/** Courgettes and squashes are fed where each of them goes, and not all over the bed (RHS). */
+export const isFedByPlant = ({ glyph, spacing }: Pick<Crop, 'glyph' | 'spacing'>): boolean =>
+  glyph === 'cucurbit' && spacing.inRowCm >= FED_BY_PLANT_CM;
+
 /** One hungry crop after another gets little out of it, unless the ground was fed for it. */
 export const leavesItHungry = (before: Pick<Crop, 'feed'>, crop: Pick<Crop, 'manure'>): boolean =>
   crop.manure === 'wants' && before.feed !== 'light';
@@ -207,15 +221,20 @@ export function conditionRules(
   if (crop.manure === 'wants' && !fedOn(bed.id, amendments, date)) {
     // Compost is the safe choice beside lime, which wastes the nitrogen in manure.
     const nearLime = limedAgo < LIME_MANURE_GAP_DAYS || advice.some((a) => a.action === 'lime');
+    const what = nearLime ? 'compost' : 'manure or compost';
     advice.push({
       rule: 'feed-first',
       level: 'tip',
-      title: nearLime ? 'Add compost first' : 'Add manure or compost first',
+      title: isFedByPlant(crop)
+        ? `First add a bucketful of ${what} for each plant`
+        : `Add ${what} first`,
       reasons: [
         text(
-          fed
-            ? `A hungry crop, and the bed was last fed in ${formatMonth(fed.date)}`
-            : 'A hungry crop, and there is no manure or compost on record',
+          `${soilLikes(crop)}, and ${
+            fed
+              ? `the bed was last fed in ${formatMonth(fed.date)}`
+              : 'there is no manure or compost on record'
+          }`,
         ),
       ],
       action: nearLime ? 'compost' : 'manure',

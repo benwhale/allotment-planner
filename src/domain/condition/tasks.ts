@@ -38,6 +38,7 @@ import {
 } from './ledger';
 import {
   conditionRules,
+  isFedByPlant,
   isPotato,
   isRoot,
   LIME_BEFORE_POTATOES_DAYS,
@@ -398,6 +399,7 @@ function feedJob(job: Job, lime: Task | undefined): Task[] {
                 ? 'Not manure, because of the lime'
                 : 'Garden compost does as well',
           ),
+          ...(isFedByPlant(use.crop) ? [text('A bucketful for each plant is enough')] : []),
         ],
         use,
       ),

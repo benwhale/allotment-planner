@@ -492,7 +492,9 @@ describe('the bed that a crop gets', () => {
     const praise = expect.objectContaining({ kind: 'follows' });
     const feed = {
       kind: 'text',
-      text: expect.stringMatching(/^Add manure or compost first\. A hungry crop, and there is no/),
+      text: expect.stringMatching(
+        /^First add a bucketful of manure or compost for each plant\. A hungry crop, and there is no/,
+      ),
     };
     const unfed = courgetteIn({ plantings: [kale] });
     expect(unfed?.notes).toContainEqual(feed);

@@ -253,7 +253,7 @@ function feedWords(
   const fed = fedOn(bed.id, amendments, from);
   if (!fed) return [];
   const reason = describeReason({ kind: 'amendment', amendment: fed.kind, date: fed.date });
-  return [`${reason}, which this hungry crop likes.`];
+  return [`${reason}, which ${crop.family === 'fabaceae' ? 'it' : 'this hungry crop'} likes.`];
 }
 
 /** For a crop that does well after what was in the bed last. */

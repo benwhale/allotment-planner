@@ -62,7 +62,7 @@ export default {
     depletionP: 0.45,
     criticalStages: ['flowering', 'while the pods form'],
   },
-  feed: 'moderate',
+  feed: 'light',
   manure: 'wants',
   ph: [6.5, 7.5],
   sun: 'full',
