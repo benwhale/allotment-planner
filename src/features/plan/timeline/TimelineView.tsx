@@ -12,11 +12,10 @@ import { Card, List } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { YearHead, YearKey, YearRow, YearTrack } from '@/ui/YearTrack';
-import { pathToChoose } from '../draft/paths';
 import { byCrop, type TimelineInput, type TimelineRow, timelineOf, yearsOf } from './model';
 import { emptyWords, spokenWords } from './words';
 
-/** What grows where through a year, as a view of Plan. */
+/** What grows where through a year, in My year. */
 export function TimelineView() {
   const today = useToday();
   const catalogue = useCatalogue();
@@ -72,11 +71,6 @@ function Years({ input }: { input: TimelineInput }) {
         <EmptyState
           icon={CalendarRange}
           title={year < next ? `Nothing on record for ${year}` : `Nothing planned for ${year} yet`}
-          action={
-            year >= next && (
-              <Button onClick={() => navigate(pathToChoose(year))}>Choose crops</Button>
-            )
-          }
         >
           What grows in each bed shows here from January to December, with when it is ready.
         </EmptyState>
@@ -113,11 +107,7 @@ function Years({ input }: { input: TimelineInput }) {
             <Card title={year < next ? 'Nothing on record' : 'Nothing planned yet'}>
               <p>{emptyWords(empty, year, year < next)}</p>
               {year >= next && (
-                <Button
-                  variant="quiet"
-                  className="-ml-4"
-                  onClick={() => navigate('/plan/gaps', { replace: true })}
-                >
+                <Button variant="quiet" className="-ml-4" onClick={() => navigate('/plan/gaps')}>
                   See what could go there
                 </Button>
               )}

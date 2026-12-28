@@ -193,9 +193,11 @@ const DROP_PX = PLATE_PX * 0.76;
 export const LabelView = memo(function LabelView({
   placed: { at, leanDeg, name, moisture },
   zoom,
+  isDashed = false,
 }: {
   placed: PlacedLabel;
   zoom: number;
+  isDashed?: boolean;
 }) {
   const text = name && {
     // Along the plate if it lies level, and from its foot upwards if it stands.
@@ -214,7 +216,13 @@ export const LabelView = memo(function LabelView({
       transform={`translate(${at.x} ${at.y}) rotate(${leanDeg}) scale(${1 / zoom})`}
       data-water={moisture}
     >
-      {plate && <rect className="map-plate map-key" {...plate} />}
+      {plate && (
+        <rect
+          className="map-plate map-key"
+          {...(isDashed && { strokeDasharray: '3 2' })}
+          {...plate}
+        />
+      )}
       {text && (
         <text className="map-name" fontSize={NAME_PX} {...text}>
           {name.text}

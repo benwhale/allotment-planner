@@ -88,7 +88,7 @@ test('planning a suggestion leaves the crop on the grow list as it was', async (
   expect(listed?.seedPacketId).toBeUndefined();
 });
 
-test('the gaps of the plot are a view of Plan, and Today names two at most', async ({ page }) => {
+test('free ground is a page of My year, and Today names two at most', async ({ page }) => {
   await page.clock.install({ time: APRIL });
   await page.goto('./#/plan/gaps');
   const bed = page

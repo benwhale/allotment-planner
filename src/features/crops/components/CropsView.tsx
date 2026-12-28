@@ -3,16 +3,26 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CropTile } from '@/art';
 import { titleOf } from '@/domain/schedule';
-import { isOfUse, type Packet } from '@/domain/seeds';
+import type { Packet } from '@/domain/seeds';
+import type { ISODate } from '@/domain/types';
 import { Button, IconButton } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { Tag } from '@/ui/Chip';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
+import { SeedStamp } from '@/ui/SeedStamp';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Library, useLibrary, usePackets } from '../data';
 import { bedsWords } from '../model/in-plan';
-import { cropGroups, type Entry, type Show, showFrom, showsOf, whenWords } from '../model/list';
+import {
+  bestPacket,
+  cropGroups,
+  type Entry,
+  type Show,
+  showFrom,
+  showsOf,
+  whenWords,
+} from '../model/list';
 import { pathToCrop, pathToNewCrop } from '../paths';
 import { type GrowList, useGrowList } from './use-grow-list';
 import { useKept } from './use-kept';
@@ -42,11 +52,7 @@ function CropList({
   const navigate = useNavigate();
   const { kept, keep } = useKept();
   const [search, setSearch] = useState(kept.get('q') ?? '');
-  const shelf = useMemo(
-    () => ({ ...catalogue, inBox: new Set(packets.filter(isOfUse).map(({ crop }) => crop.id)) }),
-    [catalogue, packets],
-  );
-  const show = showFrom(kept.get('show'), shelf);
+  const show = showFrom(kept.get('show'), catalogue);
   const type = (text: string) => {
     setSearch(text);
     keep('q', text);
@@ -54,8 +60,8 @@ function CropList({
 
   const shown = useDeferredValue(search);
   const groups = useMemo(
-    () => cropGroups(shelf, { show, search: shown }, frost, today),
-    [shelf, show, shown, frost, today],
+    () => cropGroups(catalogue, { show, search: shown }, frost, today),
+    [catalogue, show, shown, frost, today],
   );
   const name = shown.trim();
   return (
@@ -65,7 +71,7 @@ function CropList({
         <SegmentedControl<Show>
           label="Kind of crop"
           value={show}
-          options={showsOf(shelf)}
+          options={showsOf(catalogue)}
           onChange={(next) => keep('show', next === 'all' ? '' : next)}
         />
       )}
@@ -95,7 +101,12 @@ function CropList({
                       key={`${crop.id} ${variety?.id ?? ''}`}
                       picture={<CropTile crop={crop} />}
                       title={titleOf(crop, variety?.name)}
-                      detail={whenWords(entry, today)}
+                      detail={
+                        <>
+                          {whenWords(entry, today)}
+                          <InBox packets={packets} entry={entry} today={today} />
+                        </>
+                      }
                       onSelect={() => navigate(pathToCrop(crop.id, { variety: variety?.id }))}
                       action={growList && <InPlan growList={growList} entry={entry} />}
                     />
@@ -114,6 +125,26 @@ function CropList({
         </>
       )}
     </div>
+  );
+}
+
+/** Whether there is seed for it, and how good the best of it still is. */
+function InBox({
+  packets,
+  entry: { crop, variety },
+  today,
+}: {
+  packets: readonly Packet[];
+  entry: Pick<Entry, 'crop' | 'variety'>;
+  today: ISODate;
+}) {
+  const best = bestPacket(packets, crop.id, variety?.id);
+  if (!best) return null;
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-2 font-semibold text-ink">
+      You have {best.stock}
+      <SeedStamp judged={best} today={today} />
+    </span>
   );
 }
 

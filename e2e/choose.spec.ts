@@ -7,7 +7,7 @@ const press = (page: Page, name: string | RegExp) =>
 const chip = (page: Page, crop: string) => page.getByRole('button', { name: crop, exact: true });
 /** A crop on the list, with what is asked of it. */
 const row = (page: Page, crop: string) => page.getByRole('group', { name: crop, exact: true });
-const need = (page: Page) => page.getByText(/The list asks for|Nothing on your list yet/);
+const need = (page: Page) => page.getByText(/Your list needs|Nothing on your list yet/);
 
 async function choose(page: Page, ...crops: string[]) {
   await page.clock.setFixedTime('2026-12-25T10:00:00');
@@ -26,7 +26,7 @@ test('a list is filled without typing, and becomes a draft', async ({ page }) =>
   await expect(need(page)).toHaveText('Nothing on your list yet.');
   await expect(chip(page, 'Draft my plan')).toBeDisabled();
   for (const crop of ['Leek', 'Carrot', 'Beetroot']) await chip(page, crop).click();
-  await expect(need(page)).toContainText('3 crops so far. The list asks for about');
+  await expect(need(page)).toContainText('3 crops so far. Your list needs about');
 
   const leek = row(page, 'Leek');
   await expect(leek).toContainText('40 plants, for about 7 kg.');
@@ -83,6 +83,7 @@ test('what is added later finds a place beside the others', async ({ page }) => 
   await choose(page, 'Leek');
   await press(page, 'Draft my plan');
   await expect(page.getByRole('button', { name: /^Leek .* of the bed/ })).toBeVisible();
+  await press(page, 'More ways to change it');
   await press(page, 'Change what you grow');
   await page.getByRole('searchbox', { name: 'Find a crop or variety' }).fill('celeriac');
   await chip(page, 'Celeriac').click();

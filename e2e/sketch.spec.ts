@@ -107,7 +107,7 @@ test('a crop goes from the grow list into a bed with two taps, and stays a plan'
 
   // It ends where it began, and nothing has been done yet.
   await press(page, 'Done');
-  await expect(heading(page, 'Plan')).toBeVisible();
+  await expect(heading(page, 'Grow list')).toBeVisible();
   await expect(page.getByRole('list', { name: 'In a bed' }).getByRole('listitem')).toContainText([
     /^LeekBed 5\. Planned: sow in a seedbed/,
   ]);

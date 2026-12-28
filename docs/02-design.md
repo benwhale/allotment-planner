@@ -16,7 +16,7 @@ Four tabs in a bottom bar. Settings sit behind a cog on every tab. The title and
 |---|---|---|
 | **Today** | Operate | The day in a sentence, frost banner, weather, "Needs water", about five jobs by bed, ready to harvest. What has no day is a page behind the last row |
 | **Plot** | See and arrange | The map, View and Edit modes, layer switcher, season scrubber, bed sheet |
-| **Plan** | Plan the year | Draft my plan, grow list, crop timeline by bed or crop, sowing calendar, rotation table, crops, seed box |
+| **Plan** | Plan the year | Two views. **My year**: the plot with next year's crops, one button for what comes next, ways to the grow list, sowing calendar, rotation and free ground, and the months by bed or crop. **Crops**: the library, with the seeds that you have |
 | **Journal** | Remember | Harvest log and totals, notes, photos, problems, bed histories |
 
 - Default tab: Plan from November to February, Today from March to October. The user can pin either.
@@ -222,7 +222,7 @@ After that, **"Set up"** on the page "No hurry" (4.1) says what is left: the hom
 
 ### 4.7b The timeline
 
-The first view of Plan. It shows one year, from the first on record to the one that is planned next, and opens with the season to plan for.
+At the foot of My year. It shows one year, from the first on record to the one that is planned next, and opens with the season to plan for.
 
 - **By bed** has a section for each bed with what grows in it, soonest first, and then its trees. **By crop** is one list by name, each row with its bed. A row has the crop's tile, its name, how it is doing in the same sentence as in the sheet of its bed, and a year track (§5.3). The months stay in sight at the top while the list scrolls. Tapping a row opens the planting, where its dates are changed, or the sheet of the tree.
 - What nobody has started is dashed. Once it has been started its bars are solid, and the harvest that was planned stays round the one that is forecast now, so that drift shows.
@@ -246,7 +246,9 @@ One month at a time, for the twelve months from this one, with a bar under each 
 
 ### 4.8 Crops and the seed box
 
-The Plan tab's view switcher has Timeline, Calendar, Rotation, Gaps, Grow list, Crops and Seeds, and scrolls sideways when the views do not fit. **Crops** is the catalogue (`#/crops`) with a "Seed box" filter and an "Add to seed box" action on each variety. A variety that is in the box shows its packets, and the action goes once one of them is good. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
+**Plan has two views** (`PlanScreen`). *My year* opens first. It has the plot as it is drafted or planned, a sentence on how far that has got ("Your draft has a place for 18 of your 20 crops. Nothing is planned until you use it."), and one button, which is always the next step: "Draft my plan", "Open my draft" or "Change my plan". So a draft that was made before is found again without knowing where it is kept. Under it are the grow list, the sowing calendar, the rotation and the free ground, each a page of its own, and then the months (4.7b). *Crops* has "All crops" and "Your seeds". In the list each crop says whether there is seed for it, and how good that still is. A magnifying glass in the title bar of My year leads to the search. A feature adds a page or a choice with `under` on its `planView`.
+
+**Crops** is the catalogue (`#/crops`), with an "Add to seed box" action on each variety. A variety that is in the box shows its packets, and the action goes once one of them is good. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
 
 **Seeds** (`#/seeds`) is the seed box. The owner's words for it: it should "help me manage what I have and what could be planted and what should be replaced" (R28). The view has one segment for each of those three questions, and each segment shows a count.
 
@@ -327,7 +329,7 @@ Later sowings in a succession are nudged the same way so that pickings stay even
 
 The owner asked for "some form of automatic planting suggestion if I give you a list of what I'm interested in growing": "easily tweakable, but a starter for ten based on previous crops and manure and stuff as well" (R29). Later they added "some optimisation logic for where to put it", and "some way to draft a plan without the commitment". So the result is a proposal and never a decision. It says where on the plot each crop on the grow list could go, and when, and nothing becomes a planting until the owner uses it.
 
-**Where it starts.** "Draft my plan" is the first button of the Grow list view (4.2), for the season that the list shows. It takes the crops as they are on the list, with the amount, the time, the way of growing and the variety that were asked for. Coming back to it later shows the same draft, with everything that was moved or locked in it.
+**Where it starts.** "Draft my plan" is the first button of Plan (4.8), and of the grow list (4.2) for the season that the list shows. It takes the crops as they are on the list, with the amount, the time, the way of growing and the variety that were asked for. Coming back to it later shows the same draft, with everything that was moved or locked in it.
 
 **Step 1: what do you want to grow?** One screen to fill the list quickly, and no typing is needed.
 
@@ -337,13 +339,14 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 - With repeat sowings the number is for each of them. The season's plants are then shared out between the sowings, but a batch of what is eaten young, such as lettuce or radish, stays as large as it was.
 - Nobody counts parsley, rocket or marigolds. Herbs, flowers and leaves to cut take a rough amount in one tap instead: a little, some or a lot. The row says what that comes to: "About half a bed, about 10 plants".
 - Two optional switches per crop: "Keep it coming" (repeat sowings, offered only for crops that suit them) and "Must have", which finds a place first when space is short.
-- A running line stays at the foot of the screen, over "Draft my plan", and compares what is asked for with what there is, over the growing season: "The list asks for about 7 beds, and there is room for about 8 beds." Asking for too much is allowed, because the draft says what did not fit and why. What the owner keeps in a bed is the exception: it is never moved, so more of it than fits there is refused.
+- A running line stays at the foot of the screen, over "Draft my plan", and compares what is asked for with what there is, over the growing season: "Your list needs about 7 beds, and you have about 8 beds free." Asking for too much is allowed, because the draft says what did not fit and why. What the owner keeps in a bed is the exception: it is never moved, so more of it than fits there is refused.
 - Back in a draft that is there already, what is new gets a place beside the others, and a must-have that finds none gets one before them. The message then names what lost its place.
 
 **Step 2: the draft.** It is there at once, because it is worked out on the phone.
 
-- A picture of the plot shows the crops of the draft in their beds, dashed like everything that is not real yet (5.2), beside what stands there already. Spring, Summer, Autumn and Winter change the day that it shows, as in the sketch, so that one crop can be seen after another. It has only what is in the ground on that day, which is why the words below it list all of them. A tap on a bed goes to what is said about it below.
-- Under the picture come a line that sums it up ("18 of your 20 crops have a place") and a section for each bed. It has a row for each crop, in the order in which they go in: how much of the bed, from when to when, and after which other crop ("Half the bed for about 40 leeks, Jul to Feb, after the early potatoes"). The row shows the two strongest things that speak for the place, everything small that speaks against it, such as squash after squash, and every caution as a stamp. So no drawback waits behind a tap. What is in the bed already has a row too.
+- Every button says under it what it does: "Puts these crops in your plan, with dates and jobs. You can undo it."
+- A picture of the plot shows the crops of the draft in their beds, each with its name on its ground where that fits, and as a tile where it does not, dashed like everything that is not real yet (5.2), beside what stands there already. Spring, Summer, Autumn and Winter change the day that it shows, as in the sketch, so that one crop can be seen after another. It has only what is in the ground on that day, which is why the words below it list all of them. A tap on a bed goes to what is said about it below.
+- Over the picture is a line that sums it up ("18 of your 20 crops have a place"). Under it comes a section for each bed. It has a row for each crop, in the order in which they go in: how much of the bed, from when to when, and after which other crop ("Half the bed for about 40 leeks, Jul to Feb, after the early potatoes"). The row shows the two strongest things that speak for the place, everything small that speaks against it, such as squash after squash, and every caution as a stamp. So no drawback waits behind a tap. What is in the bed already has a row too.
 - A tap on a row opens the sheet of that crop: when it is sown, planted out and picked, everything that speaks for the place and against it, a sentence each, and the actions in the table below.
 - "No place yet" lists the crops that are left, each with the reason and what would help: a smaller amount and the bed that has room for it, a place before the others, or leaving it out this year. One that came onto the list after the draft says that there is room, and one tap puts it there with all the others left as they are.
 - "In a bed already" lists the crops that have a bed for the season by a planting of their own, such as broad beans from autumn, so there is no second lot by accident. "Draft more" asks for one all the same. One that names another variety, a time or a way of growing, or that is sown again and again, is drafted anyway.
@@ -359,10 +362,10 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 | Earlier or later | Sets the time on the grow list. The crop keeps its place, and what follows it in the bed waits for it. |
 | Keep it in Bed 3 | Locks a crop in the place that the draft chose. |
 | Leave out | Takes the crop out of the draft. It stays on the list. |
-| Try another | Finds other beds for everything that is not locked, wherever that does about as well. Undo brings the last one back. |
+| Try other beds | Finds other beds for everything that is not locked, wherever that does about as well. Undo brings the last one back. |
 | Draft again | Works out everything that is not locked from the start, such as after new crops or new records. |
 
-**Using it.** "Use this plan", which is at the end of the page as well, as "Use all of it", turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. A bed can also be used by itself. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
+**Using it.** "Use this plan", which is at the end of the page as well, as "Use all of it", turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. "Use this bed" does so for one bed. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
 
 **What it weighs.** First, that every crop finds a place, and the must-haves before the others. Then what would harm a crop, and last what does it good:
 

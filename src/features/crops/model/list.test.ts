@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalogue, builtInCatalogue } from '@/data/crops';
 import { referenceFrost } from '@/domain/schedule';
+import type { Packet } from '@/domain/seeds';
 import type { Crop } from '@/domain/types';
-import { cropGroups, type Shelf, type Show, showFrom, showsOf, whenWords } from './list';
+import {
+  bestPacket,
+  cropGroups,
+  type Shelf,
+  type Show,
+  showFrom,
+  showsOf,
+  whenWords,
+} from './list';
 
 const frost = referenceFrost(2027);
 const today = '2027-03-10';
-const builtIn: Shelf = { ...builtInCatalogue, inBox: new Set() };
+const builtIn: Shelf = builtInCatalogue;
 const groups = (show: Show, search = '', shelf = builtIn) =>
   cropGroups(shelf, { show, search }, frost, today);
 const names = (show: Show, search = '') =>
   groups(show, search).map((g) => [g.title, ...g.entries.map((e) => e.crop.name)]);
 
 const oca: Crop = { ...(builtInCatalogue.crop('leek') as Crop), id: 'oca', name: 'Oca' };
-const withOwn: Shelf = { ...buildCatalogue([{ crop: oca }]), inBox: new Set() };
+const withOwn: Shelf = buildCatalogue([{ crop: oca }]);
 
 describe('the crop list', () => {
   it('shows every crop by name', () => {
@@ -91,13 +100,13 @@ describe('the crop list', () => {
     );
   });
 
-  it('offers the crops in the seed box once there are any', () => {
-    const withSeed: Shelf = { ...builtIn, inBox: new Set(['leek', 'carrot']) };
-    expect(showsOf(builtIn).map((s) => s.value)).not.toContain('box');
-    expect(showsOf(withSeed).map((s) => s.value)).toContain('box');
-    expect(groups('box', '', withSeed)).toMatchObject([
-      { title: 'Seed box', entries: [{ crop: { id: 'carrot' } }, { crop: { id: 'leek' } }] },
-    ]);
+  it('has the best packet of a crop, and of one of its varieties', () => {
+    const packet = (id: string, state: string, varietyId?: string, left?: 'none') =>
+      ({ crop: { id: 'leek' }, state, packet: { id, varietyId, left } }) as unknown as Packet;
+    const all = [packet('old', 'replace', 'musselburgh'), packet('new', 'good', 'king-richard')];
+    expect(bestPacket(all, 'leek')?.packet.id).toBe('new');
+    expect(bestPacket(all, 'leek', 'musselburgh')?.packet.id).toBe('old');
+    expect(bestPacket(all, 'carrot')).toBeUndefined();
   });
 
   it('shows everything when the address asks for something unknown', () => {
