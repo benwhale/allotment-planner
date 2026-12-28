@@ -664,6 +664,10 @@ describe('the jobs of the month', () => {
     screen.getByText('4 done');
     await press('Show 3 more for this month');
     expect(inMonth()).toHaveLength(3);
+    // Today still leads to them.
+    leave();
+    await open();
+    await screen.findByText('3 small jobs that can wait.');
   });
 
   it('say how and why, and can be put off', async () => {

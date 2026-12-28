@@ -85,6 +85,12 @@ export function MonthCard() {
 
 export function MonthLine() {
   const { month, today } = useDay();
-  const left = month.shown.length;
-  return left > 0 && <span>{`${plural(left, 'small job')} for ${monthName(today)}.`}</span>;
+  const { shown, more } = month;
+  if (shown.length + more.length === 0) return null;
+  // Once four are done none is shown, but the card still leads to the others.
+  const what =
+    shown.length > 0
+      ? `${plural(shown.length, 'small job')} for ${monthName(today)}`
+      : `${plural(more.length, 'small job')} that can wait`;
+  return <span>{what}.</span>;
 }
