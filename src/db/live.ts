@@ -9,7 +9,7 @@ import { db } from '.';
 import type { RecordTable } from './schema';
 
 type Answer<T> = { value: T } | { error: unknown };
-type TableName = RecordTable | 'settings' | 'editHistory';
+type TableName = RecordTable | 'settings' | 'editHistory' | 'syncClashes';
 
 export interface Live<T> {
   /** Starts reading if nobody has asked before, or if that failed. */

@@ -105,7 +105,7 @@ export function stepsFor(known: Known): Step[] {
     {
       id: 'backup',
       title: 'Make a first backup',
-      detail: 'What you enter is only on this device.',
+      detail: 'What you enter is only on your own devices.',
       to: '/settings#backup',
       isDone: lastBackupAt !== null,
     },
