@@ -162,6 +162,8 @@ describe('how a crop did', () => {
 
   it('has nothing to say of what was never started, stays for years or has no record', () => {
     expect(resultOf('leek', { plantings: [sown('leek', 'a', { actual: {} })] })).toBeUndefined();
+    const skipped = sown('leek', 'a', { actual: {}, failed: true });
+    expect(resultOf('leek', { plantings: [skipped] })).toBeUndefined();
     expect(resultOf('leek', { plantings: [sown('leek', 'a')] })).toBeUndefined();
     const harvests = [pick('a', trug)];
     expect(resultOf('rhubarb', { plantings: [sown('rhubarb', 'a')], harvests })).toBeUndefined();

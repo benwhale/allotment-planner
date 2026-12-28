@@ -4,7 +4,7 @@ import type { Failure, Variety } from '../types';
 import { type Amount, totalWords } from './amounts';
 import type { CropResult, FailedSowing } from './results';
 
-type NameOf = (problemId: string) => string | undefined;
+type NameOf = ((problemId: string) => string | undefined) | undefined;
 
 const CAUSES: Record<Failure['cause'], string> = {
   'no-show': 'the seed never came up',
@@ -20,7 +20,7 @@ const CAUSES: Record<Failure['cause'], string> = {
 
 /** 'blight', or an owner's own words. Empty where nobody knows. */
 export function causeWords({ cause, problemId, note }: Failure, nameOf: NameOf): string {
-  const problem = problemId && nameOf(problemId);
+  const problem = problemId && nameOf?.(problemId);
   return (problem ? small(problem) : CAUSES[cause]) || (note ?? '');
 }
 
@@ -68,7 +68,7 @@ function failureWords(failures: readonly FailedSowing[], nameOf: NameOf): string
 export function resultDetail(result: CropResult, nameOf: NameOf): string {
   const { outcome, sowings, failures, cameThrough, picked, problems, failedBefore } = result;
   const seen = problems.map(({ problemId, title }) =>
-    small((problemId && nameOf(problemId)) || title),
+    small((problemId && nameOf?.(problemId)) || title),
   );
   const sentences = [
     sowings > 1 && failures.length > 0 && failures.length < sowings
@@ -99,7 +99,7 @@ export function resistantWords(
   const failed = new Set(failures.map(({ varietyName }) => varietyName));
   for (const { why } of failures) {
     const id = why?.problemId;
-    const problem = id && nameOf(id);
+    const problem = id && nameOf?.(id);
     if (!problem || wanted?.resistances?.includes(id)) continue;
     const names = crop.varieties
       .filter((one) => one.resistances?.includes(id) && !failed.has(one.name))

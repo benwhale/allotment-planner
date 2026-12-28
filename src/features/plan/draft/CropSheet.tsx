@@ -3,11 +3,13 @@ import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'reac
 import { useNavigate } from 'react-router';
 import { ScreenSheet } from '@/app/shell';
 import { besideNumberWords, varietyNameOf } from '@/domain/grow-list/words';
+import { resultsUntil } from '@/domain/results';
 import { cropNoun, titleOf } from '@/domain/schedule';
 import type { Draft, Placement, Unplaced } from '@/domain/suggest';
 import { BedChoices } from '@/ui/BedChoices';
 import { Button } from '@/ui/Button';
 import { SwitchRow } from '@/ui/Fields';
+import { ResultNote } from '@/ui/ResultNote';
 import { Stamp } from '@/ui/Stamp';
 import { YearChart } from '@/ui/YearChart';
 import { HowMuch } from '../HowMuch';
@@ -97,6 +99,10 @@ function About({
   const navigate = useNavigate();
   const { item, crop } = wish;
   const { household } = input.records.plot;
+  const result = useMemo(
+    () => resultsUntil(input.season, input.records).get(crop.id),
+    [input, crop.id],
+  );
   return (
     <div className="flex flex-col gap-4">
       {isPlaced(wish) ? (
@@ -108,6 +114,7 @@ function About({
       ) : (
         <p>{whyWords(wish, names)}</p>
       )}
+      {result && <ResultNote result={result} nameOf={names.problem} wanted={wish.variety} />}
       <div className="flex gap-3">
         <Button className="flex-1" onClick={onMove}>
           {isPlaced(wish) ? 'Move it' : 'Choose a bed'}

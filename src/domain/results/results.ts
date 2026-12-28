@@ -52,8 +52,9 @@ export function resultsUntil(
     groupBy(rows, (row) => row.plantingId);
   const harvests = byPlanting(records.harvests);
   const problems = byPlanting(records.problemLogs);
-  const isStarted = ({ id, actual, failed }: Planting) =>
-    failed || harvests.has(id) || Object.keys(actual).length > 0;
+  // One that was planned and never went in is marked as failed too, but the crop did nothing wrong.
+  const isStarted = ({ id, actual }: Planting) =>
+    harvests.has(id) || Object.keys(actual).length > 0;
   const grown = records.plantings.filter((row) => row.seasonYear <= season && isStarted(row));
 
   const results = new Map<string, CropResult>();

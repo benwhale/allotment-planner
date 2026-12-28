@@ -8,17 +8,20 @@ import { sownAgain, USUAL_HOUSEHOLD } from '@/domain/grow-list/numbers';
 import { seasonList, type Wish } from '@/domain/grow-list/season';
 import { varietyNameOf } from '@/domain/grow-list/words';
 import { listOf } from '@/domain/reasons';
+import { type CropResult, resultsUntil } from '@/domain/results';
 import { seasonAfter } from '@/domain/rotation';
 import { cropNoun, isPerennial, titleOf } from '@/domain/schedule';
 import { packetsIn } from '@/domain/seeds';
 import type { Need, PlantsIn } from '@/domain/suggest';
 import type { Bed, Crop } from '@/domain/types';
 import { Button, IconButton } from '@/ui/Button';
-import { Card } from '@/ui/Card';
+import { Card, List, ListRow } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
 import { Loading } from '@/ui/EmptyState';
 import { SearchField } from '@/ui/Fields';
 import { plural } from '@/ui/format';
+import { More } from '@/ui/More';
+import { ResultNote } from '@/ui/ResultNote';
 import { Split } from '@/ui/Split';
 import { Stamp } from '@/ui/Stamp';
 import { type Drafted, useDraft } from '../draft/data';
@@ -28,6 +31,7 @@ import { needWords } from '../draft/words';
 import { HowMuch } from '../HowMuch';
 import {
   howMuchWords,
+  type Known,
   listedAs,
   type Offer,
   type OfferGroup,
@@ -105,6 +109,7 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
     // What was tapped last is at the top, where it can be seen to come.
     return list.wishes.sort((a, b) => b.item.createdAt - a.item.createdAt);
   }, [records, items, season, frost, today]);
+  const results = useMemo(() => resultsUntil(season, records), [season, records]);
   // What has gone takes the focus with it.
   const heading = useRef<HTMLDivElement>(null);
   if (!crops || !offers) {
@@ -146,6 +151,9 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
         first={
           <>
             <SearchField label="Find a crop or variety" value={search} onChange={setSearch} />
+            {!sought && offers.known.length > 0 && (
+              <LastTime known={offers.known} drafted={drafted} tweaks={tweaks} plotId={plotId} />
+            )}
             {groups.map((group) => (
               <Group key={group.id} group={group} input={input} tweaks={tweaks} plotId={plotId} />
             ))}
@@ -197,6 +205,8 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
                     <WishRow
                       key={wish.item.id}
                       wish={wish}
+                      result={results.get(wish.crop.id)}
+                      nameOf={drafted.names.problem}
                       season={season}
                       inBed={drafted.plantsOf(wish.item.id)}
                       household={records.plot.household}
@@ -212,6 +222,60 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
         }
       />
     </Frame>
+  );
+}
+
+/** More than these are behind a button, so that the other crops are not far down a phone. */
+const FIRST_SHOWN = 6;
+
+/** What did well, what failed and why, each with a way to grow it again. */
+function LastTime({
+  known,
+  drafted: { input, names },
+  tweaks,
+  plotId,
+}: {
+  known: readonly Known[];
+  drafted: Drafted;
+  tweaks: Tweaks;
+  plotId: string;
+}) {
+  const rows = (some: readonly Known[], label: string) => (
+    <List label={label}>
+      {some.map((offer) => {
+        const listed = listedAs(offer, input);
+        const isOn = listed.length > 0;
+        const name = offerName(offer);
+        return (
+          <ListRow
+            key={offer.crop.id}
+            picture={<CropTile crop={offer.crop} />}
+            title={name}
+            detail={<ResultNote result={offer.result} nameOf={names.problem} />}
+            action={
+              <IconButton
+                raised
+                icon={isOn ? Check : Plus}
+                pressed={isOn}
+                label={`Grow again: ${name}`}
+                onClick={() =>
+                  void (isOn ? tweaks.unlist(offer.crop, listed) : tweaks.list([offer], plotId))
+                }
+              />
+            }
+          />
+        );
+      })}
+    </List>
+  );
+  const more = known.slice(FIRST_SHOWN);
+  return (
+    <Card title="How it went last time">
+      {rows(known.slice(0, FIRST_SHOWN), 'How it went last time')}
+      {more.length > 0 && (
+        <More label={`Show ${more.length} more`}>{rows(more, 'More of how it went')}</More>
+      )}
+    </Card>
   );
 }
 
@@ -267,6 +331,8 @@ function Group({
 /** A crop on the list, with how much of it there is to be. */
 function WishRow({
   wish,
+  result,
+  nameOf,
   season,
   inBed,
   household,
@@ -275,6 +341,9 @@ function WishRow({
   onGone,
 }: {
   wish: Wish;
+  /** How the crop did the last time. */
+  result: CropResult | undefined;
+  nameOf: Drafted['names']['problem'];
   season: number;
   inBed: PlantsIn | null;
   /** How many people the plot feeds. */
@@ -298,6 +367,7 @@ function WishRow({
               {item.leftOut === season && ' Left out of the draft for now.'}
               {bed && ` ${bed.name} has it already, so the draft leaves it out.`}
             </p>
+            {result && <ResultNote result={result} nameOf={nameOf} wanted={variety} />}
             {caution && (
               <Stamp tone="soon" icon={TriangleAlert} detail={caution.detail}>
                 {caution.title}.

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { heading, misfits } from './helpers';
+import { shoot } from './pictures';
+import { plotFrom } from './things';
 
 const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true }).click();
@@ -98,4 +100,50 @@ test('choosing fits a phone', async ({ page }) => {
   const { width, small } = await misfits(page);
   expect(small).toEqual([]);
   expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+});
+
+test('choosing next year’s crops shows how they did, and why', async ({ page }, { project }) => {
+  const now = new Date('2027-12-12T10:00:00');
+  await plotFrom(
+    page,
+    ({ plantings, harvests, beds }) => {
+      const row = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+      const grown = { ...row, plotId: beds?.[0]?.plotId, bedId: beds?.[0]?.id, layout: 'rows' };
+      const season = { seasonYear: 2027, plan: {}, seed: 1, methodId: 'indoor-sow' };
+      const actual = { plantOut: '2027-05-25', clear: '2027-07-14' };
+      plantings?.push(
+        {
+          ...{ ...grown, ...season, id: 'tomatoes', cropId: 'tomato', actual, failed: true },
+          failedWhy: { cause: 'disease', problemId: 'late-blight' },
+        },
+        { ...grown, ...season, id: 'courgettes', cropId: 'courgette', actual },
+      );
+      const quantity = { kind: 'rough', size: 'trug' };
+      harvests?.push({
+        ...{ ...row, id: 'picked', plantingId: 'courgettes', date: '2027-07-10', quantity },
+      });
+    },
+    {},
+    now,
+  );
+  await page.goto('./#/plan/choose?season=2028');
+  await expect(heading(page, 'What to grow')).toBeVisible();
+  const results = page.getByRole('list', { name: 'How it went last time' });
+  const rows = results.getByRole('listitem');
+  await expect(rows.first()).toContainText('Failed in 2027. Blight.');
+  await expect(rows.first()).toContainText('resist blight.');
+  await expect(rows.nth(1)).toContainText('Did well in 2027. Picked once: 1 trug.');
+  await shoot(page, 'choose-results', project.name);
+
+  await rows
+    .first()
+    .getByRole('button', { name: /^Grow again/ })
+    .click();
+  await expect(row(page, 'Tomato, outdoor')).toContainText('Failed in 2027. Blight.');
+  const { width, small } = await misfits(page);
+  expect(small).toEqual([]);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+
+  await page.goto('./#/crops/tomato');
+  await expect(page.getByText('Failed in 2027.')).toBeVisible();
 });

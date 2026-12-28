@@ -4,6 +4,8 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
+import { type CropResult, resultsUntil } from '@/domain/results';
+import { seasonAfter } from '@/domain/rotation';
 import { type Packet, packetsIn } from '@/domain/seeds';
 import type { CustomCrop, CustomVariety, FrostDates, ISODate } from '@/domain/types';
 import { usePlanRows } from '@/services/plan';
@@ -30,6 +32,23 @@ export function usePackets({ catalogue, frost, today }: Library): Packet[] | und
   return useMemo(
     () => packets && packetsIn({ packets, crops: catalogue.crop, frost, today }),
     [packets, catalogue, frost, today],
+  );
+}
+
+/** How each crop did the last time it was grown, by its id. */
+export function useResults({
+  catalogue: { crop, variety },
+  today,
+}: Library): ReadonlyMap<string, CropResult> | undefined {
+  const plantings = useRows('plantings');
+  const harvests = useRows('harvests');
+  const problemLogs = useRows('problemLogs');
+  return useMemo(
+    () =>
+      plantings && harvests && problemLogs
+        ? resultsUntil(seasonAfter(today), { plantings, harvests, problemLogs, crop, variety })
+        : undefined,
+    [plantings, harvests, problemLogs, crop, variety, today],
   );
 }
 
