@@ -87,7 +87,14 @@ export default {
       why: 'Keeps leaves clean and growing in winter',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 35,
+      note: 'To about 15 cm apart, a few at a time. Eat the thinnings.',
+    },
+  ],
   milestones: [
     {
       key: 'true-leaves',
