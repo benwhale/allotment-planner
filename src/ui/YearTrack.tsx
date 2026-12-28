@@ -8,6 +8,15 @@ import { alongYear, MONTH_LETTERS, percent, yearSpans } from './year';
 /** A picture, and beside it what is on the scale of the year. */
 const columns = 'grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3';
 
+/**
+ * Goes round a `YearHead` and its `YearRow`s. Where that is wider than a page on a phone or a tablet
+ * ever is, the words of a row stand at the left of its track, so that many more rows are in sight.
+ */
+export const YearTable = ({ children }: { children: ReactNode }) => (
+  <div className="@container/year">{children}</div>
+);
+const besideTrack = '@min-[41rem]/year:grid @min-[41rem]/year:grid-cols-[13rem_minmax(0,1fr)]';
+
 /** The months over a list of `YearRow`s, with frost along their foot. */
 export function YearHead({
   year,
@@ -21,7 +30,7 @@ export function YearHead({
   return (
     <div aria-hidden className={columns}>
       <span className="self-center text-small font-semibold">{year}</span>
-      <div className="relative h-7 border-y-(length:--stroke) border-rule">
+      <div className="relative h-7 border-y-(length:--stroke) border-rule @min-[41rem]/year:ml-[13rem]">
         <div className="grid grid-cols-12 divide-x divide-line text-center text-label font-semibold">
           {MONTH_LETTERS.map((letter, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the months never change places
@@ -153,13 +162,15 @@ export function YearRow({
         className={cn(columns, 'w-full py-2.5 text-left active:bg-wash')}
       >
         {picture}
-        <span>
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 font-semibold">{title}</span>
-            {aside && <span className="shrink-0 text-small">{aside}</span>}
+        <span className={cn(besideTrack, '@min-[41rem]/year:items-center')}>
+          <span className="block @min-[41rem]/year:pr-4">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 font-semibold">{title}</span>
+              {aside && <span className="shrink-0 text-small">{aside}</span>}
+            </span>
+            <span className="mb-1.5 block text-small @min-[41rem]/year:mb-0">{detail}</span>
+            {spoken && <span className="sr-only">{spoken}</span>}
           </span>
-          <span className="mb-1.5 block text-small">{detail}</span>
-          {spoken && <span className="sr-only">{spoken}</span>}
           {children}
         </span>
       </button>

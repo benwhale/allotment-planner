@@ -44,6 +44,7 @@ export function collectExtensions(
 ): Extensions {
   const found: Extensions = {
     todayCards: [],
+    plotPanels: [],
     sheetSections: [],
     sheetActions: [],
     mapSources: [],

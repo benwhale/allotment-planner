@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { Window as HappyWindow } from 'happy-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BottomSheet, ON_ITS_SIDE, ShortSheet, WIDE } from './BottomSheet';
+import { BottomSheet, ShortSheet } from './BottomSheet';
+import { COMPUTER, ON_ITS_SIDE, WIDE } from './screen';
 
 const styles = readFileSync('src/ui/index.css', 'utf8');
 const { happyDOM } = window as unknown as HappyWindow;
@@ -192,5 +193,6 @@ describe('a sheet of a phone that is turned on its side', () => {
     expect(styles).toContain(`@custom-variant beside {\n  @media ${WIDE}, (${ON_ITS_SIDE}) {`);
     expect(styles).toContain(`@media not (${WIDE} or (${ON_ITS_SIDE})) {`);
     expect(styles).toContain(`\n@media ${WIDE}, (${ON_ITS_SIDE}) {\n  :root {`);
+    expect(styles).toContain(`@custom-variant computer {\n  @media ${COMPUTER} {`);
   });
 });

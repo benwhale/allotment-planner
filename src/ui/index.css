@@ -4,7 +4,8 @@
 /*
  * `beside:` is for a screen with room beside the page: the tabs stand down its left, and a sheet
  * opens at its right. That is a wide screen, and a phone on its side, where the page needs all the
- * height there is. `below:` is for every other screen. BottomSheet.tsx asks the same.
+ * height there is. `below:` is for every other screen. `computer:` has room for more than that: two
+ * columns, or a panel that always stands by the map. screen.ts asks the same.
  */
 @custom-variant beside {
   @media (min-width: 64rem), ((min-width: 41rem) and (max-height: 30rem)) {
@@ -13,6 +14,12 @@
 }
 @custom-variant below {
   @media not ((min-width: 64rem) or ((min-width: 41rem) and (max-height: 30rem))) {
+    @slot;
+  }
+}
+
+@custom-variant computer {
+  @media (min-width: 80rem) {
     @slot;
   }
 }
@@ -144,7 +151,7 @@
   }
 
   /* The page gives way to the panel beside it. */
-  :root:has([data-side-panel]) {
+  :root:has([data-side-panel], [data-standing-panel]) {
     --chrome-right: var(--panel-width);
   }
 }
@@ -155,6 +162,11 @@
     --rail-end: 1.5rem;
     --panel-width: 24rem;
   }
+}
+
+/* A sheet covers the panel that always stands there. Then nobody can tab into that, or hear it. */
+:root:has([data-side-panel]) [data-standing-panel] {
+  visibility: hidden;
 }
 
 @layer base {

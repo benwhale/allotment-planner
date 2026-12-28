@@ -12,13 +12,14 @@ import type {
   Overlay,
   PlantingSection,
   PlanView,
+  PlotPanel,
   SettingsSection,
   SheetAction,
   SheetProps,
   SheetSection,
   TodayCard,
 } from '@/app/extensions';
-import { toastUndo, useToday } from '@/app/shell';
+import { StandingPanel, toastUndo, useToday } from '@/app/shell';
 import { repo, useRowsWhere } from '@/db';
 import { paintBed, useMapStore } from '@/map';
 import { Button } from '@/ui/Button';
@@ -31,6 +32,16 @@ export const todayCards: TodayCard[] = [
     id: 'example',
     order: 900,
     Component: () => <Card title="Example card">This card came from the example feature.</Card>,
+  },
+];
+
+export const plotPanels: PlotPanel[] = [
+  {
+    id: 'example',
+    order: 900,
+    Component: () => (
+      <StandingPanel title="Example panel">This came from the example feature.</StandingPanel>
+    ),
   },
 ];
 
