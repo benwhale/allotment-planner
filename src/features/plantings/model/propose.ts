@@ -34,6 +34,7 @@ import {
   isTransplanted,
   methodFor,
   mostSowings,
+  nextStart,
   type Plan,
   planFrom,
   plantingAgeDays,
@@ -262,11 +263,16 @@ function waysFor({ crop, variety }: Growing, { as, date }: Started, frost: Frost
   );
 }
 
-/** What was started today: sown or planted out, whichever it is nearer to the time for. */
+/**
+ * What was started today. In season that is what the list of crops says to do now, and at another
+ * time whichever it is nearer to the time for: sowing or planting out.
+ */
 export function startedToday(
   growing: Growing,
   { frost, today }: Pick<Place, 'frost' | 'today'>,
 ): Started {
+  const { method, isOpen } = nextStart(growing, frost, today);
+  if (isOpen) return { as: firstStage(method) === 'plantOut' ? 'planted' : 'sown', date: today };
   const daysOff = (as: Started['as']) =>
     growing.crop.methods.some((method) => startsAs(method).includes(as))
       ? (waysFor(growing, { as, date: today }, frost)[0]?.daysOff ?? Infinity)

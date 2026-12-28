@@ -15,7 +15,7 @@ import {
 import type { Grown } from '../model/grown';
 import { usualSharers } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
-import { takenFrom } from '../model/packet';
+import { isFromBox, takenFrom } from '../model/packet';
 import { type Place, type Proposal, startedToday } from '../model/propose';
 import { begunWith, knownFor, proposalClear, type Subject, varietyIn } from '../model/subject';
 import { doneToday, type Own, shareGround, type When, whenProblem } from '../model/when';
@@ -100,8 +100,10 @@ export function PlantForm({
   const change = (part: Own) => setOwn((before) => ({ ...before, ...part }));
   const taken = takenFrom(choice, crop, packets, {
     method: own.method,
-    // What grows already is not from what is in the box now. A plan keeps the packet that it has.
-    mayPick: !own.started && (!plan || choice.packetId === undefined),
+    // What was there before the app is not from what is in the box now, but what was sown today is. A plan keeps the packet that it has.
+    mayPick: own.started
+      ? Boolean(asked.isDone) && isFromBox(crop, own.started)
+      : !plan || choice.packetId === undefined,
   });
   const { packet } = taken;
   const variety = varietyIn(crop, taken.variety.id);
@@ -198,6 +200,9 @@ export function PlantForm({
           onChange={change}
         />
         <p className="text-lead">{proposalWords(proposal, today)}</p>
+        {asked.isDone && opened.own.repeat && (
+          <p>This is one sowing. Plan the later ones with “Plant”.</p>
+        )}
         {/* Before the advice, which comes and goes with it and would move it away under the finger. */}
         <SharingSwitch
           sharing={sharing}

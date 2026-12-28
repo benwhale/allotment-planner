@@ -1,6 +1,7 @@
 import { useSaving, useToday } from '@/app/shell';
 import type { StageKey } from '@/domain/types';
 import { List, ListRow } from '@/ui/Card';
+import { TickBox } from '@/ui/TickBox';
 import { type Grown, nameOf } from '../model/grown';
 import { startsAhead } from '../model/steps';
 import { useStep } from './use-step';
@@ -18,6 +19,7 @@ export function PlannedHere({ all, onDone }: { all: readonly Grown[]; onDone: ()
       <h3 className="border-t-(length:--stroke) border-rule pt-3 pb-1 text-lead">
         Planned for this bed
       </h3>
+      <p>Was it one of these? Tick it, and it is dated today.</p>
       <List label="Planned for this bed">
         {ahead.map(({ grown, step }) => (
           <Row
@@ -53,6 +55,16 @@ function Row({
     else letAgain();
   };
   return (
-    <ListRow title={nameOf(grown)} detail={words} onSelect={() => !isSaving && saveOnce(save)} />
+    <ListRow
+      lead={
+        <TickBox
+          label={`Done today: ${nameOf(grown)}, ${words}`}
+          checked={isSaving}
+          onChange={() => !isSaving && saveOnce(save)}
+        />
+      }
+      title={nameOf(grown)}
+      detail={words}
+    />
   );
 }

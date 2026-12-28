@@ -1,6 +1,6 @@
 import { Bug, type LucideIcon, NotebookPen, ShoppingBasket } from 'lucide-react';
 import { useState } from 'react';
-import type { SheetAction, SheetProps } from '@/app/extensions';
+import type { MapTarget, SheetAction, SheetProps } from '@/app/extensions';
 import { useExtensions, useSheet, useToday } from '@/app/shell';
 import { Button } from '@/ui/Button';
 import { Loading } from '@/ui/EmptyState';
@@ -36,6 +36,29 @@ export function useLoggedActions(): LoggedAction[] {
 export const isFor = ({ appliesTo }: SheetAction, kind: 'bed' | 'tree') =>
   [appliesTo].flat().includes(kind);
 
+/**
+ * Writes down what an action can say at once, such as a good soak, and opens the choices of one that
+ * has to ask. `onDone` follows only when there is nothing more to ask.
+ */
+export function useLogAction() {
+  const today = useToday();
+  const { open } = useSheet();
+  return async (action: LoggedAction, target: MapTarget, onDone: () => void) => {
+    const choose = () => open(target, { action: action.id, params: action.log.params });
+    if (!action.run) return choose();
+    let isAsked = false;
+    await action.run({
+      target,
+      today,
+      choose: () => {
+        isAsked = true;
+        choose();
+      },
+    });
+    if (!isAsked) onDone();
+  };
+}
+
 /** Everything there is to write down, in one order wherever it is asked. */
 export function LogButtons({
   actions,
@@ -65,7 +88,7 @@ export function LogButtons({
 export function LogAction({ target, onDone }: SheetProps & { onDone: () => void }) {
   const today = useToday();
   const journal = useJournal();
-  const { open } = useSheet();
+  const log = useLogAction();
   const isTree = target.kind === 'tree';
   const actions = useLoggedActions().filter((one) => isFor(one, isTree ? 'tree' : 'bed'));
   const [kind, setKind] = useState<LogKind | null>(null);
@@ -73,7 +96,8 @@ export function LogAction({ target, onDone }: SheetProps & { onDone: () => void 
   if (!kind) {
     const pick = (id: string) => {
       if (isLogKind(id)) setKind(id);
-      else open(target, { action: id, params: actions.find((one) => one.id === id)?.log.params });
+      const action = actions.find((one) => one.id === id);
+      if (action) void log(action, target, onDone);
     };
     return <LogButtons actions={actions} onPick={pick} />;
   }

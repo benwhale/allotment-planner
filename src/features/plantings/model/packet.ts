@@ -2,6 +2,7 @@
 import { type Packet, startsFrom, usualPacket, varietyKey, varietyOn } from '@/domain/seeds';
 import type { Crop, CropMethod } from '@/domain/types';
 import type { VarietyChoice } from './known';
+import { type Started, startsAs } from './propose';
 
 /** What a choice comes to. */
 export interface Taken {
@@ -9,6 +10,13 @@ export interface Taken {
   variety: VarietyChoice;
   packet: Packet | undefined;
 }
+
+/**
+ * Whether what was started today came out of the box: seed did, and so did sets and tubers, but a
+ * plant that could have been sown was more likely bought, or sown long ago.
+ */
+export const isFromBox = (crop: Crop, { as }: Started): boolean =>
+  as === 'sown' || !crop.methods.some((method) => startsAs(method).includes('sown'));
 
 /**
  * The packet that somebody chose, or else the one that goes without saying, as long as it is for

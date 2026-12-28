@@ -134,6 +134,9 @@ export function stepDue(grown: Grown, today: ISODate): Step | undefined {
 /** The steps that put a crop in the ground, or in the pots that it goes there from. */
 const STARTS: readonly StageKey[] = ['sowIndoors', 'sowDirect', 'plantOut'];
 
+/** A plan that was passed over is offered for this long, because it may only have been done late. */
+const LATE_DAYS = 90;
+
 /** What is still to be sown or planted in a bed, with that step, the first due first. */
 export const startsAhead = (
   all: readonly Grown[],
@@ -141,9 +144,13 @@ export const startsAhead = (
 ): { grown: Grown; step: Step }[] =>
   all
     .flatMap((grown) => {
-      const step =
-        phaseOf(grown) !== 'past' && stepsOf(grown, today).find(({ state }) => state === 'next');
-      return step && STARTS.includes(step.stage) ? [{ grown, step }] : [];
+      const isMissed = grown.expectation.lapsed && grown.status === 'planned';
+      if (phaseOf(grown) === 'past' && !isMissed) return [];
+      const step = stepsOf(grown, today).find(
+        ({ state, isUnnoted }) => state === 'next' || (isMissed && state !== 'done' && !isUnnoted),
+      );
+      if (!step || !STARTS.includes(step.stage)) return [];
+      return daysBetween(step.window.to, today) > LATE_DAYS ? [] : [{ grown, step }];
     })
     .sort((a, b) => a.step.window.from.localeCompare(b.step.window.from));
 

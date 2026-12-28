@@ -168,3 +168,19 @@ test.describe('pictures', () => {
     await shoot(page, info, 'tab');
   });
 });
+
+test('watering is logged at once from Today, and nothing has to be confirmed', async ({ page }) => {
+  await page.goto('./#/today');
+  await button(page, 'Log something you’ve done').tap();
+  await button(page, 'Watered').tap();
+  await button(page, /^Bed 2\b/).tap();
+  await expect(page.getByRole('dialog', { name: /^Watered Bed 2/ })).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
+  // The same day again asks first, on what was logged.
+  // Two taps within a second would count as one, and the clock stands still here.
+  await page.clock.setFixedTime(Date.parse(`${TODAY}T09:35Z`));
+  await button(page, 'Log something you’ve done').tap();
+  await button(page, 'Watered').tap();
+  await button(page, /^Bed 2\b/).tap();
+  await expect(page).toHaveURL(/plot\/bed\/.*do=water/);
+});

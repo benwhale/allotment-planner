@@ -4,7 +4,7 @@ import { frost } from '@/domain/schedule/test-crops';
 import { type Packet, packetsFor } from '@/domain/seeds';
 import type { Crop, CropMethod, SeedPacket } from '@/domain/types';
 import type { VarietyChoice } from './known';
-import { takenFrom } from './packet';
+import { isFromBox, takenFrom } from './packet';
 
 const cropOf = (id: string) => builtInCatalogue.crop(id) as Crop;
 const [leek, onion] = [cropOf('leek'), cropOf('onion')];
@@ -94,5 +94,15 @@ describe('what a planting is started from', () => {
     expect(take({ packetId: 'sets' }, [seed, sets], {}, onion)).toEqual(sturon);
     // It was ticked before, and then the user turned to another way.
     expect(take({ packetId: 'sets' }, [seed, sets], { method: fromSeed }, onion)).toEqual({});
+  });
+});
+
+describe('what was started today', () => {
+  const garlic = cropOf('garlic');
+  it('came out of the box if it is seed, or a crop that never is', () => {
+    const date = '2027-05-10';
+    expect(isFromBox(leek, { as: 'sown', date })).toBe(true);
+    expect(isFromBox(leek, { as: 'planted', date })).toBe(false);
+    expect(isFromBox(garlic, { as: 'planted', date })).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { Screen, useSheet, useToday } from '@/app/shell';
+import { Screen, useToday } from '@/app/shell';
 import { capital, listOf } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import { List, ListRow } from '@/ui/Card';
@@ -11,6 +11,7 @@ import {
   LOGS,
   LogButtons,
   type LoggedAction,
+  useLogAction,
   useLoggedActions,
 } from './components/LogChoice';
 import { isGrowing, useJournal, usePlaced } from './data';
@@ -44,7 +45,7 @@ export function LogScreen() {
   if (action) {
     return (
       <Screen title={action.log.label} subtitle="Where was it?" back="/log">
-        <Places action={action} />
+        <Places action={action} onDone={leave} />
       </Screen>
     );
   }
@@ -59,10 +60,10 @@ export function LogScreen() {
 }
 
 /** The beds and trees that it can be about, with what grows there. */
-function Places({ action }: { action: LoggedAction }) {
+function Places({ action, onDone }: { action: LoggedAction; onDone: () => void }) {
   const journal = useJournal();
   const plot = usePlaced();
-  const { open } = useSheet();
+  const log = useLogAction();
   if (!journal || !plot) return <Loading />;
   const beds = isFor(action, 'bed') ? journal.beds : [];
   const trees = isFor(action, 'tree') ? journal.trees : [];
@@ -73,7 +74,7 @@ function Places({ action }: { action: LoggedAction }) {
       </EmptyState>
     );
   }
-  const params = { action: action.id, params: action.log.params };
+  const pick = (kind: 'bed' | 'tree', id: string) => void log(action, { kind, id }, onDone);
   const growingIn = (bedId: string) => {
     const here = plot.placed.filter((one) => one.planting.bedId === bedId && isGrowing(one));
     const nouns = [...new Set(here.map(({ ctx }) => cropNoun(ctx.crop)))];
@@ -82,15 +83,10 @@ function Places({ action }: { action: LoggedAction }) {
   return (
     <List label="Where was it?">
       {beds.map(({ id, name }) => (
-        <ListRow
-          key={id}
-          title={name}
-          detail={growingIn(id)}
-          onSelect={() => open({ kind: 'bed', id }, params)}
-        />
+        <ListRow key={id} title={name} detail={growingIn(id)} onSelect={() => pick('bed', id)} />
       ))}
       {trees.map(({ id, name }) => (
-        <ListRow key={id} title={name} onSelect={() => open({ kind: 'tree', id }, params)} />
+        <ListRow key={id} title={name} onSelect={() => pick('tree', id)} />
       ))}
     </List>
   );

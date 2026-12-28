@@ -184,7 +184,8 @@ The page of a crop opens with one sentence: when to start it and when to pick it
 
 **One Log button.** "Log something you've done" stands at the foot of Today and on top of the Journal, and "Log" is in the sheet of a bed or tree. All three offer the same, in this order: sowed or planted, picked, watered, fed or mulched, a problem, a note, and how a crop is doing. From Today it asks what, and then where (`#/log`, `#/log/<kind>`). A bed's own sheet knows where. A `sheetAction` with a `log` is offered there by itself.
 
-- Sowed or planted: first what the bed is waiting for, plans and pots alike. A tap on one ticks that step for today, so that nothing is written down twice. Below that is the list of crops, and one that is picked is dated today, as sown or planted out, whichever it is the time for. "Log 40 carrots" is in reach at once, and a bed, a crop and that button are all it takes.
+- Sowed or planted: first what the bed is waiting for, plans and pots alike. A tick on one is that step done today, so that nothing is written down twice. A plan that was passed over is among them for three months, because it may have been done late. Below that is the list of crops, and one that is picked is dated today, as sown or planted out, whichever it is the time for, and from the packet in the seed box if it was seed. "Log 40 carrots" is in reach at once, and a bed, a crop and that button are all it takes.
+- Watered: a good soak for today at once, as with the button of the bed, and its toast can change it.
 - Harvest: tap the crop on Today or the bed sheet → preset amounts (handful, bowl, trug, or count, or grams by stepper) → done.
 - Problem: camera or pick from likely problems for that crop and season → bed is pre-filled → optional note. Logged problems with soil persistence (clubroot, white rot) create a long rotation exclusion for that bed.
 - Note: free text or dictation via the keyboard, optional photo.

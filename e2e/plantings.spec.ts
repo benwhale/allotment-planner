@@ -549,7 +549,7 @@ test('what was sown is logged from Today, dated today, and a plan is not logged 
   await page.goto('./#/today');
   await log();
   const planned = sheet(page).getByRole('list', { name: 'Planned for this bed' });
-  await planned.getByRole('button', { name: /^Radish/ }).click();
+  await planned.getByRole('checkbox', { name: /^Done today: Radish/ }).tap();
   await expect(page.getByText(/^Radish.* today$/)).toBeVisible();
   await expect(growing(page)).toHaveCount(2);
 });
