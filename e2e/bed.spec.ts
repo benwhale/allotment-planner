@@ -337,6 +337,29 @@ test('a tap on a bed shows its three buttons, and nothing has to be pulled up', 
   await expect(sheet(page).locator('[data-action]:visible')).toHaveCount(4);
 });
 
+test('from the lowest height an action comes up, and Back brings the map and the focus back', async ({
+  page,
+}) => {
+  await page.goto('./#/plot');
+  await onMap(page, 'Bed 1').press('Enter');
+  await sheetAtRest(page);
+  const top = async () => (await sheet(page).boundingBox())?.y ?? 0;
+  const low = await top();
+  const log = block(page, 'Log');
+  await log.press('Enter');
+  await sheetAtRest(page);
+  expect(await top()).toBeLessThan(low);
+  await expect(log).toBeFocused();
+  // One thing in it leads to choices of its own.
+  await block(page, 'Fed or mulched').press('Enter');
+  await expect(block(page, 'Manured')).toBeVisible();
+  await page.goBack();
+  await expect(block(page, 'Plant')).toBeVisible();
+  await sheetAtRest(page);
+  await expect.poll(top).toBe(low);
+  await expect(log).toBeFocused();
+});
+
 test('all the question marks on the map go at once, and come back with Undo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/plot');

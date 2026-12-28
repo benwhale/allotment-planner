@@ -56,9 +56,10 @@ export function ObjectSheet() {
   // the height it had.
   const onActionChange = useEffectEvent((isOpen: boolean) => {
     if (isOpen) {
-      sizeBefore.current = size === 'full' ? 'full' : 'half';
+      // One action can lead to another, as "Log" does.
+      sizeBefore.current ??= size;
       const action = allActions.find((a) => a.id === actionId);
-      setSize(action?.showsOnMap ? 'half' : sizeBefore.current);
+      setSize(size === 'full' && !action?.showsOnMap ? 'full' : 'half');
     } else {
       if (sizeBefore.current && target) setSize(sizeBefore.current);
       sizeBefore.current = null;
@@ -133,6 +134,7 @@ export function ObjectSheet() {
         <SheetBody
           key={shownKey}
           {...shown}
+          isLow={size === 'peek'}
           onOpenAction={(id) => openAction(shown.historyKey, shown.target, id)}
           onCloseAction={() => closeAction(shown.historyKey, shown.target)}
           onShowMap={showMap}
@@ -159,7 +161,10 @@ function SheetBody({
   onOpenAction,
   onCloseAction,
   onShowMap,
+  isLow,
 }: Shown & {
+  /** Only the head of the sheet shows, and what is under it cannot take the focus yet. */
+  isLow: boolean;
   onOpenAction: (id: string) => void;
   onCloseAction: () => void;
   onShowMap: () => void;
@@ -174,14 +179,21 @@ function SheetBody({
   // Opening or leaving an action takes away the button that was pressed, and the focus with it.
   // It goes to that action's button here, unless the action's own fields have taken it.
   const lastAction = useRef(actionId);
+  const waitsForFocus = useRef<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tries again once the sheet has come up
   useEffect(() => {
-    const id = actionId ?? lastAction.current;
-    const isMove = lastAction.current !== actionId;
+    if (lastAction.current !== actionId) waitsForFocus.current = actionId ?? lastAction.current;
     lastAction.current = actionId;
-    if (!isMove || !id || document.activeElement !== document.body) return;
-    const button = document.querySelector<HTMLElement>(`[data-action="${CSS.escape(id)}"]`);
-    button?.focus({ preventScroll: true });
-  }, [actionId]);
+    const id = waitsForFocus.current;
+    if (!id) return;
+    if (document.activeElement === document.body) {
+      const buttonOf = (action: string) =>
+        document.querySelector<HTMLElement>(`[data-action="${CSS.escape(action)}"]`);
+      // What was chosen in "Log" has no button of its own in the sheet.
+      (buttonOf(id) ?? buttonOf('log'))?.focus({ preventScroll: true });
+    }
+    if (document.activeElement !== document.body) waitsForFocus.current = null;
+  }, [actionId, isLow]);
 
   const press = usePress(target, { onOpenAction, onShowMap });
   // "Log" offers those that write something down.

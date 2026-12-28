@@ -171,7 +171,10 @@ function PlotMapView({
           layers={layers}
           onHide={() => viewButton.current?.focus({ preventScroll: true })}
         />
-        <CheckAll layout={layout} />
+        <CheckAll
+          layout={layout}
+          onDone={() => viewButton.current?.focus({ preventScroll: true })}
+        />
         <div ref={frame} className="relative min-h-0 flex-1">
           <PlotMap
             className="h-full"

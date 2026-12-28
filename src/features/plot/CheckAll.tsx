@@ -8,7 +8,14 @@ import { Button } from '@/ui/Button';
  * One button for all the question marks on the map. A low screen has no height to spare for it, and
  * the sheet of each thing with a question mark offers the same.
  */
-export function CheckAll({ layout }: { layout: Layout }) {
+export function CheckAll({
+  layout,
+  onDone,
+}: {
+  layout: Layout;
+  /** It is gone then, and the focus with it. */
+  onDone: () => void;
+}) {
   const isLooking = useMapStore(isForLooking);
   const [isSaving, saveOnce, letAgain] = useSaving();
   const all = unchecked(layout);
@@ -16,6 +23,7 @@ export function CheckAll({ layout }: { layout: Layout }) {
   const confirm = async () => {
     await confirmAll(all);
     letAgain();
+    onDone();
   };
   return (
     <div className="flex items-center gap-2 border-b-(length:--stroke) border-rule px-4 py-1 [@media(max-height:44rem)]:hidden">
