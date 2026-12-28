@@ -17,6 +17,8 @@ export interface YearSoFar {
   planned: number;
   /** Crops on the list that have no place yet. */
   waiting: number;
+  /** Beds in which nothing is planned for the season, though something may still be growing. */
+  empty: number;
 }
 
 export function stageOf(
@@ -35,7 +37,13 @@ export function stageOf(
         .map(({ crop }) => crop.id),
     ),
   ).size;
-  const at = (stage: YearStage, count: number): YearSoFar => ({ stage, count, planned, waiting });
+  const empty = beds.filter(
+    ({ placements, standing }) =>
+      placements.length === 0 &&
+      !standing.some(({ from, until }) => seasonAfter(from) === season || until === FOR_GOOD),
+  ).length;
+  const about = { planned, waiting, empty };
+  const at = (stage: YearStage, count: number): YearSoFar => ({ stage, count, ...about });
   if (drafted > 0) return at('drafted', drafted);
   if (planned > 0) return at('planned', planned);
   if (waiting > 0) return at('listed', waiting);
@@ -43,7 +51,16 @@ export function stageOf(
   return aside > 0 ? at('aside', aside) : at('empty', 0);
 }
 
-export function yearWords({ stage, count, planned, waiting }: YearSoFar, season: number): string {
+/** The button for what comes next, once there are plans in the beds. */
+export function nextWords({ waiting, empty }: Pick<YearSoFar, 'waiting' | 'empty'>): string {
+  if (empty > 0) return empty === 1 ? 'Plan the empty bed' : 'Plan the empty beds';
+  return waiting > 0 ? 'Draft places for the rest' : 'Change my plan';
+}
+
+export function yearWords(
+  { stage, count, planned, waiting, empty }: YearSoFar,
+  season: number,
+): string {
   const crops = plural(count, 'crop');
   const inBeds = `${plural(planned, 'crop')} ${planned === 1 ? 'is' : 'are'} in your beds for ${season}`;
   const others = `${waiting} on your list ${waiting === 1 ? 'has' : 'have'} no bed yet.`;
@@ -60,6 +77,12 @@ export function yearWords({ stage, count, planned, waiting }: YearSoFar, season:
       }
       return `Your draft has a place for ${count} of your ${plural(count + waiting, 'crop')}. Nothing is planned until you use it.`;
     case 'planned':
-      return `${inBeds}.${waiting > 0 ? ` ${others}` : ''}`;
+      return [
+        `${inBeds}.`,
+        ...(empty > 0
+          ? [`${plural(empty, 'bed')} ${empty === 1 ? 'has' : 'have'} no plan yet.`]
+          : []),
+        ...(waiting > 0 ? [others] : []),
+      ].join(' ');
   }
 }

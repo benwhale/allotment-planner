@@ -8,7 +8,7 @@ test('a month says what the plan needs, what is ready and what else to sow', asy
   await listForNextYear(page, 'Leek', 'Carrot');
   await page.getByRole('button', { name: 'Draft my plan', exact: true }).click();
   await page.getByRole('button', { name: 'Use this plan' }).click();
-  await expect(heading(page, 'Sketch 2027')).toBeVisible();
+  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
 
   await page.goto('./#/plan/calendar');
   await expect(page.getByRole('radio', { name: 'December' })).toBeChecked();

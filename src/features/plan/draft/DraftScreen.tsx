@@ -6,14 +6,21 @@ import { CropTile } from '@/art';
 import { amountWords, varietyNameOf } from '@/domain/grow-list/words';
 import { listOf } from '@/domain/reasons';
 import { seasonAfter } from '@/domain/rotation';
-import { titleOf } from '@/domain/schedule';
-import type { BedDraft, Placement, Standing, Unplaced, Wanted } from '@/domain/suggest';
+import { cropNoun, titleOf } from '@/domain/schedule';
+import {
+  type BedDraft,
+  type Placement,
+  reopened,
+  type Standing,
+  spareGround,
+  type Unplaced,
+  type Wanted,
+} from '@/domain/suggest';
 import type { ISODate } from '@/domain/types';
 import { BedReasons } from '@/ui/BedReasons';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
-import { SketchIcon } from '@/ui/icons';
 import { More } from '@/ui/More';
 import { Split } from '@/ui/Split';
 import { CropSheet } from './CropSheet';
@@ -28,8 +35,10 @@ import {
   pathToSketch,
   YEAR,
 } from './paths';
+import { SeedForDraft } from './SeedForDraft';
+import { SpareGround } from './SpareGround';
 import { type Tweaks, tweaksOf } from './tweaks';
-import { placeWords, reasonsOf, standingWords, summaryWords, whyWords } from './words';
+import { doneWords, placeWords, reasonsOf, standingWords, summaryWords, whyWords } from './words';
 
 /** "Draft my plan": a place in the plot for everything on the grow list, to be changed at will. */
 export function DraftScreen() {
@@ -41,7 +50,7 @@ export function DraftScreen() {
   return (
     <Screen
       title="Draft my plan"
-      subtitle={`For ${season}. Nothing is planned until you use it.`}
+      subtitle={`For ${season}. A draft is no plan until you use it.`}
       back={YEAR}
       wide
     >
@@ -74,18 +83,9 @@ function Pages({ drafted }: { drafted: Drafted }) {
   const isDrafted = beds.some(({ placements }) => placements.length > 0);
   const hasCrops =
     isDrafted || [unplaced, staying, leftOut, already].some((some) => some.length > 0);
-  if (!hasCrops) {
-    const { season, items } = input;
-    const isAllPlanned = items.some(({ seasonYear }) => seasonYear === season);
-    return isAllPlanned ? (
-      <EmptyState
-        icon={SketchIcon}
-        title="Everything on your list is in the plan"
-        action={<Button onClick={() => navigate(pathToSketch(season))}>See it on the plot</Button>}
-      >
-        Add more crops to your list to draft a place for them.
-      </EmptyState>
-    ) : (
+  if (!hasCrops && !input.items.some(({ seasonYear }) => seasonYear === input.season)) {
+    const { season } = input;
+    return (
       <EmptyState
         icon={ClipboardList}
         title={`Nothing on your list for ${season} yet`}
@@ -112,6 +112,7 @@ function Pages({ drafted }: { drafted: Drafted }) {
 
 const partId = (bedId: string) => `draft-${bedId}`;
 const FREE = partId('free');
+const TOP = partId('top');
 
 function goToPart(bedId: string) {
   const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -129,43 +130,73 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
 
   const all = beds.flatMap(({ placements }) => placements);
   const waiting = unplaced.filter(({ why }) => why === 'untried');
-  const free = beds.filter(({ placements, standing }) => placements.length + standing.length === 0);
+  const spare = useMemo(() => spareGround(input, draft, season), [input, draft, season]);
+  // Nothing is in these all season, and nothing would have the time to grow there either.
+  const free = beds.filter(
+    ({ bed, placements, standing }) =>
+      placements.length + standing.length === 0 && !spare.some((gap) => gap.bed.id === bed.id),
+  );
   const again = (work: () => Promise<unknown>) => saveOnce(() => work().finally(letAgain));
 
   const takeAll = () =>
     saveOnce(async () => {
       const isUsed = await tweaks.use(all, `Your plan for ${season}`);
-      if (isUsed) navigate(pathToSketch(season));
+      // The page then says what comes next, from the top.
+      if (isUsed) document.getElementById(TOP)?.scrollIntoView();
       letAgain();
     });
-  const canUse = all.length > 0 && !isSaving;
+  const isDrafted = all.length > 0;
+  const isPlanned =
+    already.length > 0 ||
+    input.records.plantings.some(({ growItemId }) =>
+      input.items.some(({ id, seasonYear }) => id === growItemId && seasonYear === season),
+    );
+  const canUse = isDrafted && !isSaving;
   return (
     <>
       <Split
         stays="first"
         first={
           <>
-            <p>{summaryWords(draft)}</p>
+            <p id={TOP} className="scroll-mt-24">
+              {isDrafted || unplaced.length > 0 || !isPlanned
+                ? summaryWords(draft)
+                : doneWords(season, leftOut.length + staying.length === 0)}
+            </p>
             <DraftPicture drafted={drafted} onPickBed={goToPart} />
             <p>
-              A dashed name or picture is only in this draft. One with a solid line is in your plan
-              already. Tap a bed to read about it.
+              {isDrafted &&
+                'A dashed name or picture is only in this draft. One with a solid line is in your plan already. '}
+              Tap a bed to read about it.
             </p>
-            <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
-              <Button block disabled={!canUse} onClick={takeAll}>
-                Use this plan
-              </Button>
-            </Choice>
-            <Choice words="The same crops in other beds. Those that you locked stay where they are.">
-              <Button
-                block
-                variant="secondary"
-                disabled={!canUse}
-                onClick={() => again(tweaks.tryAnother)}
-              >
-                Try other beds
-              </Button>
-            </Choice>
+            {isDrafted ? (
+              <>
+                <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
+                  <Button block disabled={!canUse} onClick={takeAll}>
+                    Use this plan
+                  </Button>
+                </Choice>
+                <Choice words="The same crops in other beds. Those that you locked stay where they are.">
+                  <Button
+                    block
+                    variant="secondary"
+                    disabled={!canUse}
+                    onClick={() => again(tweaks.tryAnother)}
+                  >
+                    Try other beds
+                  </Button>
+                </Choice>
+              </>
+            ) : (
+              <>
+                <Choice words="Drag a crop to another bed, or tap it to change it.">
+                  <Button block onClick={() => navigate(pathToSketch(season))}>
+                    See it on the plot
+                  </Button>
+                </Choice>
+                <Reopen drafted={drafted} tweaks={tweaks} isSaving={isSaving} again={again} />
+              </>
+            )}
             <More label="More ways to change it">
               <div className="flex flex-col gap-4">
                 <Choice words="Add crops, take some off, or change how many.">
@@ -183,12 +214,16 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
                     Draft again from the start
                   </Button>
                 </Choice>
+                {isDrafted && (
+                  <Reopen drafted={drafted} tweaks={tweaks} isSaving={isSaving} again={again} />
+                )}
               </div>
             </More>
           </>
         }
         second={
           <>
+            {!isDrafted && <SeedForDraft drafted={drafted} />}
             {unplaced.length > 0 && (
               <Card title="No place yet">
                 <List label="No place yet">
@@ -219,7 +254,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
             )}
 
             {beds
-              .filter((one) => !free.includes(one))
+              .filter(({ placements, standing }) => placements.length + standing.length > 0)
               .map((one) => (
                 <BedPart
                   key={one.bed.id}
@@ -248,6 +283,16 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
                 </Card>
               </div>
             )}
+            <div id={free.length > 0 ? undefined : FREE} className="scroll-mt-4">
+              <SpareGround
+                spare={spare}
+                drafted={drafted}
+                tweaks={tweaks}
+                isSaving={isSaving}
+                again={again}
+              />
+            </div>
+            {isDrafted && <SeedForDraft drafted={drafted} />}
 
             {already.length > 0 && (
               <Card title="In a bed already">
@@ -312,15 +357,17 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
               </Card>
             )}
 
-            <Card title="Happy with it?">
-              <p>
-                It turns into plans with dates and jobs, and you can still move them on the plot.
-                One Undo takes it all back.
-              </p>
-              <Button block className="mt-3" disabled={!canUse} onClick={takeAll}>
-                Use all of it
-              </Button>
-            </Card>
+            {isDrafted && (
+              <Card title="Happy with it?">
+                <p>
+                  It turns into plans with dates and jobs, and you can still move them on the plot.
+                  One Undo takes it all back.
+                </p>
+                <Button block className="mt-3" disabled={!canUse} onClick={takeAll}>
+                  Use all of it
+                </Button>
+              </Card>
+            )}
           </>
         }
       />
@@ -331,6 +378,40 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
         onClose={() => setOpenId(null)}
       />
     </>
+  );
+}
+
+/** For a plan that is in use, as long as there are crops in it that nobody has sown or planted. */
+function Reopen({
+  drafted,
+  tweaks,
+  isSaving,
+  again,
+}: {
+  drafted: Drafted;
+  tweaks: Tweaks;
+  isSaving: boolean;
+  again: (work: () => Promise<unknown>) => void;
+}) {
+  const { plans, stays } = useMemo(() => reopened(drafted.input), [drafted.input]);
+  const { length } = plans;
+  if (length === 0) return null;
+  const which = length === 1 ? 'the crop that is' : `the ${length} crops that are`;
+  return (
+    <Choice
+      words={[
+        `Takes ${which} planned but not started out of your plan and into this draft, to find new places and dates.`,
+        'Note what you have sown first, because that stays.',
+        ...(stays.length > 0
+          ? [`So ${stays.length > 1 ? 'do' : 'does'} the ${listOf(stays.map(cropNoun), 'and')}.`]
+          : []),
+        'You can undo it.',
+      ].join(' ')}
+    >
+      <Button block variant="secondary" disabled={isSaving} onClick={() => again(tweaks.reopen)}>
+        Rearrange what isn’t started
+      </Button>
+    </Choice>
   );
 }
 

@@ -305,3 +305,79 @@ it('lists a crop once however often it is tapped, and takes all of it off', asyn
   await tweaks.unlist(leek.crop, await ofCrop('leek'));
   expect(await ofCrop('leek')).toEqual([]);
 });
+
+it('plans a quick crop with the crop that it grows among, also when only that one is used', async () => {
+  await begin('leek', ['radish', { plants: 30 }]);
+  const { draft, tweaks } = await open();
+  const radish = the(draft, 'radish') as Placement;
+  expect(radish.among?.crop.id).toBe('leek');
+  await tweaks.use([radish], 'Radishes');
+  const rows = await plantings();
+  const leek = rows.find(({ cropId }) => cropId === 'leek');
+  expect(leek).toBeDefined();
+  expect(rows.find(({ cropId }) => cropId === 'radish')).toMatchObject({
+    hostId: leek?.id,
+    bedId: leek?.bedId,
+  });
+});
+
+it('takes back a plan that nobody has started, and leaves the rest of it', async () => {
+  await begin('leek', 'carrot', 'garlic');
+  let page = await open();
+  const places = (await items()).map(({ cropId, place }) => [cropId, place?.bedId]);
+  await page.tweaks.use(placements(page.draft), 'Your plan');
+  const garlic = (await plantings()).find(({ cropId }) => cropId === 'garlic');
+  await repo.update('plantings', garlic?.id ?? '', { actual: { plantOut: '2026-11-01' } });
+  page = await open();
+  await page.tweaks.reopen();
+  expect((await plantings()).map(({ cropId }) => cropId)).toEqual(['garlic']);
+  const now = (await items()).map(({ cropId, place }) => [cropId, place?.bedId]);
+  expect(now).toEqual(places.map(([id, bed]) => (id === 'garlic' ? [id, undefined] : [id, bed])));
+});
+
+it('puts a crop that is not on the list into ground that is left', async () => {
+  await begin('leek');
+  const { draft, tweaks } = await open();
+  const free = draft.beds.find(({ placements }) => placements.length === 0)?.bed.id ?? '';
+  const window = { from: '2027-05-01', to: '2027-05-31' };
+  await tweaks.addTo({ crop: crop('beetroot'), bedId: free, window, methodId: 'direct-sow' });
+  expect(await placeOf('beetroot')).toMatchObject({ bedId: free, seasonYear: SEASON });
+  const added = the((await open()).draft, 'beetroot') as Placement;
+  expect(added.sowings[0]?.plan.sowDirect).toEqual(window);
+  expect(await plantings()).toEqual([]);
+});
+
+it('sees what was sown on another phone before it takes a plan back', async () => {
+  await begin('leek', ['radish', { plants: 30 }]);
+  const before = await open();
+  await before.tweaks.use(placements(before.draft), 'Your plan');
+  const page = await open();
+  const radish = (await plantings()).find(({ cropId }) => cropId === 'radish');
+  expect(radish?.hostId).toBeDefined();
+  await repo.update('plantings', radish?.id ?? '', { actual: { sowDirect: '2027-05-01' } });
+  await page.tweaks.reopen();
+  expect(await plantings()).toHaveLength(2);
+});
+
+it('gives a main crop the room of quick ones, and says which lost their place', async () => {
+  await begin('rocket', 'spinach', 'kohlrabi', 'turnip', 'pak-choi', 'endive', 'lambs-lettuce');
+  for (const cropId of ['potato-maincrop', 'onion']) {
+    const [{ id: _, createdAt, updatedAt, deletedAt, rev, ...item }] = list([
+      cropId,
+      { plants: 60 },
+    ]) as [GrowItem];
+    await repo.add('growItems', { ...item, plotId: beds[0]?.plotId ?? '' });
+  }
+  await (await open()).tweaks.placeNew();
+  await (await open()).tweaks.placeNew();
+  expect(await placeOf('potato-maincrop')).toBeDefined();
+  expect(await placeOf('onion')).toBeDefined();
+});
+
+it('does not take the size of the bed for the number that was wanted', async () => {
+  await begin(['leek', { plants: 400 }]);
+  const page = await open();
+  await page.tweaks.use(placements(page.draft), 'Your plan');
+  await (await open()).tweaks.reopen();
+  expect((await items())[0]?.plants).toBe(400);
+});

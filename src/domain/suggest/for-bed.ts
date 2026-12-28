@@ -7,16 +7,6 @@ import type { Dated } from '../grow-list/slot';
 import { treesIn } from '../influences';
 import { seasonAfter } from '../rotation';
 import { firstStage, isPerennial } from '../schedule';
-import {
-  cropFrom,
-  isUsable,
-  type Packet,
-  packetsFor,
-  startsFrom,
-  usualPacket,
-  varietyKey,
-  varietyOn,
-} from '../seeds';
 import { isForBeds } from '../spacing';
 import type {
   Bed,
@@ -34,10 +24,11 @@ import { createArranger, type Settled } from './arrange';
 import { alreadyIn, needsCover } from './board';
 import type { Con } from './fits';
 import { type Gap, gapsOf, YEAR_DAYS } from './free';
+import { packetTo, wantedFrom } from './from-box';
 import { judged } from './judge';
 import { type Knowledge, knowledgeOf } from './knowledge';
-import { maskOf, PARTS } from './parts';
-import { type Site, sitesFor } from './sites';
+import { INSIDE, maskOf } from './parts';
+import { type Site, type Standing, sitesFor } from './sites';
 import { sizeIn, usualBedM2 } from './sizes';
 import { FOR_GOOD, type Wanted } from './timing';
 import { USUAL_CROPS } from './usual';
@@ -53,6 +44,8 @@ export interface SuggestInput {
   /** The plot's own, before any cover. */
   frost: FrostDates;
   today: ISODate;
+  /** What a draft has for each bed, which counts as planned. */
+  drafted?: ReadonlyMap<Bed['id'], readonly Standing[]>;
 }
 
 /** A crop for a bed, with what the planting form needs to begin with it. */
@@ -99,7 +92,6 @@ const COVERS: readonly Bed['cover'][] = ['greenhouse', 'polytunnel'];
 /** A crop that could be suggested. */
 interface Candidate extends Wanted {
   isListed: boolean;
-  packet: Packet | undefined;
 }
 
 /** They do need warmth, but can crop in the open on a good plot. So that is for their owner to ask. */
@@ -109,10 +101,16 @@ const growsOutside = (one: Candidate): boolean =>
   !needsCover(one) && (one.isListed || !BETTER_COVERED.has(one.crop.id));
 
 /** The beds for crops of a season: not those for what stays, for trees or seedlings, or that rest. */
-export const sitesOf = ({ records, frost, today }: SuggestInput, season: number): Site[] =>
-  sitesFor({ records, season, frost, today }).filter(
-    ({ bed }) => treesIn(bed, records.trees).length === 0,
-  );
+export const sitesOf = (
+  { records, frost, today, drafted }: Pick<SuggestInput, 'records' | 'frost' | 'today' | 'drafted'>,
+  season: number,
+): Site[] =>
+  sitesFor({ records, season, frost, today })
+    .filter(({ bed }) => treesIn(bed, records.trees).length === 0)
+    .map((site) => ({
+      ...site,
+      standing: [...site.standing, ...(drafted?.get(site.bed.id) ?? [])],
+    }));
 
 /**
  * What could go into a bed from a day on, or once there is ground free for it. Null when there is none
@@ -198,7 +196,12 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
   });
   const sites = found.map(({ site }) => site);
   const known = notBefore(
-    knowledgeOf(wanted, sites, { season, frost, today }),
+    knowledgeOf(wanted, sites, {
+      season,
+      frost,
+      today,
+      household: input.records.plot.household,
+    }),
     found.map(({ gap }) => gap.from),
   );
   const arranger = createArranger(known, { held: new Map() });
@@ -225,7 +228,7 @@ function candidatesFor(
   { crops, items, packets, records, frost, today }: SuggestInput,
 ): Candidate[] {
   const planted = plantedItems(records.plantings);
-  const box = { packets, crops: records.crop, frost, today };
+  const box = { packets, records, frost, today };
   const bedOf = alreadyIn({ items, records, season, frost, today });
   const listed = items.filter(
     (item) =>
@@ -247,28 +250,8 @@ function candidatesFor(
     const crop = records.crop(item.cropId);
     // What stays for years is for its owner to choose a bed for.
     if (!crop || !isForBeds(crop) || isPerennial(crop)) return [];
-    const isListed = asked.has(crop.id);
-    const packet = packetFor(crop, item, packetsFor(box, crop));
-    const varietyId = item.varietyId ?? (packet && varietyOn(packet)?.varietyId);
-    return [
-      {
-        item,
-        // In the ways that go with what there is to start it from.
-        crop: packet && !item.methodId ? cropFrom(packet) : crop,
-        variety: records.variety(crop.id, varietyId),
-        isListed,
-        packet,
-      },
-    ];
+    return [{ ...wantedFrom(box, item, crop), isListed: asked.has(crop.id) }];
   });
-}
-
-/** What it would be started from. What needs a test first, or is too old, is not a reason to grow it. */
-function packetFor(crop: Crop, item: GrowItem, packets: readonly Packet[]): Packet | undefined {
-  const good = packets.filter(isUsable);
-  const own = good.find(({ packet }) => packet.id === item.seedPacketId);
-  const named = varietyKey(crop, item);
-  return own ?? usualPacket(good, named) ?? (named ? undefined : good[0]);
 }
 
 /** A bed as if the gap were all of it. What stands beside that is not in its way, only its company. */
@@ -278,9 +261,6 @@ const withinGap = (site: Site, { ground }: Gap): Site => ({
   areaM2: area(ground) / 10_000,
   standing: site.standing.map((one) => ({ ...one, mask: maskOf(ground, one.region) & INSIDE })),
 });
-
-/** Without the bit for what a bed has beside its parts. */
-const INSIDE = (1 << PARTS) - 1;
 
 /** The same knowledge, but nothing goes in before the ground is free. */
 function notBefore(known: Knowledge, days: readonly ISODate[]): Knowledge {
@@ -337,7 +317,7 @@ function suggested(
     crop: some,
     variety,
     item: isListed ? item : null,
-    packet: packet && startsFrom(packet, method) ? packet.packet : null,
+    packet: packetTo({ packet }, method),
     dated,
     season,
   };

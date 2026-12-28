@@ -56,6 +56,12 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
   return `${count} ${needWords({ asked, room })}`;
 }
 
+/** Once there is nothing left to draft. */
+export const doneWords = (season: number, isAll: boolean): string =>
+  isAll
+    ? `What you chose for ${season} is in your beds. You can change it at any time.`
+    : `The rest of what you chose for ${season} is in your beds. Crops without one are listed on this page.`;
+
 /** How much ground the list asks for, beside what there is. */
 export function needWords({ asked, room }: Need): string {
   if (room === 0) return 'No bed is free for it yet.';
@@ -89,16 +95,22 @@ function plantsWords(placement: Pick<Placement, 'crop' | 'sowings' | 'asked'>): 
   return ` for about ${cropCount(crop, count)}${over}`;
 }
 
+/** 'Among the courgettes with room for about 40 radishes' */
+const amongWords = (host: Crop, placement: Pick<Placement, 'crop' | 'sowings' | 'asked'>) =>
+  `Among the ${cropNoun(host)}${plantsWords(placement).replace(/^ for/, ' with room for')}`;
+
 /** 'Half of the bed for about 40 leeks, late Jul to late Feb, after the second early potatoes.' */
 export const placeWords = (placement: Placement): string => {
-  const { place, from, until, after } = placement;
+  const { place, from, until, after, among } = placement;
+  if (among) return `${amongWords(among.crop, placement)}, ${about({ from, to: until })}.`;
   const part = `${partOf(place, 'the bed')}${plantsWords(placement)}${sowingsWords(placement)}`;
   return `${part}, ${about({ from, to: until })}${afterWords(after)}.`;
 };
 
 /** 'Half of Bed 4 for about 40 leeks, after the second early potatoes.' */
 export function aboutWords(placement: Placement): string {
-  const { bed, place, after } = placement;
+  const { bed, place, after, among } = placement;
+  if (among) return `${amongWords(among.crop, placement)} in ${bed.name}.`;
   return `${partOf(place, bed.name)}${plantsWords(placement)}${sowingsWords(placement)}${afterWords(after)}.`;
 }
 
