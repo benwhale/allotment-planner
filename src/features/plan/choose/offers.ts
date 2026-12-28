@@ -61,8 +61,8 @@ const OUTCOMES: readonly CropResult['outcome'][] = ['failed', 'partly', 'well', 
 
 /**
  * How things went last time, what there is seed of, what else grew on the plot the year before, and
- * what most plots have. A crop is in the first of them that it belongs to. What the season has in a
- * bed already is in none.
+ * what most plots have. A crop is in the first of them that it belongs to, but one that went somehow
+ * last time is in the seed box too. What the season has in a bed already is in none.
  */
 export function offersFor(
   crops: readonly Crop[],
@@ -96,12 +96,11 @@ export function offersFor(
     );
     return { crop, ...(packet && varietyOn(packet)) };
   });
-  // The variety comes from the seed box, as it does for the others.
+  // They stay in the seed box as well, so that "Add all" there leaves none out. Their variety comes
+  // from it, as it does for the others.
   const known = [...resultsUntil(season, records).values()]
     .filter(({ crop, season: year }) => {
-      if (year < season - 1 || seen.has(crop.id) || !isForBeds(crop)) return false;
-      seen.add(crop.id);
-      return true;
+      return year >= season - 1 && !seen.has(crop.id) && isForBeds(crop);
     })
     .map((result): Known => {
       const { crop } = result;
@@ -111,6 +110,8 @@ export function offersFor(
       (a, b) =>
         OUTCOMES.indexOf(a.result.outcome) - OUTCOMES.indexOf(b.result.outcome) || byName(a, b),
     );
+  const box = group('box', 'From your seed box', inBox);
+  for (const { crop } of known) seen.add(crop.id);
   const lastYear = records.plantings.flatMap(({ cropId, seasonYear }): Offer[] => {
     const crop = records.crop(cropId);
     const isAgain = crop && !isPerennial(crop) && crop.category !== 'green-manure';
@@ -121,7 +122,7 @@ export function offersFor(
     season;
   const usual = crops.filter((crop) => USUAL_CROPS.has(crop.id) && isInTime(crop));
   const groups = [
-    group('box', 'From your seed box', inBox),
+    box,
     group(
       'last',
       known.length > 0 ? `Also grown in ${season - 1}` : `You grew in ${season - 1}`,

@@ -1,6 +1,6 @@
 /** Crops that share the same ground, with the three sisters as the example. */
 import { expect, type Page, test } from '@playwright/test';
-import { heading, mapAtRest, misfits, putAway, sheet } from './helpers';
+import { heading, mapAtRest, misfits, putAway, sheet, sheetAtRest } from './helpers';
 
 const goToDate = (page: Page, date: string) => page.clock.setFixedTime(`${date}T10:00:00`);
 const sisters = 'Sweetcorn, climbing French beans and winter squashes';
@@ -219,6 +219,8 @@ test('what grows among a crop goes along to another bed, and out of it', async (
   await expect(together).toBeChecked();
   await button(page, 'Take them all out of the bed').click();
   await expect(growing(page)).toHaveCount(0);
+  // The message rises with the sheet of the bed, and a press on it before that ends is lost.
+  await sheetAtRest(page);
   await button(page, 'Show the list').click();
   const waiting = page.getByRole('list', { name: 'No bed yet' });
   for (const crop of ['Sweetcorn', 'Climbing French bean', 'Winter squash']) {

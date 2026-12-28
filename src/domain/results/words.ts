@@ -32,11 +32,9 @@ const TITLES: Record<CropResult['outcome'], string> = {
   grown: 'Grown',
 };
 
-/** 'Failed in 2027', and 'Failed in 2027 and 2026' where it did so before. */
-export function resultTitle({ outcome, season, failedBefore }: CropResult): string {
-  const years = outcome === 'failed' ? [season, ...failedBefore] : [season];
-  return `${TITLES[outcome]} in ${listOf(years.map(String), 'and')}`;
-}
+/** 'Failed in 2027' */
+export const resultTitle = ({ outcome, season }: CropResult): string =>
+  `${TITLES[outcome]} in ${season}`;
 
 /** Each cause once, with the varieties it took where that tells them apart. */
 function failureWords(failures: readonly FailedSowing[], names: ResultNames): string[] {
@@ -69,8 +67,8 @@ export function resultDetail(result: CropResult, names: ResultNames): string {
     cameThrough.length > 0 ? `${listOf(cameThrough, 'and')} came through.` : '',
     picked.times > 0 ? `Picked ${times(picked.times)}: ${pickedWords(picked.amount)}.` : '',
     seen.length > 0 ? `Trouble with ${listOf(seen, 'and')}.` : '',
-    outcome !== 'failed' && failedBefore.length > 0
-      ? `It failed in ${listOf(failedBefore.map(String), 'and')}.`
+    failedBefore.length > 0
+      ? `It failed in ${listOf(failedBefore.map(String), 'and')}${outcome === 'failed' ? ' as well' : ''}.`
       : '',
   ];
   return sentences.filter(Boolean).join(' ');

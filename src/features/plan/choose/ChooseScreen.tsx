@@ -257,7 +257,13 @@ function LastTime({
             key={offer.crop.id}
             picture={<CropTile crop={offer.crop} />}
             title={name}
-            detail={<ResultNote result={offer.result} names={names} />}
+            detail={
+              <ResultNote
+                result={offer.result}
+                names={names}
+                wanted={input.records.variety(offer.crop.id, offer.varietyId)}
+              />
+            }
             action={
               <IconButton
                 raised
@@ -279,7 +285,9 @@ function LastTime({
     <Card title="How it went last time">
       {rows(known.slice(0, FIRST_SHOWN), 'How it went last time')}
       {more.length > 0 && (
-        <More label={`Show ${more.length} more`}>{rows(more, 'More of how it went')}</More>
+        <More label={`Show ${more.length} more`}>
+          <div className="border-t border-line">{rows(more, 'More of how it went')}</div>
+        </More>
       )}
     </Card>
   );

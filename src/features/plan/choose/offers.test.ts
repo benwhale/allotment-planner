@@ -47,7 +47,7 @@ describe('the crops to choose from', () => {
     expect(none).toEqual([]);
   });
 
-  it('begin with how they did last time, what failed first, and are in no other group then', () => {
+  it('begin with how they did last time, what failed first, and are in no group but the seed box then', () => {
     const leeks = { ...grew('leek', 'Bed 1'), id: 'leeks' };
     const failed = { ...grew('tomato', 'Bed 1'), failed: true };
     const old = { ...grew('carrot', 'Bed 1', SEASON - 3), failed: true };
@@ -66,7 +66,7 @@ describe('the crops to choose from', () => {
     ]);
     // It is the one that there is seed of.
     expect(found.known[1]?.varietyName).toBe('Musselburgh');
-    expect(ids(found, 'box')).toEqual(['carrot']);
+    expect(ids(found, 'box')).toEqual(['carrot', 'leek']);
     expect(ids(found, 'last')).toEqual(['beetroot']);
     expect(ids(found, 'usual')).not.toContain('tomato');
   });
