@@ -914,14 +914,14 @@ potato-second-early        tubers             Set tubers out to chit            
 potato-second-early        tubers             Earth up                               8 May to 1 Jun
 potato-second-early        tubers             Earth up again                         28 May to 21 Jun
 pumpkin                    indoor-sow         Guide the stems                        30 Jun to 21 Jul
-pumpkin                    indoor-sow         Pinch out the tips                     28 Jul to 18 Aug
+pumpkin                    indoor-sow         Pinch out the tips                     25 Jul to 10 Sep
 pumpkin                    indoor-sow         Lift the fruit off the soil            8 Aug to 24 Sep
 pumpkin                    direct-sow         Thin to one at each spot               15 Jun to 29 Jun
 pumpkin                    direct-sow         Guide the stems                        28 Jul to 11 Aug
-pumpkin                    direct-sow         Pinch out the tips                     25 Aug to 8 Sep
+pumpkin                    direct-sow         Pinch out the tips                     10 Aug to 10 Sep
 pumpkin                    direct-sow         Lift the fruit off the soil            24 Aug to 24 Sep
 pumpkin                    plants             Guide the stems                        30 Jun to 21 Jul
-pumpkin                    plants             Pinch out the tips                     28 Jul to 18 Aug
+pumpkin                    plants             Pinch out the tips                     25 Jul to 10 Sep
 pumpkin                    plants             Lift the fruit off the soil            8 Aug to 24 Sep
 purple-sprouting-broccoli  indoor-sow         Feed if growth is slow                 29 Jun to 21 Sep
 purple-sprouting-broccoli  indoor-sow         Draw soil up round the stems           13 Aug to 5 Nov
@@ -1038,14 +1038,14 @@ winter-field-bean          autumn-direct-sow  Cut down and cover                
 winter-purslane            direct-sow         Thin the seedlings                     27 Aug to 15 Oct
 winter-radish              direct-sow         Thin while small                       14 Jul to 1 Sep
 winter-squash              indoor-sow         Guide the stems                        30 Jun to 21 Jul
-winter-squash              indoor-sow         Pinch out the tips                     28 Jul to 18 Aug
+winter-squash              indoor-sow         Pinch out the tips                     25 Jul to 10 Sep
 winter-squash              indoor-sow         Lift the fruit off the soil            8 Aug to 24 Sep
 winter-squash              direct-sow         Thin to one at each spot               15 Jun to 29 Jun
 winter-squash              direct-sow         Guide the stems                        28 Jul to 11 Aug
-winter-squash              direct-sow         Pinch out the tips                     25 Aug to 8 Sep
+winter-squash              direct-sow         Pinch out the tips                     10 Aug to 10 Sep
 winter-squash              direct-sow         Lift the fruit off the soil            24 Aug to 24 Sep
 winter-squash              plants             Guide the stems                        30 Jun to 21 Jul
-winter-squash              plants             Pinch out the tips                     28 Jul to 18 Aug
+winter-squash              plants             Pinch out the tips                     25 Jul to 10 Sep
 winter-squash              plants             Lift the fruit off the soil            8 Aug to 24 Sep
 winter-tares               autumn-direct-sow  Cut down and cover                     10 Mar'28 to 30 Apr'28
 winter-tares               direct-sow         Cut down and cover                     22 May to 29 Oct

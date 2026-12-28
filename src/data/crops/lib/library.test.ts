@@ -553,6 +553,18 @@ describe('crop library', () => {
       expect(early).toEqual([]);
     });
 
+    it('pumpkins and squashes are pinched out while the fruit still has weeks to ripen', () => {
+      for (const id of ['pumpkin', 'winter-squash']) {
+        for (const method of ['direct-sow', 'indoor-sow', 'plants']) {
+          const { choice, ...rest } = grown(id, method);
+          const jobs = careDates(choice, rest);
+          const day = (name: string) => jobs.find((c) => c.name === name)?.when.from ?? '';
+          expect(day('Pinch out the tips') < day('Lift the fruit off the soil')).toBe(true);
+          expect(day('Pinch out the tips') < '2027-08-20').toBe(true);
+        }
+      }
+    });
+
     it('broad beans lose their tips between flowering and picking', () => {
       for (const method of ['direct-sow', 'indoor-sow', 'autumn-direct-sow']) {
         const { choice, ...rest } = grown('broad-bean', method);
