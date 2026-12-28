@@ -44,6 +44,9 @@ export function useGrowList({ catalogue, frost, today }: Library): GrowList | nu
     // Whoever listed a crop and then finds a variety means that crop.
     const undecided = (crop: Crop) =>
       inPlan(crop).items.find(({ varietyId, varietyName }) => !varietyId && !varietyName);
+    // At the best time, a lot in a bed would do for it. Whoever asks for more wants both.
+    const asMore = (crop: Crop, { start }: Item) =>
+      !start && inPlan(crop).placed.length > 0 ? { mustHave: true } : {};
     return {
       inPlan,
       meant(crop, variety) {
@@ -67,17 +70,21 @@ export function useGrowList({ catalogue, frost, today }: Library): GrowList | nu
       },
       change(crop, item, fields) {
         const title = `${capital(cropNoun(crop))} changed on your grow list`;
-        return saved(title, changeItem(item, fields, title));
+        const lostItsTime = item.start && !fields.start;
+        const more = lostItsTime ? asMore(crop, fields) : {};
+        return saved(title, changeItem(item, { ...fields, ...more }, title));
       },
       addAnother(crop, fields) {
         const title = listedWords(`Another lot of ${cropNoun(crop)}`, false, fields.seasonYear);
-        // At the best time, a lot in a bed would do for it. Whoever asks for more wants both.
-        const isMore = !fields.start && inPlan(crop).placed.length > 0;
-        const row = { plotId, cropId: crop.id, ...fields, ...(isMore && { mustHave: true }) };
+        const row = { plotId, cropId: crop.id, ...fields, ...asMore(crop, fields) };
         return saved(title, listCrop(row, title));
       },
       takeOff(crop, items) {
-        const title = `${capital(cropNoun(crop))} off your grow list`;
+        const what =
+          items.length > 1
+            ? `${items.length === 2 ? 'Both' : `All ${items.length}`} lots of ${cropNoun(crop)}`
+            : capital(cropNoun(crop));
+        const title = `${what} off your grow list`;
         return saved(title, unlistCrops(items, title));
       },
     };

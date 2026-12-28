@@ -19,7 +19,7 @@ import { WaterIcon } from '@/ui/icons';
 import { Section } from '@/ui/Section';
 import { Split } from '@/ui/Split';
 import { type Library, useLibrary, useOwnVarieties, usePackets } from '../data';
-import { startsOf } from '../model/in-plan';
+import { lotsOf } from '../model/in-plan';
 import { harmWords } from '../model/problems';
 import { anotherLot } from '../model/want';
 import { type Way, waysToGrow } from '../model/ways';
@@ -206,7 +206,7 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
           <WantDialog
             library={library}
             crop={crop}
-            item={anotherLot(crop, startsOf(crop, growList.inPlan(crop), library), library)}
+            item={anotherLot(crop, lotsOf(crop, growList.inPlan(crop), library), library)}
             title={`Another lot of ${cropNoun(crop)}`}
             onSave={(fields) => growList.addAnother(crop, fields)}
             onSaved={close}

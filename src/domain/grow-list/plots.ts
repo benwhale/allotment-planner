@@ -28,7 +28,7 @@ export type Amount =
 export type Spot = Pick<Planting, 'region' | 'plantCount'>;
 
 /** Crops that are sown little and often get part of the free ground, and the rest all of it. */
-export const usualAmount = ({ id, succession }: Crop): { share: number } => ({
+export const usualAmount = ({ id, succession }: Crop): Amount => ({
   share: succession && succession.maxSowings >= 4 ? (USUAL_SHARES[id] ?? 0.25) : 1,
 });
 

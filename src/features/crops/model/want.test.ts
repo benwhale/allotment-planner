@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
+import { itemFor, nextSeason, outlookFor } from '@/domain/grow-list';
 import { referenceFrost } from '@/domain/schedule';
-import type { Crop } from '@/domain/types';
+import type { Crop, GrowItem } from '@/domain/types';
 import {
   anotherLot,
   answerTo,
@@ -9,6 +10,7 @@ import {
   draftOf,
   type Item,
   listedWords,
+  lotOf,
   namedAs,
   TYPED,
 } from './want';
@@ -167,28 +169,73 @@ it('says which season’s list it is on', () => {
 });
 
 describe('a further lot of a crop', () => {
-  const start = (id: string, ...others: string[]) =>
-    anotherLot(
-      crop(id),
-      others.map((from) => ({ from, to: from })),
-      now,
-    );
+  const days = ['2026-12-28', '2027-02-10', '2027-05-30', '2027-06-29', '2027-09-15'];
+  const lotAt = (id: string, wanted: Partial<Item>, at = now) => {
+    const { start, plan } = outlookFor(growing(id), item(wanted), at.frost, at.today);
+    return lotOf(start, plan);
+  };
+  const on = (from: string) => ({ from, to: from });
+  /** What is offered beside one that is on the list for the best time. */
+  const beside = (id: string, today = now.today) => {
+    const at = { ...now, today };
+    const seasonYear = nextSeason(growing(id), at.frost, today);
+    return anotherLot(crop(id), [lotAt(id, { seasonYear }, at)], at);
+  };
 
   it('begins with the other season of a crop that has two', () => {
     // Beans from autumn are in the ground, so the others are for spring, and the other way round.
-    expect(start('broad-bean', '2026-11-05')).toMatchObject({ seasonYear: 2027 });
-    expect(start('broad-bean', '2026-11-05').start?.from).toMatch(/^2027-0[1-4]-01$/);
-    const autumn = start('broad-bean', '2027-03-01');
+    const spring = anotherLot(
+      crop('broad-bean'),
+      [lotAt('broad-bean', { start: on('2027-11-05') })],
+      now,
+    );
+    expect(spring.start?.from).toMatch(/^2027-0[1-4]-01$/);
+    expect(spring.seasonYear).toBe(2027);
+    const autumn = anotherLot(
+      crop('broad-bean'),
+      [lotAt('broad-bean', { start: on('2027-03-01') })],
+      now,
+    );
     expect(autumn.start?.from).toMatch(/^2027-1[0-2]-01$/);
     expect(autumn.seasonYear).toBe(2028);
   });
 
   it('is well away from each of the others', () => {
-    const { start: next } = start('lettuce-loose-leaf', '2027-03-10');
-    expect(next?.from).toBe('2027-05-01');
+    expect(beside('carrot').start?.from).toBe('2027-05-01');
+    const both = [lotAt('carrot', {}), lotAt('carrot', { start: on('2027-05-10') })];
+    expect(anotherLot(crop('carrot'), both, now).start?.from).toBe('2027-07-01');
   });
 
-  it('is at the best time again for a crop with one season', () => {
-    expect(start('potato-maincrop', '2027-04-10')).toEqual({ seasonYear: 2027 });
+  it('is at the best time again for a crop with one season, however else it can be started', () => {
+    for (const id of ['potato-maincrop', 'winter-squash', 'tomato', 'sweet-pepper', 'celery']) {
+      expect(beside(id), id).toEqual({ seasonYear: 2027 });
+    }
+  });
+
+  it('never begins at a time that does not suit the crop', () => {
+    for (const { id } of builtInCatalogue.crops) {
+      for (const today of days) {
+        const another = beside(id, today);
+        const at = { ...now, today };
+        const { caution } = answerTo(draftOf(another, growing(id), at), another, crop(id), at);
+        expect(caution, `${id} on ${today}`).toBeNull();
+      }
+    }
+  });
+
+  it('is not used up by a planting at the best time', () => {
+    for (const { id } of builtInCatalogue.crops) {
+      const another = beside(id);
+      if (!another.start) continue;
+      const stored = (key: string, over: Item) =>
+        ({ id: key, cropId: id, ...over }) as unknown as GrowItem;
+      const { start, seasonYear } = outlookFor(growing(id), item(), now.frost, now.today);
+      const items = [stored('late', another), stored('best', { seasonYear })];
+      const found = itemFor({ cropId: id, seasonYear, start }, items, [], {
+        crop: crop(id),
+        ...now,
+      });
+      expect(found?.id, id).toBe('best');
+    }
   });
 });

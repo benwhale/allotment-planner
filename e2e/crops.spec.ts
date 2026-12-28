@@ -176,6 +176,12 @@ test('a crop is on the list twice, for an early and a late lot, and the draft ha
   ]);
   await press(page, 'Draft my plan');
   await expect(page.getByText('All your 2 crops have a place.')).toBeVisible();
+
+  // The plus in the list of crops takes both off, and says so.
+  await page.goto('./#/plan/crops');
+  await findCrop(page, 'Carrot');
+  await page.getByRole('button', { name: 'Carrot on your grow list', exact: true }).click();
+  await expect(notice(page, 'Both lots of carrots off your grow list')).toBeVisible();
 });
 
 test('a crop is planned for a month, goes into a bed, and comes out of it again', async ({

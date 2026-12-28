@@ -5,7 +5,8 @@ import { currentPlan, type Placed, type PlanRows } from '@/domain/grow-list/seas
 import type { Now } from '@/domain/grow-list/words';
 import { treesIn } from '@/domain/influences';
 import { firstStage, isPerennial, methodOf } from '@/domain/schedule';
-import type { Bed, Crop, DateWindow, GrowItem, ISODate, Tree } from '@/domain/types';
+import type { Bed, Crop, GrowItem, ISODate, Tree } from '@/domain/types';
+import { type Lot, lotOf } from './want';
 
 /** The same with the trees, and where the beds are, to know which of them stand in one. */
 export interface PlotRows extends PlanRows {
@@ -57,17 +58,21 @@ export function planLookup(
   };
 }
 
-/** When each lot of a crop is started: those on the list, and those that have a bed. */
-export const startsOf = (
+/** Each lot of a crop that there is: those on the list, and those that have a bed. */
+export const lotsOf = (
   crop: Crop,
   { items, placed }: Pick<InPlan, 'items' | 'placed'>,
   { frost, today }: Now,
-): DateWindow[] => [
+): Lot[] => [
   ...items.map((item) => {
     const variety = crop.varieties.find(({ id }) => id === item.varietyId);
-    return outlookFor({ crop, variety }, item, frost, today).start;
+    const { start, plan } = outlookFor({ crop, variety }, item, frost, today);
+    return lotOf(start, plan);
   }),
-  ...placed.flatMap(({ row }) => row.plan[firstStage(methodOf(crop, row.methodId))] ?? []),
+  ...placed.flatMap(({ row }) => {
+    const start = row.plan[firstStage(methodOf(crop, row.methodId))];
+    return start ? [lotOf(start, row.plan)] : [];
+  }),
 ];
 
 /** 'Bed 5', '3 beds', or nothing for a crop that is in none. */

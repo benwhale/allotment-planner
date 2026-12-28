@@ -63,7 +63,7 @@ const picked = (among: Among, ids: readonly string[], items: readonly GrowItem[]
   pickedOf(
     guestOptions(among, ids, place(), {
       cropOf: builtInCatalogue.crop,
-      itemFor: (guest) => listedWith(guest, {}, items, [], today),
+      itemFor: (guest) => listedWith(guest, {}, items, [], place()),
     }),
   );
 
@@ -243,7 +243,7 @@ describe('a plan with others among it', () => {
     const item = await list('winter-squash');
     const { all, corn } = await plan(sisters, [item]);
     const along = leavingWith([corn], all, [item]);
-    await takeOut([corn], undefined, bed, 'Out', { along });
+    await takeOut([corn], undefined, 'Out', { along });
     expect(await live()).toEqual([]);
     const after = await listed();
     expect(cropsOf(after)).toEqual(['climbing-french-bean', 'sweetcorn', 'winter-squash']);
@@ -256,7 +256,7 @@ describe('a plan with others among it', () => {
     const squash = byCrop(all).get('winter-squash') as Grown;
     const elsewhere = { ...squash, row: { ...squash.row, id: 'elsewhere', hostId: undefined } };
     const along = leavingWith([corn], [...all, elsewhere], [item]);
-    await takeOut([corn], undefined, bed, 'Out', { along });
+    await takeOut([corn], undefined, 'Out', { along });
     expect(await live()).toEqual([]);
     const after = (await listed()).filter(({ cropId }) => cropId === 'winter-squash');
     expect(after.map(({ id }) => id)).toEqual([item.id]);

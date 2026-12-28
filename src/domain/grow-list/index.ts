@@ -259,8 +259,8 @@ const daysApart = (a: DateWindow, b: DateWindow) =>
 /**
  * The crop on the list that a new planting is for: the same one, for that season and about that
  * time, which has none yet. One of the same variety goes before one that names none, and then the
- * one that is wanted nearest to when it is started. Once its time has gone by, it is wanted at the
- * next good one, which can be any.
+ * one that is wanted nearest to when it is started. One without a time of its own is wanted at the
+ * best one, but does for any other as well, and so does one whose time has gone by.
  */
 export function itemFor(
   wanted: Pick<GrowItem, 'cropId' | 'varietyId' | 'varietyName' | 'seasonYear'> & {
@@ -268,13 +268,18 @@ export function itemFor(
   },
   items: readonly GrowItem[],
   plantings: readonly Planted[],
-  today: ISODate,
+  { crop, frost, today }: { crop: Crop; frost: FrostDates; today: ISODate },
 ): GrowItem | undefined {
   const { cropId, seasonYear, start } = wanted;
   const planted = plantedItems(plantings);
   const hasTime = (item: GrowItem) => item.start !== undefined && item.start.to >= today;
-  const distance = (item: GrowItem) =>
-    item.start && hasTime(item) ? daysApart(item.start, start) : SAME_TIME_DAYS + 1;
+  const distance = (item: GrowItem) => {
+    if (item.start && hasTime(item)) return daysApart(item.start, start);
+    const variety = crop.varieties.find(({ id }) => id === item.varietyId);
+    const best = outlookFor({ crop, variety }, item, frost, today).start;
+    // On the same day, the one that was asked for that day comes first.
+    return Math.min(daysApart(best, start) + 0.5, SAME_TIME_DAYS + 1);
+  };
   const isOther = (item: GrowItem) => Number(!isSameVariety(item, wanted));
   return items
     .filter(

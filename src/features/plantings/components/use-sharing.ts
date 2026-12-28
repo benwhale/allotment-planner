@@ -194,10 +194,10 @@ export const chosenFrom = ({ crop, item, proposal }: GuestOption, bed: Chosen['b
 export const lookupFrom = (
   { crops, plantings }: Records,
   items: readonly GrowItem[],
-  { today }: Pick<Place, 'today'>,
+  now: Pick<Place, 'frost' | 'today'>,
 ) => ({
   cropOf: crops,
-  itemFor: (guest: Proposal) => listedWith(guest, {}, items, plantings, today),
+  itemFor: (guest: Proposal) => listedWith(guest, {}, items, plantings, now),
 });
 
 /** What to say of a plan that leaves the crop that it was to grow among. */

@@ -1,5 +1,5 @@
 /** What the owner says about a crop on the grow list: when, how, which variety and how much. */
-import { monthOf } from '@/domain/dates';
+import { daysBetween, monthOf } from '@/domain/dates';
 import { nextSeason, type Outlook, outlookFor } from '@/domain/grow-list';
 import type { HowMuch } from '@/domain/grow-list/numbers';
 import { type Caution, type Now, seasonCaution } from '@/domain/grow-list/words';
@@ -11,7 +11,9 @@ import {
   varietyHint,
 } from '@/domain/schedule';
 import { packetAfter } from '@/domain/seeds';
-import type { Crop, CropMethod, DateWindow, GrowItem, ISODate } from '@/domain/types';
+import type { Crop, CropMethod, DateWindow, GrowItem, ISODate, Planting } from '@/domain/types';
+
+type Plan = Planting['plan'];
 
 export type When = 'best' | 'month' | 'day';
 export type Amount = NonNullable<GrowItem['amount']>;
@@ -66,30 +68,56 @@ export function draftOf(item: Item, growing: Growing, { frost, today }: Now): Dr
   };
 }
 
-/** Lots that start this many months apart are an early and a late one. */
+/** Lots that start this many months apart, and are ready so many days apart, are two seasons. */
 const MONTHS_APART = 2;
+const DAYS_APART = 25;
+
+/** When a lot of a crop is started, and when there is the first of it to pick. */
+export interface Lot {
+  start: DateWindow;
+  ready: DateWindow | undefined;
+}
+
+export const lotOf = (start: DateWindow, plan: Plan): Lot => ({
+  start,
+  ready: plan.firstHarvest ?? plan.clear,
+});
+
+/** How far apart two times of the year are, whatever the year: at most half of what goes round. */
+const around = (between: number, whole: number): number => {
+  const rest = Math.abs(between) % whole;
+  return Math.min(rest, whole - rest);
+};
 
 /**
- * What to begin with for a further lot of a crop, given when the others start: the next month that
- * is usual for it and well away from theirs. A crop with one season only has the best time again,
- * which is how it gets a second bed.
+ * What to begin with for a further lot of a crop: the next month that suits it in which it is truly
+ * an earlier or a later one than the others. Plants that are bought in June are ready with those
+ * that were sown in April, so they are none. A crop with one season has the best time again, which
+ * is how it gets a second bed.
  */
-export function anotherLot(crop: Crop, others: readonly DateWindow[], { frost, today }: Now): Item {
-  const taken = others.map(({ from }) => monthOf(from));
-  const isApart = (month: number) =>
-    taken.every((other) => {
-      const between = Math.abs(month - other);
-      return Math.min(between, 12 - between) >= MONTHS_APART;
-    });
-  const [next] = usualMonths({ crop }, frost, today)
-    .filter(isApart)
-    .map((month) => monthAhead(month, today))
-    .sort((a, b) => a.from.localeCompare(b.from));
+export function anotherLot(crop: Crop, others: readonly Lot[], now: Now): Item {
+  const { frost, today } = now;
   const growing = { crop, variety: undefined };
   const seasonYear = nextSeason(growing, frost, today);
-  if (!next) return { seasonYear };
-  const { seasonYear: itsOwn } = outlookFor(growing, { start: next, seasonYear }, frost, today);
-  return { seasonYear: itsOwn, start: next };
+  const isApart = (lot: Lot) =>
+    others.every(
+      ({ start, ready }) =>
+        around(monthOf(lot.start.from) - monthOf(start.from), 12) >= MONTHS_APART &&
+        ready !== undefined &&
+        lot.ready !== undefined &&
+        around(daysBetween(ready.from, lot.ready.from), 365) >= DAYS_APART,
+    );
+  const [next] = usualMonths({ crop }, frost, today)
+    .map((month) => monthAhead(month, today))
+    .sort((a, b) => a.from.localeCompare(b.from))
+    .flatMap((start) => {
+      const outlook = outlookFor(growing, { start, seasonYear }, frost, today);
+      const suits = !seasonCaution(growing, { start }, outlook, now);
+      return suits && isApart(lotOf(start, outlook.plan))
+        ? [{ seasonYear: outlook.seasonYear, start }]
+        : [];
+    });
+  return next ?? { seasonYear };
 }
 
 /** How much of it, as the list stores that. */

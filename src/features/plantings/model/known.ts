@@ -1,8 +1,8 @@
 /** Between the grow list and the beds: what each knows about a crop when it goes to the other. */
-import { area, centroid, localBedShape } from '@/domain/geometry';
-import { isTooLate, itemFor, outlookFor, seasonFor, shareOfBed } from '@/domain/grow-list';
+import { centroid } from '@/domain/geometry';
+import { isTooLate, itemFor, outlookFor, seasonFor } from '@/domain/grow-list';
 import { askFor, type HowMuch, isCounted } from '@/domain/grow-list/numbers';
-import { hasTurnedRows, usualAmount } from '@/domain/grow-list/plots';
+import { hasTurnedRows } from '@/domain/grow-list/plots';
 import { groundFor } from '@/domain/grow-list/wanted';
 import {
   daysFor,
@@ -13,9 +13,9 @@ import {
   withVariety,
 } from '@/domain/schedule';
 import { wayWith } from '@/domain/seeds';
-import type { Bed, Crop, DateWindow, GrowItem, ISODate, Planting } from '@/domain/types';
+import type { Bed, Crop, DateWindow, GrowItem, Planting } from '@/domain/types';
 import type { Growing, Grown } from './grown';
-import { asMuchAs, daysApart, type Place, type Proposal, type Spot, usualRepeat } from './propose';
+import { asMuchAs, daysApart, type Place, type Proposal, usualRepeat } from './propose';
 import type { Own } from './when';
 
 // ── From the list to a bed ───────────────────────────────────────────────────
@@ -49,7 +49,7 @@ export function listedFor(
   }: Pick<Planting, 'plan' | 'methodId' | 'varietyId' | 'varietyName' | 'seasonYear'>,
   items: readonly GrowItem[],
   plantings: readonly Pick<Planting, 'growItemId'>[],
-  today: ISODate,
+  now: Pick<Place, 'frost' | 'today'>,
 ): GrowItem | undefined {
   const start = plan[firstStage(methodOf(crop, methodId))];
   if (!start) return undefined;
@@ -59,7 +59,7 @@ export function listedFor(
     varietyName,
     seasonYear: seasonFor(crop, { plan, seasonYear }),
   };
-  return itemFor({ ...wanted, start }, items, plantings, today);
+  return itemFor({ ...wanted, start }, items, plantings, { crop, ...now });
 }
 
 /** The same for a proposal, which nobody has saved yet. */
@@ -68,11 +68,11 @@ export function listedWith(
   { id, name }: VarietyChoice,
   items: readonly GrowItem[],
   plantings: readonly Pick<Planting, 'growItemId'>[],
-  today: ISODate,
+  now: Pick<Place, 'frost' | 'today'>,
 ): GrowItem | undefined {
   const [first] = sowings;
   const row = first && { ...first, methodId: wish.method.id, varietyId: id, varietyName: name };
-  return row && listedFor(crop, row, items, plantings, today);
+  return row && listedFor(crop, row, items, plantings, now);
 }
 
 // ── From a bed to the list ───────────────────────────────────────────────────
@@ -157,11 +157,10 @@ export function seasonChange(
 
 /**
  * What the grow list says about a crop that was planned straight into a bed, once it is taken out
- * of it: what was asked for there, as far as its dates and its space show that.
+ * of it: what was asked for there, as far as its dates and its number of plants show that.
  */
 export function wishOf(
   sowings: readonly Pick<Grown, 'row' | 'crop' | 'variety'>[],
-  bed: Pick<Bed, 'shape'>,
   { frost, today, household }: Pick<Place, 'frost' | 'today'> & Pick<Growing, 'household'>,
 ): Pick<
   GrowItem,
@@ -199,9 +198,10 @@ export function wishOf(
     varietyName,
     seedPacketId,
     succession: isRepeated || undefined,
-    ...(isCounted(crop)
-      ? row.plantCount && askFor(crop, row.plantCount, { succession: isRepeated }, household)
-      : { amount: amountOf(crop, row, bed, sowings.length) }),
+    // The ground of a crop that nobody counts says nothing: the form may have chosen it by itself.
+    ...(isCounted(crop) &&
+      row.plantCount &&
+      askFor(crop, row.plantCount, { succession: isRepeated }, household)),
   };
 }
 
@@ -219,27 +219,6 @@ function askedIn(
   if (isWholeMonth({ from, to })) return { from, to };
   const isDay = isRepeated || daysFor({ from, to: from }, from).to === to;
   return isDay ? { from, to: from } : undefined;
-}
-
-const AMOUNTS = ['some', 'little', 'lots'] as const;
-
-/** How much of a crop a planting is, as the grow list says it. Undefined for the usual amount. */
-function amountOf(
-  crop: Crop,
-  { region }: Pick<Spot, 'region'>,
-  bed: Pick<Bed, 'shape'>,
-  sowings: number,
-): GrowItem['amount'] {
-  const share = region ? area(region) / area(localBedShape(bed.shape)) : 1;
-  // What the form fills in by itself is more than the list has in mind, and nobody asked for it.
-  // It is rounded to whole rows.
-  const filledIn = Math.min(usualAmount(crop).share, 1 / sowings);
-  if (Math.abs(share - filledIn) < filledIn / 4) return undefined;
-  const [nearest] = AMOUNTS.map((amount) => ({
-    amount,
-    off: Math.abs(shareOfBed(crop, { amount, succession: sowings > 1 }) - share),
-  })).sort((a, b) => a.off - b.off);
-  return nearest?.amount === 'some' ? undefined : nearest?.amount;
 }
 
 // ── From one plan to another ─────────────────────────────────────────────────
