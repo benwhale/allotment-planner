@@ -93,7 +93,7 @@ function Years({ input }: { input: TimelineInput }) {
             {isByCrop ? (
               <List label="Crops">{byCrop(timeline).map((row) => rowOf(row, row.bed?.name))}</List>
             ) : (
-              <div className="flex flex-col gap-5 @min-[50rem]/year:gap-0">
+              <div className="flex flex-col gap-5 @min-[45rem]/year:gap-0">
                 {groups.map(({ bed, rows }) => {
                   const name = bed?.name ?? 'Not in a bed';
                   return (

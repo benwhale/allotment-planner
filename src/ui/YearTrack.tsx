@@ -32,7 +32,7 @@ export function YearHead({
   isGrouped?: boolean;
 }) {
   return (
-    <div aria-hidden className={cn(columns, isGrouped && '@min-[50rem]/year:ml-[7rem]')}>
+    <div aria-hidden className={cn(columns, isGrouped && '@min-[45rem]/year:ml-[7rem]')}>
       <span className="self-center text-small font-semibold">{year}</span>
       <div className="relative h-7 border-y-(length:--stroke) border-rule @min-[41rem]/year:ml-[15rem]">
         <div className="grid grid-cols-12 divide-x divide-line text-center text-label font-semibold">
@@ -175,13 +175,7 @@ export function YearRow({
               <span className="min-w-0 font-semibold">{title}</span>
               {aside && <span className="shrink-0 text-small">{aside}</span>}
             </span>
-            <span
-              // On one line there, and in full for a mouse that rests on it.
-              title={detail}
-              className="mb-1.5 block text-small @min-[41rem]/year:mb-0 @min-[41rem]/year:truncate"
-            >
-              {detail}
-            </span>
+            <span className="mb-1.5 block text-small @min-[41rem]/year:mb-0">{detail}</span>
             {spoken && <span className="sr-only">{spoken}</span>}
           </span>
           {children}
@@ -193,8 +187,8 @@ export function YearRow({
 
 /** The rows of one bed. Its name is a heading over them or, with the room for it, stands at their left. */
 export const YearGroup = ({ name, children }: { name: string; children: ReactNode }) => (
-  <section className="border-t-(length:--stroke) border-rule pt-3 @min-[50rem]/year:grid @min-[50rem]/year:grid-cols-[7rem_minmax(0,1fr)] @min-[50rem]/year:pt-0">
-    <h2 className="mb-2 text-heading @min-[50rem]/year:mb-0 @min-[50rem]/year:pt-3 @min-[50rem]/year:pr-3 @min-[50rem]/year:text-body @min-[50rem]/year:font-semibold">
+  <section className="border-t-(length:--stroke) border-rule pt-3 @min-[45rem]/year:grid @min-[45rem]/year:grid-cols-[7rem_minmax(0,1fr)] @min-[45rem]/year:pt-0">
+    <h2 className="mb-2 text-heading @min-[45rem]/year:mb-0 @min-[45rem]/year:pt-3 @min-[45rem]/year:pr-3 @min-[45rem]/year:text-body @min-[45rem]/year:font-semibold">
       {name}
     </h2>
     <List label={name}>{children}</List>

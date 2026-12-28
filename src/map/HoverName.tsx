@@ -27,7 +27,10 @@ export function HoverName({
   useEffect(() => {
     const el = surface.current;
     if (!el) return;
-    const hide = () => setSeen(null);
+    const hide = () => {
+      el.style.cursor = '';
+      setSeen(null);
+    };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' || e.buttons !== 0) return hide();
       const box = el.getBoundingClientRect();
@@ -45,6 +48,7 @@ export function HoverName({
     el.addEventListener('pointermove', onMove);
     for (const type of hiding) el.addEventListener(type, hide, { passive: true });
     return () => {
+      el.style.cursor = '';
       el.removeEventListener('pointermove', onMove);
       for (const type of hiding) el.removeEventListener(type, hide);
     };

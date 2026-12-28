@@ -188,10 +188,14 @@ export function WaitingTile({
         wasPulled.current = false;
         if (!e.isPrimary || e.button !== 0) return;
         grip.current = { pointerId: e.pointerId, from: onMap(e), isOut: false };
+        // Its first move can end outside the tile already. A finger is held by the tile it is on.
+        if (e.pointerType === 'mouse') e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         const { current } = grip;
         if (current?.pointerId !== e.pointerId) return;
+        // The button came up where nobody could tell, such as outside the window.
+        if (e.buttons === 0) return end(e, false);
         const finger = onMap(e);
         const type = e.pointerType as 'touch' | 'mouse' | 'pen';
         if (!current.isOut) {

@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ModeSheet, StandingPanel } from '@/app/shell';
 import { useSetting } from '@/db';
 import { type MapLayout, useMapStore } from '@/map';
@@ -45,14 +45,26 @@ export function AddSheet({
 }
 
 /** The same beside the plot on a computer, for as long as nothing on it is chosen. */
-export const AddPanel = ({ layout }: { layout: MapLayout }) => (
-  <StandingPanel
-    title="Add to the plot"
-    subtitle="It lands near the middle of the map, ready to move."
-  >
-    <Kinds layout={layout} onChoose={(kind) => void add(kind)} />
-  </StandingPanel>
-);
+export function AddPanel({ layout }: { layout: MapLayout }) {
+  const freeFrom = useRef(0);
+  const choose = (kind: Kind) => {
+    // The second click of two is not for another one. The panel of the new thing comes over this one.
+    const now = performance.now();
+    if (now < freeFrom.current) return;
+    freeFrom.current = now + DOUBLE_CLICK_MS;
+    void add(kind);
+  };
+  return (
+    <StandingPanel
+      title="Add to the plot"
+      subtitle="It lands near the middle of the map, ready to move."
+    >
+      <Kinds layout={layout} onChoose={choose} />
+    </StandingPanel>
+  );
+}
+/** As long as Windows waits for the second one. */
+const DOUBLE_CLICK_MS = 500;
 
 function Kinds({ layout, onChoose }: { layout: MapLayout; onChoose: (kind: Kind) => void }) {
   const unit = useSetting('lengthUnit') ?? 'm';

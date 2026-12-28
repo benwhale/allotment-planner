@@ -65,7 +65,8 @@ test('what a mode works with takes the place of Today, and the plot keeps its si
   expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
   expect(await placeOf(bed(page))).toEqual(place);
 
-  await add.getByRole('button', { name: /^Round bed/ }).click();
+  // Two clicks are for one bed, so one Undo takes it back.
+  await add.getByRole('button', { name: /^Round bed/ }).dblclick();
   const undo = page
     .getByRole('group', { name: 'Edit layout' })
     .getByRole('button', { name: 'Undo' });
@@ -96,6 +97,16 @@ test('a crop is dragged from the side onto a bed, and back out of it', async ({ 
   await expect(leek).toHaveCount(0);
   await expect(bed(page)).toHaveAccessibleName(/leek/i);
 
+  // At the speed of a hand: the first move ends outside the crop that was near its edge.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(leek).toBeVisible();
+  const again = await placeOf(leek);
+  await page.mouse.move(again.x + 5, again.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(middle.x, middle.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(leek).toHaveCount(0);
+
   const undo = page.getByRole('button', { name: 'Undo' });
   await undo.click();
   await expect(leek).toBeVisible();
@@ -116,6 +127,14 @@ test('a mouse that rests on a bed is told what it is', async ({ page }) => {
   if (!box) throw new Error('There is no map');
   await page.mouse.move(box.x + 4, box.y + 4);
   await expect(name).toHaveCount(0);
+
+  // The plot lies the same way round when the sketch is what was opened first.
+  const isLevel = width > height;
+  await page.goto('./#/plot?tool=sketch&season=2027');
+  await page.reload();
+  await mapAtRest(page);
+  const sketched = await placeOf(bed(page));
+  expect(sketched.width > sketched.height).toBe(isLevel);
 });
 
 test('the plot is clear of Today again when Done is pressed with a bed open', async ({ page }) => {

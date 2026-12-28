@@ -8,6 +8,7 @@ import {
   turnBy,
   useMapStore,
 } from '@/map';
+import { COMPUTER } from '@/ui/screen';
 import { keep, readKept } from './kept';
 
 const TURN = 'map-turn';
@@ -26,13 +27,15 @@ export const isUpright = (): boolean => window.innerHeight > window.innerWidth;
 /**
  * The room that the plot is laid out in. What a tool puts over the map comes and goes with the tool,
  * so it counts only where it leaves no more than a low strip, as it can on a small phone. On its
- * side a wide plot would be tiny there.
+ * side a wide plot would be tiny there. A computer has the height, and its plot lies the same way round
+ * whichever address was opened first.
  */
 function roomOf(s: MapStoreState) {
   const frame = homeFrame(s);
   const { viewport, insets } = frame;
   const { controls, ...ofTools } = s.homeInsetsByOwner;
   const isLow =
+    !window.matchMedia(COMPUTER).matches &&
     Object.keys(ofTools).length > 0 &&
     viewport.height - insets.top - insets.bottom < viewport.width * 0.75;
   const { top = 0, right = 0, bottom = 0, left = 0 } = controls ?? {};
