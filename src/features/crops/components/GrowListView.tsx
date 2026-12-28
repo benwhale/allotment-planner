@@ -12,6 +12,7 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SketchIcon } from '@/ui/icons';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { Split } from '@/ui/Split';
 import { type Library, useLibrary } from '../data';
 import { pathToChoose, pathToCrop, pathToDraft, pathToPlanting, pathToSketch } from '../paths';
 import { CautionStamp } from './CautionStamp';
@@ -46,12 +47,14 @@ function SeasonLists({ library }: { library: Library }) {
   return (
     <div className="flex flex-col gap-4">
       {seasons.length > 1 && (
-        <SegmentedControl
-          label="Season"
-          value={`${season}`}
-          options={seasons.map((year) => ({ value: `${year}`, label: `${year}` }))}
-          onChange={(year) => keep('season', year === `${usual}` ? '' : year)}
-        />
+        <div className="max-w-2xl">
+          <SegmentedControl
+            label="Season"
+            value={`${season}`}
+            options={seasons.map((year) => ({ value: `${year}`, label: `${year}` }))}
+            onChange={(year) => keep('season', year === `${usual}` ? '' : year)}
+          />
+        </div>
       )}
       {!hasUnplaced && inBeds.length === 0 ? (
         <EmptyState
@@ -62,49 +65,53 @@ function SeasonLists({ library }: { library: Library }) {
           {invitation}
         </EmptyState>
       ) : (
-        <>
-          <Card title="No bed yet">
-            {hasUnplaced ? (
-              <List label="No bed yet">
-                {homeless.map((planted) => (
-                  <PlantedRow key={planted.row.id} planted={planted} library={library} />
-                ))}
-                {wishes.map((wish) => (
-                  <WishRow key={wish.item.id} wish={wish} />
-                ))}
-              </List>
-            ) : (
-              <p>{invitation}</p>
-            )}
-            <div className="mt-3 flex flex-col gap-3">
-              {hasUnplaced && (
-                <Button block onClick={() => navigate(pathToDraft(season))}>
-                  {isDrafted ? 'Open my draft' : 'Draft my plan'}
-                </Button>
+        <Split
+          first={
+            <Card title="No bed yet">
+              {hasUnplaced ? (
+                <List label="No bed yet">
+                  {homeless.map((planted) => (
+                    <PlantedRow key={planted.row.id} planted={planted} library={library} />
+                  ))}
+                  {wishes.map((wish) => (
+                    <WishRow key={wish.item.id} wish={wish} />
+                  ))}
+                </List>
+              ) : (
+                <p>{invitation}</p>
               )}
-              <Button
-                block
-                variant="secondary"
-                icon={SketchIcon}
-                onClick={() => navigate(pathToSketch(season))}
-              >
-                Sketch on the plot
-              </Button>
-              <Button block variant="secondary" onClick={addCrops}>
-                Add crops
-              </Button>
-            </div>
-          </Card>
-          {inBeds.length > 0 && (
-            <Card title="In a bed">
-              <List label="In a bed">
-                {inBeds.map((planted) => (
-                  <PlantedRow key={planted.row.id} planted={planted} library={library} />
-                ))}
-              </List>
+              <div className="mt-3 flex flex-col gap-3">
+                {hasUnplaced && (
+                  <Button block onClick={() => navigate(pathToDraft(season))}>
+                    {isDrafted ? 'Open my draft' : 'Draft my plan'}
+                  </Button>
+                )}
+                <Button
+                  block
+                  variant="secondary"
+                  icon={SketchIcon}
+                  onClick={() => navigate(pathToSketch(season))}
+                >
+                  Sketch on the plot
+                </Button>
+                <Button block variant="secondary" onClick={addCrops}>
+                  Add crops
+                </Button>
+              </div>
             </Card>
-          )}
-        </>
+          }
+          second={
+            inBeds.length > 0 && (
+              <Card title="In a bed">
+                <List label="In a bed">
+                  {inBeds.map((planted) => (
+                    <PlantedRow key={planted.row.id} planted={planted} library={library} />
+                  ))}
+                </List>
+              </Card>
+            )
+          }
+        />
       )}
     </div>
   );

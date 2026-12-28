@@ -51,7 +51,8 @@ export function List({
       aria-label={label}
       className={cn(
         'divide-y divide-line',
-        isLong && 'computer:grid computer:grid-cols-2 computer:gap-x-10',
+        isLong && // Neither of the last two has a line under it.
+          'computer:grid computer:grid-cols-2 computer:gap-x-10 computer:[&>:nth-last-child(2):nth-child(odd)]:border-b-0',
       )}
     >
       {children}
@@ -111,7 +112,7 @@ export function ListRow({
         <button
           type="button"
           onClick={onSelect}
-          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left active:bg-wash"
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left hover:bg-wash active:bg-wash"
         >
           {body}
           {/* `false` is what `isDry && <Stamp … />` leaves behind. */}

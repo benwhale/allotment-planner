@@ -1,4 +1,4 @@
-import type { SettingsSection, TodayCard } from '@/app/extensions';
+import type { PlotPanel, SettingsSection, TodayCard } from '@/app/extensions';
 import { FrostCard } from './FrostCard';
 import { HarvestCard } from './HarvestCard';
 import { JobsCard } from './JobsCard';
@@ -6,6 +6,7 @@ import { MonthCard, MonthLine } from './MonthCard';
 import { MonthSection } from './MonthSection';
 import { StartCard } from './StartCard';
 import { SummaryCard } from './SummaryCard';
+import { TodayPanel } from './TodayScreen';
 import { WaterCard } from './WaterCard';
 import { WeatherCard } from './WeatherCard';
 
@@ -20,6 +21,8 @@ export const todayCards: TodayCard[] = [
   { id: 'month', order: 58, Component: MonthCard, Line: MonthLine },
   { id: 'start', order: 90, Component: StartCard },
 ];
+
+export const plotPanels: PlotPanel[] = [{ id: 'today', order: 10, Component: TodayPanel }];
 
 export const settingsSections: SettingsSection[] = [
   { id: 'month', order: 82, title: 'Jobs for the month', Component: MonthSection },

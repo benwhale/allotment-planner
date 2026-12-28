@@ -151,7 +151,7 @@
   }
 
   /* The page gives way to the panel beside it. */
-  :root:has([data-side-panel], [data-standing-panel]) {
+  :root:has([data-side-panel], [data-standing-column]) {
     --chrome-right: var(--panel-width);
   }
 }
@@ -170,6 +170,14 @@
 }
 
 @layer base {
+  /* A mouse needs them, but they need not be wide. A strip that hides its own still does. */
+  @variant computer {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--control-line) transparent;
+    }
+  }
+
   html {
     background: var(--ground);
     color: var(--ink);

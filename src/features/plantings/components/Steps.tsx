@@ -50,7 +50,7 @@ export function Steps({ grown, series }: { grown: Grown; series: Series | null }
               <button
                 type="button"
                 onClick={() => setOpen(step)}
-                className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 py-2 text-left active:bg-wash"
+                className="flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 py-2 text-left hover:bg-wash active:bg-wash"
               >
                 <span className={step.state === 'next' ? 'font-semibold' : undefined}>
                   {step.label}

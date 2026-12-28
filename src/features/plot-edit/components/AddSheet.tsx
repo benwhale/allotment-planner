@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { ModeSheet } from '@/app/shell';
+import { useMemo, useRef, useState } from 'react';
+import { ModeSheet, StandingPanel } from '@/app/shell';
 import { useSetting } from '@/db';
 import { type MapLayout, useMapStore } from '@/map';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -20,9 +20,6 @@ export function AddSheet({
   layout: MapLayout;
 }) {
   const [size, setSize] = useState<'peek' | 'half' | 'full'>('half');
-  const unit = useSetting('lengthUnit') ?? 'm';
-  const turn = useMapStore((s) => s.turn);
-  const groups = useMemo(() => kindsFor(layout), [layout]);
   const choose = (kind: Kind) => {
     // The second tap of two lands on a list that is on its way out.
     if (!open) return;
@@ -42,24 +39,55 @@ export function AddSheet({
         </p>
       }
     >
-      <div className="flex flex-col gap-5">
-        {groups.map(({ title, kinds }) => (
-          <Card key={title} title={title}>
-            <List label={title}>
-              {kinds.map((kind) => (
-                <ListRow
-                  key={kind.label}
-                  title={kind.label}
-                  detail={formatSize(kind.shape, unit, turn)}
-                  picture={<KindPicture kind={kind} plot={layout.plot} />}
-                  aside={<Plus aria-hidden className="size-6 shrink-0" />}
-                  onSelect={() => choose(kind)}
-                />
-              ))}
-            </List>
-          </Card>
-        ))}
-      </div>
+      <Kinds layout={layout} onChoose={choose} />
     </ModeSheet>
+  );
+}
+
+/** The same beside the plot on a computer, for as long as nothing on it is chosen. */
+export function AddPanel({ layout }: { layout: MapLayout }) {
+  const freeFrom = useRef(0);
+  const choose = (kind: Kind) => {
+    // The second click of two is not for another one. The panel of the new thing comes over this one.
+    const now = performance.now();
+    if (now < freeFrom.current) return;
+    freeFrom.current = now + DOUBLE_CLICK_MS;
+    void add(kind);
+  };
+  return (
+    <StandingPanel
+      title="Add to the plot"
+      subtitle="It lands near the middle of the map, ready to move."
+    >
+      <Kinds layout={layout} onChoose={choose} />
+    </StandingPanel>
+  );
+}
+/** As long as Windows waits for the second one. */
+const DOUBLE_CLICK_MS = 500;
+
+function Kinds({ layout, onChoose }: { layout: MapLayout; onChoose: (kind: Kind) => void }) {
+  const unit = useSetting('lengthUnit') ?? 'm';
+  const turn = useMapStore((s) => s.turn);
+  const groups = useMemo(() => kindsFor(layout), [layout]);
+  return (
+    <div className="flex flex-col gap-5">
+      {groups.map(({ title, kinds }) => (
+        <Card key={title} title={title}>
+          <List label={title}>
+            {kinds.map((kind) => (
+              <ListRow
+                key={kind.label}
+                title={kind.label}
+                detail={formatSize(kind.shape, unit, turn)}
+                picture={<KindPicture kind={kind} plot={layout.plot} />}
+                aside={<Plus aria-hidden className="size-6 shrink-0" />}
+                onSelect={() => onChoose(kind)}
+              />
+            ))}
+          </List>
+        </Card>
+      ))}
+    </div>
   );
 }

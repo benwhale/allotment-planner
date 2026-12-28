@@ -28,7 +28,8 @@ export function SegmentedControl<T extends string>({
   const chosen = useRef<HTMLLabelElement>(null);
 
   // With more choices than fit, the row scrolls. The chosen one goes to the middle, which brings the
-  // next ones on either side into reach, also for a mouse that can't scroll sideways.
+  // next ones on either side into reach. On a computer, where a mouse can't scroll sideways, they go
+  // on in another row.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another one is chosen
   useEffect(() => {
     if (!track.current || !chosen.current) return;
@@ -40,7 +41,10 @@ export function SegmentedControl<T extends string>({
     <fieldset className="min-w-0">
       <legend className={showLabel ? 'mb-1 text-small font-semibold' : 'sr-only'}>{label}</legend>
       {/* The padding is room for the focus ring, which the scroller would cut off. */}
-      <div ref={track} className="relative -m-1 flex overflow-x-auto p-1 [scrollbar-width:none]">
+      <div
+        ref={track}
+        className="relative -m-1 flex overflow-x-auto p-1 [scrollbar-width:none] computer:flex-wrap computer:gap-y-1.5"
+      >
         {options.map((o) => (
           <label
             key={o.value}
@@ -52,7 +56,9 @@ export function SegmentedControl<T extends string>({
               o.mark !== undefined && 'gap-1 py-2',
               'not-first:-ml-(--stroke) first:rounded-l-control last:rounded-r-control',
               'has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-water',
-              o.value === value ? 'bg-ink text-ground' : 'bg-surface text-ink active:bg-wash',
+              o.value === value
+                ? 'bg-ink text-ground'
+                : 'bg-surface text-ink hover:bg-wash active:bg-wash',
             )}
           >
             <input

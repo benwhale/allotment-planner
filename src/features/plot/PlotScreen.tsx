@@ -11,9 +11,12 @@ import { useMatch, useNavigate, useSearchParams } from 'react-router';
 import { create } from 'zustand';
 import type { MapTarget, MapTool } from '@/app/extensions';
 import {
+  ErrorBoundary,
   openQuickActions,
   Screen,
+  StandingColumn,
   useExtensions,
+  useIsComputer,
   useOpenAction,
   usePlotSheet,
   useSheet,
@@ -47,6 +50,9 @@ export function PlotScreen() {
   const isEditing = useMapStore((s) => s.mode === 'edit');
   const toolId = useToolInAddress();
   const layers = useExtensions('mapLayers');
+  const panels = useExtensions('plotPanels');
+  const tools = useExtensions('mapTools');
+  const isComputer = useIsComputer();
   if (!layout) {
     return (
       <Screen title="Plot">
@@ -60,30 +66,47 @@ export function PlotScreen() {
       </Screen>
     );
   }
+  // Editing and sketching have panels of their own to work with.
+  const toolMode = tools.find(({ id }) => id === toolId)?.mode;
+  const isAlone = isEditing || (toolId !== null && toolMode !== 'date');
+  const Panel = isComputer && !isAlone ? panels[0]?.Component : undefined;
   // Editing needs the map, also when it was started from the list. Done goes back to that. So does
   // a tool that other screens lead to.
-  return view === 'list' && !isEditing && !toolId ? (
-    <PlotList
-      layout={layout}
-      layers={layers}
-      aside={
-        <IconButton
-          ref={isSwitched ? takeLostFocus : undefined}
-          icon={MapIcon}
-          label="Show the map"
-          onClick={toggle}
-        />
-      }
-    />
-  ) : (
-    <PlotMapView
-      layout={layout}
-      toolId={toolId}
-      onShowList={() => {
-        setSwitched(true);
-        toggle();
-      }}
-    />
+  const shown =
+    view === 'list' && !isEditing && !toolId ? (
+      <PlotList
+        layout={layout}
+        layers={layers}
+        aside={
+          <IconButton
+            ref={isSwitched ? takeLostFocus : undefined}
+            icon={MapIcon}
+            label="Show the map"
+            onClick={toggle}
+          />
+        }
+      />
+    ) : (
+      <PlotMapView
+        layout={layout}
+        toolId={toolId}
+        isBesidePanel={isComputer}
+        onShowList={() => {
+          setSwitched(true);
+          toggle();
+        }}
+      />
+    );
+  return (
+    <>
+      {shown}
+      {isComputer && <StandingColumn />}
+      {Panel && (
+        <ErrorBoundary inline>
+          <Panel />
+        </ErrorBoundary>
+      )}
+    </>
   );
 }
 
@@ -107,10 +130,12 @@ function useToolInAddress(): string | null {
 function PlotMapView({
   layout,
   toolId,
+  isBesidePanel,
   onShowList,
 }: {
   layout: Layout;
   toolId: string | null;
+  isBesidePanel: boolean;
   onShowList: () => void;
 }) {
   const navigate = useNavigate();
@@ -190,6 +215,7 @@ function PlotMapView({
             tools={tools}
             onLongPress={openQuickActions}
             isAtEdge
+            isBesidePanel={isBesidePanel}
             hasTextures={hasTextures}
           >
             <MapControls

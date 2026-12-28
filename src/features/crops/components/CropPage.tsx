@@ -17,6 +17,7 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { plural } from '@/ui/format';
 import { WaterIcon } from '@/ui/icons';
 import { Section } from '@/ui/Section';
+import { Split } from '@/ui/Split';
 import { type Library, useLibrary, useOwnVarieties, usePackets } from '../data';
 import { harmWords } from '../model/problems';
 import { type Way, waysToGrow } from '../model/ways';
@@ -118,47 +119,59 @@ function Page({ library, crop }: { library: Library; crop: Crop }) {
     packets.filter((from) => from.crop.id === crop.id && !isUsedUp(from.packet)),
   );
   return (
-    <Screen title={crop.name} back={CROPS}>
-      <Head crop={crop} way={first} library={library} />
-      {growList && <InPlanPart library={library} crop={crop} growList={growList} onOpen={open} />}
-      {kept.length > 0 && <SeedsPart packets={kept} today={today} />}
-      {library.catalogue.isCustom(crop.id) && (
-        <Button
-          variant="secondary"
-          onClick={() =>
-            navigate(pathToEditCrop(crop.id), { state: { isOnPage: true } satisfies Opened })
-          }
-        >
-          Change or delete it
-        </Button>
-      )}
-      {first && (
-        <Card title="When">
-          <div className="flex flex-col gap-3">
-            {others.length > 0 && <p className="font-semibold">{first.method.label}</p>}
-            <WayPart crop={crop} way={first} today={today} />
-            {crop.succession && <p>{successionWords(crop)}</p>}
-          </div>
-        </Card>
-      )}
-      {others.length > 0 && (
-        <div>
-          {others.map((way) => (
-            <Section key={way.method.id} title={`Or: ${small(way.method.label)}`}>
-              <WayPart crop={crop} way={way} today={today} />
-            </Section>
-          ))}
-        </div>
-      )}
-      <Needs crop={crop} library={library} />
-      <Ready crop={crop} />
-      <div>
-        <Signs crop={crop} />
-        <Jobs crop={crop} />
-        <Varieties crop={crop} library={library} onOpen={open} />
-        <Problems crop={crop} />
-        <About crop={crop} isOwn={library.catalogue.isCustom(crop.id)} />
-      </div>
+    <Screen title={crop.name} back={CROPS} wide>
+      <Split
+        first={
+          <>
+            <Head crop={crop} way={first} library={library} />
+            {growList && (
+              <InPlanPart library={library} crop={crop} growList={growList} onOpen={open} />
+            )}
+            {kept.length > 0 && <SeedsPart packets={kept} today={today} />}
+            {library.catalogue.isCustom(crop.id) && (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  navigate(pathToEditCrop(crop.id), { state: { isOnPage: true } satisfies Opened })
+                }
+              >
+                Change or delete it
+              </Button>
+            )}
+            {first && (
+              <Card title="When">
+                <div className="flex flex-col gap-3">
+                  {others.length > 0 && <p className="font-semibold">{first.method.label}</p>}
+                  <WayPart crop={crop} way={first} today={today} />
+                  {crop.succession && <p>{successionWords(crop)}</p>}
+                </div>
+              </Card>
+            )}
+            {others.length > 0 && (
+              <div>
+                {others.map((way) => (
+                  <Section key={way.method.id} title={`Or: ${small(way.method.label)}`}>
+                    <WayPart crop={crop} way={way} today={today} />
+                  </Section>
+                ))}
+              </div>
+            )}
+          </>
+        }
+        second={
+          <>
+            <Needs crop={crop} library={library} />
+            <Ready crop={crop} />
+            <div>
+              <Signs crop={crop} />
+              <Jobs crop={crop} />
+              <Varieties crop={crop} library={library} onOpen={open} />
+              <Problems crop={crop} />
+              <About crop={crop} isOwn={library.catalogue.isCustom(crop.id)} />
+            </div>
+          </>
+        }
+      />
       {action === 'plant' ? (
         item !== undefined &&
         moving !== undefined &&

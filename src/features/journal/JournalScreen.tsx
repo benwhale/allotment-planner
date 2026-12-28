@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Screen, useToday } from '@/app/shell';
 import { Glyph, stageToDraw } from '@/art';
@@ -10,6 +10,7 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { JournalIcon, LogIcon } from '@/ui/icons';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { Split } from '@/ui/Split';
 import { StepBetween } from '@/ui/StepBetween';
 import { EntryList } from './components/EntryList';
 import { PlaceField } from './components/parts';
@@ -34,15 +35,14 @@ export function JournalScreen() {
   const journal = useJournal();
   const navigate = useNavigate();
   return (
-    <Screen title="Journal">
+    <Screen title="Journal" wide>
       {journal ? (
-        <>
+        <Story journal={journal} today={today}>
           <Button icon={LogIcon} onClick={() => navigate('/log', { state: { depth: 1 } })}>
             Log something you’ve done
           </Button>
           <Harvests journal={journal} today={today} />
-          <Story journal={journal} today={today} />
-        </>
+        </Story>
       ) : (
         <Loading label="Opening the journal" />
       )}
@@ -111,7 +111,7 @@ function Harvests({ journal, today }: Reading) {
 }
 
 /** Everything in order, the latest first: of the whole plot, or of one bed or tree. */
-function Story({ journal, today }: Reading) {
+function Story({ journal, today, children }: Reading & { children: ReactNode }) {
   const [params, setParams] = useSearchParams();
   const [bedId, treeId] = [params.get('bed'), params.get('tree')];
   const place: Place | null = bedId ? { bedId } : treeId ? { treeId } : null;
@@ -120,9 +120,12 @@ function Story({ journal, today }: Reading) {
   const all = useMemo(() => entriesOf(journal), [journal]);
   if (all.length === 0) {
     return (
-      <EmptyState icon={JournalIcon} title="Nothing written yet">
-        Harvests, problems, notes and photos gather here, with what was sown and done to the soil.
-      </EmptyState>
+      <>
+        {children}
+        <EmptyState icon={JournalIcon} title="Nothing written yet">
+          Harvests, problems, notes and photos gather here, with what was sown and done to the soil.
+        </EmptyState>
+      </>
     );
   }
   const found = all.filter(
@@ -130,40 +133,50 @@ function Story({ journal, today }: Reading) {
   );
   const months = byMonth(found.slice(0, shown));
   return (
-    <>
-      <Card title="What happened">
-        <div className="flex flex-col gap-4">
-          <SegmentedControl
-            label="What to show"
-            value={filter}
-            options={FILTERS}
-            onChange={setFilter}
-          />
-          <PlaceField
-            value={place}
-            anywhere="The whole plot"
-            journal={journal}
-            onChange={(next) =>
-              setParams(
-                !next ? {} : 'bedId' in next ? { bed: next.bedId } : { tree: next.treeId },
-                { replace: true },
-              )
-            }
-          />
-          {found.length === 0 && <p>Nothing of that kind is written down here.</p>}
-        </div>
-      </Card>
-      {months.map(({ month, entries }) => (
-        <Card key={month} title={month}>
-          <EntryList entries={entries} journal={journal} today={today} label={month} />
-        </Card>
-      ))}
-      {found.length > shown && (
-        <Button variant="secondary" onClick={() => setShown(shown + PAGE)}>
-          Show earlier
-        </Button>
-      )}
-    </>
+    <Split
+      stays="first"
+      first={
+        <>
+          {children}
+          <Card title="What happened">
+            <div className="flex flex-col gap-4">
+              <SegmentedControl
+                label="What to show"
+                value={filter}
+                options={FILTERS}
+                onChange={setFilter}
+              />
+              <PlaceField
+                value={place}
+                anywhere="The whole plot"
+                journal={journal}
+                onChange={(next) =>
+                  setParams(
+                    !next ? {} : 'bedId' in next ? { bed: next.bedId } : { tree: next.treeId },
+                    { replace: true },
+                  )
+                }
+              />
+              {found.length === 0 && <p>Nothing of that kind is written down here.</p>}
+            </div>
+          </Card>
+        </>
+      }
+      second={
+        <>
+          {months.map(({ month, entries }) => (
+            <Card key={month} title={month}>
+              <EntryList entries={entries} journal={journal} today={today} label={month} />
+            </Card>
+          ))}
+          {found.length > shown && (
+            <Button variant="secondary" onClick={() => setShown(shown + PAGE)}>
+              Show earlier
+            </Button>
+          )}
+        </>
+      }
+    />
   );
 }
 

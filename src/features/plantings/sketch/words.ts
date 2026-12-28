@@ -244,16 +244,24 @@ export function bestWords(
   return 'No bed suits it well. Tap any bed.';
 }
 
+/** Where what there is to choose from stands: under the plot, or on a computer beside it. */
+const whereWords = (isBeside: boolean) => (isBeside ? 'at the side' : 'below');
+
 /** What to do with a crop that was picked on the plot. */
-export const pickedWords = ({ status }: Pick<Grown, 'status'>): string =>
+export const pickedWords = ({ status }: Pick<Grown, 'status'>, isBeside = false): string =>
   status === 'planned'
-    ? 'Drag it to another bed, or choose below.'
+    ? `Drag it to another bed, or choose ${whereWords(isBeside)}.`
     : 'Growing already, so it stays there.';
 
 /** What to do with nothing in hand and nothing just done. */
-export const idleWords = ({ waiting, beds }: { waiting: number; beds: number }): string => {
+export const idleWords = (
+  { waiting, beds }: { waiting: number; beds: number },
+  isBeside = false,
+): string => {
   if (beds === 0) return NO_BEDS;
-  return waiting > 0 ? 'Pick a crop below, or tap a bed.' : 'Tap a bed to plan something for it.';
+  return waiting > 0
+    ? `Pick a crop ${whereWords(isBeside)}, or tap a bed.`
+    : 'Tap a bed to plan something for it.';
 };
 
 /** For a screen reader, when a crop is taken in hand: which beds there are for it. */

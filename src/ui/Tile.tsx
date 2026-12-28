@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { dashedWhenDisabled, inkWhenPressed } from './Button';
+import { dashedWhenDisabled, inkWhenPressed, washedWhenPointedAt } from './Button';
 import { cn } from './cn';
 
 export interface TileProps extends Omit<ComponentProps<'button'>, 'children'> {
@@ -32,7 +32,7 @@ export function Tile({
       aria-pressed={selected}
       className={cn(
         'flex w-25.5 shrink-0 flex-col items-center gap-1 rounded-control border-(length:--stroke) border-control-line px-1 pt-1.5 pb-1 text-center text-label font-semibold select-none',
-        selected ? 'bg-ink text-ground' : 'bg-surface text-ink',
+        selected ? 'bg-ink text-ground' : cn('bg-surface text-ink', washedWhenPointedAt),
         dashedWhenDisabled,
         inkWhenPressed,
         className,
@@ -67,6 +67,16 @@ export function TileRow({ label, children }: { label: string; children: ReactNod
       aria-label={label}
       className="flex touch-pan-x gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
     >
+      {children}
+    </div>
+  );
+}
+
+/** The same in as many rows as it takes, for a panel, which leaves a pull to the side. */
+export function TileGrid({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: like the row
+    <div role="group" aria-label={label} className="flex touch-pan-y flex-wrap gap-2">
       {children}
     </div>
   );

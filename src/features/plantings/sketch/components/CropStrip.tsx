@@ -1,4 +1,11 @@
-import { type PointerEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
+import {
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { useReportedHeight, useStrip } from '@/app/shell';
 import { CropTile } from '@/art';
 import type { Vec } from '@/domain/geometry';
@@ -16,24 +23,7 @@ import type { Hand, Held } from '../hand';
 import { wayOf } from '../pull';
 import { type Hands, show, take, useSketch } from '../store';
 
-interface Waiting {
-  held: Held;
-  crop: Crop;
-  detail: string | undefined;
-}
-
-/**
- * At the foot of the plot: the crops that have no bed yet. One is taken in hand with a tap, or
- * pulled up onto the plot. A plan that is carried back here leaves its bed.
- */
-export function CropStrip({
-  strip,
-  waiting: { homeless, wishes },
-  hand,
-  hands,
-  season,
-  hasPlans,
-}: {
+export interface StripProps {
   /** Filled in here, for whoever has to know where it is. */
   strip: RefObject<HTMLElement | null>;
   waiting: Pick<SeasonList, 'wishes' | 'homeless'>;
@@ -42,20 +32,39 @@ export function CropStrip({
   season: number;
   /** Something is planned for the season, in a bed. */
   hasPlans: boolean;
-}) {
+}
+
+interface Waiting {
+  held: Held;
+  crop: Crop;
+  detail: string | undefined;
+}
+
+/** The crops that have no bed yet: plans that have lost theirs, and then what is on the list. */
+export const useWaiting = ({ homeless, wishes }: StripProps['waiting']): Waiting[] =>
+  useMemo(
+    () => [
+      ...homeless.map(({ row, crop, variety }) => ({
+        held: { kind: 'plan', id: row.id } as const,
+        crop,
+        detail: varietyNameOf(row, variety),
+      })),
+      ...wishes.map(({ item, crop, variety }) => ({
+        held: { kind: 'item', id: item.id } as const,
+        crop,
+        detail: varietyNameOf(item, variety),
+      })),
+    ],
+    [homeless, wishes],
+  );
+
+/**
+ * At the foot of the plot: the crops that have no bed yet. One is taken in hand with a tap, or
+ * pulled up onto the plot. A plan that is carried back here leaves its bed.
+ */
+export function CropStrip({ strip, waiting, hand, hands, season, hasPlans }: StripProps) {
   useRoomBelow(strip);
-  const crops: Waiting[] = [
-    ...homeless.map(({ row, crop, variety }) => ({
-      held: { kind: 'plan', id: row.id } as const,
-      crop,
-      detail: varietyNameOf(row, variety),
-    })),
-    ...wishes.map(({ item, crop, variety }) => ({
-      held: { kind: 'item', id: item.id } as const,
-      crop,
-      detail: varietyNameOf(item, variety),
-    })),
-  ];
+  const crops = useWaiting(waiting);
   return (
     <section
       ref={strip}
@@ -98,17 +107,17 @@ export function CropStrip({
 }
 
 const Heading = ({ children }: { children: ReactNode }) => (
-  <p className="truncate px-4 text-small font-semibold">{children}</p>
+  <p className="truncate px-4 computer:px-0 text-small font-semibold">{children}</p>
 );
 
 /** As high as the row of tiles, so that the plot keeps its place whatever the strip shows. */
-const ROW = 'my-1 flex h-25.5 items-center gap-3';
+const ROW = 'my-1 flex h-25.5 items-center gap-3 computer:h-auto computer:min-h-25.5 computer:py-2';
 
 /**
  * What is in hand and not among the crops, in place of them. That is a plan, which can be dropped
  * here to have it out of its bed, or a crop that the page of the crop has sent.
  */
-function InHand({ hand: { name, subject, way } }: { hand: Hand }) {
+export function InHand({ hand: { name, subject, way } }: { hand: Hand }) {
   const isOver = useSketch((s) => s.carried?.isOverStrip ?? false);
   const { bed, plantings = [] } = subject.plan ?? {};
   return (
@@ -120,7 +129,7 @@ function InHand({ hand: { name, subject, way } }: { hand: Hand }) {
       <div
         className={cn(
           ROW,
-          'mx-4 rounded-control border-(length:--stroke) border-dashed border-control-line px-3',
+          'mx-4 computer:mx-0 rounded-control border-(length:--stroke) border-dashed border-control-line px-3',
           isOver && 'bg-ink text-ground',
         )}
       >
@@ -140,19 +149,25 @@ function InHand({ hand: { name, subject, way } }: { hand: Hand }) {
 const outWords = ({ isOpen, hasBegun }: WayOut) =>
   isOpen ? 'take it out of its bed' : hasBegun ? 'drop the sowings to come' : 'drop it';
 
-function WaitingTile({
+export function WaitingTile({
   held,
   crop,
   detail,
   isInHand,
   hands,
-}: Waiting & { isInHand: boolean; hands: Hands }) {
+  isBeside = false,
+}: Waiting & {
+  isInHand: boolean;
+  hands: Hands;
+  /** Down the side of the plot, and not at its foot. */
+  isBeside?: boolean;
+}) {
   const grip = useRef<{ pointerId: number; from: Vec; isOut: boolean } | null>(null);
   /** The click that ends a pull is not a tap. */
   const wasPulled = useRef(false);
 
   const onMap = (e: PointerEvent): Vec => {
-    const box = e.currentTarget.closest('.map-overlay')?.getBoundingClientRect();
+    const box = document.querySelector('.map-overlay')?.getBoundingClientRect();
     return { x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) };
   };
   const end = (e: PointerEvent, isDropped: boolean) => {
@@ -173,15 +188,19 @@ function WaitingTile({
         wasPulled.current = false;
         if (!e.isPrimary || e.button !== 0) return;
         grip.current = { pointerId: e.pointerId, from: onMap(e), isOut: false };
+        // Its first move can end outside the tile already. A finger is held by the tile it is on.
+        if (e.pointerType === 'mouse') e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         const { current } = grip;
         if (current?.pointerId !== e.pointerId) return;
+        // The button came up where nobody could tell, such as outside the window.
+        if (e.buttons === 0) return end(e, false);
         const finger = onMap(e);
         const type = e.pointerType as 'touch' | 'mouse' | 'pen';
         if (!current.isOut) {
           const { from } = current;
-          const way = wayOf({ x: finger.x - from.x, y: finger.y - from.y }, type);
+          const way = wayOf({ x: finger.x - from.x, y: finger.y - from.y }, type, isBeside);
           if (way === 'along') grip.current = null;
           if (way !== 'out') return;
           current.isOut = true;

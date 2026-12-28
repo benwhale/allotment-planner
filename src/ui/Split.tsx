@@ -4,15 +4,15 @@ import { cn } from './cn';
 const shares = {
   even: 'computer:grid-cols-2',
   /** The second is what the page is about, such as the months of a year. */
-  second: 'computer:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]',
+  second: 'computer:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
 };
 const column = 'contents computer:flex computer:min-w-0 computer:flex-col computer:gap-y-[inherit]';
 /**
- * It scrolls by itself when it is higher than the window, clear of the foot of the page. The room at
- * its sides is for the focus.
+ * It scrolls by itself when it is higher than the window, clear of the foot of the page. The room
+ * round it is for the focus.
  */
 const staying =
-  'computer:sticky computer:top-0 computer:-mx-4 computer:max-h-[calc(100dvh-var(--strip))] computer:overflow-y-auto computer:px-4 computer:pb-4';
+  'computer:sticky computer:top-0 computer:-mx-4 computer:-mt-1.5 computer:pt-1.5 computer:*:shrink-0 computer:max-h-[calc(100dvh-var(--strip))] computer:overflow-y-auto computer:px-4 computer:pb-4';
 
 /**
  * Two parts of a page side by side on a computer. On any other screen they are not there at all:

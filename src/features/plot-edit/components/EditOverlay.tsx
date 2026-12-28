@@ -1,7 +1,7 @@
 /** What is on the screen around the map for editing: the edit bar and the live size. */
 import { Check, Plus, Redo2, Ruler, Undo2, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Mode, ModeButton, useBackFirst, useUndoKeys } from '@/app/shell';
+import { Mode, ModeButton, useBackFirst, useIsComputer, useUndoKeys } from '@/app/shell';
 import { useSetting, useUndoState } from '@/db';
 import { boundsOfPoints, outline } from '@/domain/geometry';
 import { type Scene, useMapStore } from '@/map';
@@ -11,7 +11,7 @@ import { inReach, workingZoom } from '../model/handles';
 import { markOf, thingOf } from '../thing';
 import { finishEditing, stopEditing } from '../tool';
 import { dragWords } from '../words';
-import { AddSheet } from './AddSheet';
+import { AddPanel, AddSheet } from './AddSheet';
 import { PlotSheet } from './PlotSheet';
 
 export function EditOverlay({ scene }: { scene: Scene }) {
@@ -23,7 +23,14 @@ export function EditOverlay({ scene }: { scene: Scene }) {
     },
     [],
   );
-  return isEditing && <Editing scene={scene} />;
+  const isComputer = useIsComputer();
+  if (!isEditing) return null;
+  return (
+    <>
+      <Editing scene={scene} />
+      {isComputer && <AddPanel layout={scene.layout} />}
+    </>
+  );
 }
 
 function Editing({ scene }: { scene: Scene }) {
@@ -77,7 +84,13 @@ function Editing({ scene }: { scene: Scene }) {
           disabled={!canRedo || isPending}
           onClick={() => void redo()}
         />
-        <ModeButton icon={Plus} label="Add" onClick={openOwn('add')} />
+        <ModeButton
+          icon={Plus}
+          label="Add"
+          // The panel has all of it there.
+          className="computer:hidden"
+          onClick={openOwn('add')}
+        />
         <ModeButton
           variant="primary"
           icon={Check}

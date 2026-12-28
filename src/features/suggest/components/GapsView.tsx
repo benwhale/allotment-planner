@@ -4,6 +4,7 @@ import { type FilledGap, gaps, type SuggestInput } from '@/domain/suggest';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
+import { Pairs } from '@/ui/Split';
 import { type Asked, useAnswer, useSuggestInput } from '../data';
 import { gapWords } from '../model/words';
 import { Suggestions } from './Suggestions';
@@ -38,9 +39,11 @@ export function GapsView() {
   return (
     <div className="flex flex-col gap-5">
       <p>Ground that is free for three weeks or more, and what would do well in it.</p>
-      {all.map((gap) => (
-        <GapPart key={gap.key} gap={gap} asked={asked} />
-      ))}
+      <Pairs>
+        {all.map((gap) => (
+          <GapPart key={gap.key} gap={gap} asked={asked} />
+        ))}
+      </Pairs>
     </div>
   );
 }

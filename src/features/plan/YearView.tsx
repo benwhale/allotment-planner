@@ -5,6 +5,7 @@ import { seasonAfter } from '@/domain/rotation';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
+import { Split } from '@/ui/Split';
 import { DraftPicture } from './draft/DraftPicture';
 import { useDraft } from './draft/data';
 import { PLOT, pathToChoose, pathToDraft, pathToSketch } from './draft/paths';
@@ -16,22 +17,28 @@ export function YearView() {
   const navigate = useNavigate();
   const pages = useExtensions('planViews').filter(({ under }) => under === 'year');
   return (
-    <>
-      <Season />
-      <Card>
-        <List label="More about the year">
-          {pages.map(({ id, label, detail }) => (
-            <ListRow
-              key={id}
-              title={label}
-              detail={detail}
-              onSelect={() => navigate(`/plan/${id}`)}
-            />
-          ))}
-        </List>
-      </Card>
-      <TimelineView />
-    </>
+    <Split
+      share="second"
+      stays="first"
+      first={
+        <>
+          <Season />
+          <Card>
+            <List label="More about the year">
+              {pages.map(({ id, label, detail }) => (
+                <ListRow
+                  key={id}
+                  title={label}
+                  detail={detail}
+                  onSelect={() => navigate(`/plan/${id}`)}
+                />
+              ))}
+            </List>
+          </Card>
+        </>
+      }
+      second={<TimelineView />}
+    />
   );
 }
 

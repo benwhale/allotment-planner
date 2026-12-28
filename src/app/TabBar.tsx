@@ -1,5 +1,5 @@
 import { type LucideIcon, Settings } from 'lucide-react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { cn } from '../ui/cn';
 import { JournalIcon, PlanIcon, PlotIcon, TodayIcon } from '../ui/icons';
 import { useShellStore } from './store';
@@ -23,6 +23,8 @@ export const barFrame = cn(
 /** The four tabs. They give way to the buttons of a `<Mode>`. */
 export function TabBar() {
   const isHidden = useShellStore((s) => s.tabBarHidden || s.mode !== null);
+  // On a computer Today stands beside the plot, and has no page of its own (docs/02-design.md §2).
+  const isToday = useLocation().pathname.startsWith('/today');
   if (isHidden) return null;
   return (
     <nav
@@ -33,7 +35,14 @@ export function TabBar() {
       )}
     >
       {tabs.map((tab) => (
-        <Tab key={tab.to} {...tab} />
+        <Tab
+          key={tab.to}
+          {...tab}
+          className={cn(
+            tab.to === '/today' && 'computer:hidden',
+            tab.to === '/plot' && isToday && 'computer:bg-leaf computer:text-on-leaf',
+          )}
+        />
       ))}
       {/* Elsewhere the title bar has it. */}
       <Tab
@@ -56,7 +65,9 @@ function Tab({ to, label, icon: Icon, className }: (typeof tabs)[number] & { cla
           // As high as on a phone held upright, where the screen is high enough for all of them.
           'beside:min-h-12 beside:flex-[0_1_4rem]',
           // The tab you are on is a solid block, so it shows with all colour removed.
-          isActive ? 'bg-leaf text-on-leaf' : 'text-ink active:bg-ink active:text-ground',
+          isActive
+            ? 'bg-leaf text-on-leaf'
+            : 'text-ink hover:bg-wash active:bg-ink active:text-ground',
           className,
         )
       }

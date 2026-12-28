@@ -47,7 +47,7 @@ const sketching = (items = [item]) =>
       const plants = all.length > 0 ? [drawn] : [];
       const layout = { beds: [bed], trees: [], structures: [], areas: [] };
       const scene = { layout, plants, nodes: [plate] } as unknown as Scene;
-      return useHands(now, { season: 2027, scene, strip: { current: null } });
+      return useHands(now, { season: 2027, scene, strip: { current: null }, isBeside: false });
     },
     { initialProps: { all: nothing } },
   );

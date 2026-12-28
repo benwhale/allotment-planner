@@ -11,7 +11,7 @@ import { Button } from '@/ui/Button';
 import { Card, List } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { YearHead, YearKey, YearRow, YearTrack } from '@/ui/YearTrack';
+import { YearGroup, YearHead, YearKey, YearRow, YearTable, YearTrack } from '@/ui/YearTrack';
 import { byCrop, type TimelineInput, type TimelineRow, timelineOf, yearsOf } from './model';
 import { emptyWords, spokenWords } from './words';
 
@@ -52,21 +52,23 @@ function Years({ input }: { input: TimelineInput }) {
   );
   return (
     <div className="flex flex-col gap-4">
-      <SegmentedControl
-        label="Year"
-        value={String(year)}
-        options={years.map((one) => ({ value: String(one), label: String(one) }))}
-        onChange={(one) => choose('year', one)}
-      />
-      <SegmentedControl
-        label="Order"
-        value={isByCrop ? 'crop' : 'bed'}
-        options={[
-          { value: 'bed', label: 'By bed' },
-          { value: 'crop', label: 'By crop' },
-        ]}
-        onChange={(by) => choose('by', by)}
-      />
+      <div className="flex flex-col gap-4 computer:flex-row computer:*:flex-1">
+        <SegmentedControl
+          label="Year"
+          value={String(year)}
+          options={years.map((one) => ({ value: String(one), label: String(one) }))}
+          onChange={(one) => choose('year', one)}
+        />
+        <SegmentedControl
+          label="Order"
+          value={isByCrop ? 'crop' : 'bed'}
+          options={[
+            { value: 'bed', label: 'By bed' },
+            { value: 'crop', label: 'By crop' },
+          ]}
+          onChange={(by) => choose('by', by)}
+        />
+      </div>
       {groups.length === 0 ? (
         <EmptyState
           icon={CalendarRange}
@@ -84,25 +86,25 @@ function Years({ input }: { input: TimelineInput }) {
               { look: 'harvest', isPlanned: true, label: 'Planned' },
             ]}
           />
-          <div>
+          <YearTable>
             <div className="sticky top-0 z-10 bg-ground pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-2">
-              <YearHead year={year} today={today} frost={frost} />
+              <YearHead year={year} today={today} frost={frost} isGrouped={!isByCrop} />
             </div>
             {isByCrop ? (
               <List label="Crops">{byCrop(timeline).map((row) => rowOf(row, row.bed?.name))}</List>
             ) : (
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-5 @min-[45rem]/year:gap-0">
                 {groups.map(({ bed, rows }) => {
                   const name = bed?.name ?? 'Not in a bed';
                   return (
-                    <Card key={bed?.id ?? 'none'} title={name}>
-                      <List label={name}>{rows.map((row) => rowOf(row))}</List>
-                    </Card>
+                    <YearGroup key={bed?.id ?? 'none'} name={name}>
+                      {rows.map((row) => rowOf(row))}
+                    </YearGroup>
                   );
                 })}
               </div>
             )}
-          </div>
+          </YearTable>
           {empty.length > 0 && (
             <Card title={year < next ? 'Nothing on record' : 'Nothing planned yet'}>
               <p>{emptyWords(empty, year, year < next)}</p>
