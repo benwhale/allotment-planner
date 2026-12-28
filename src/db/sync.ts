@@ -12,7 +12,7 @@ import {
   type SyncedRow,
   withFields,
 } from '../domain/sync';
-import type { Bed, Harvest, Planting, Shape } from '../domain/types';
+import type { Bed, Harvest, Photo, Planting, Shape } from '../domain/types';
 import { type Migration, migrations } from './migrations';
 import type { Tx } from './repo';
 import {
@@ -84,6 +84,12 @@ export function readSynced(
   const known = syncedTables.find((t) => t === table);
   if (!known) throw new Error(`Unknown table "${table}"`);
   return recordSchemas[known].parse(upgraded(known, row as SyncedRow, version, steps)) as SyncedRow;
+}
+
+/** The same for a photo, which comes as a file of its own. */
+export function readSyncedPhoto(row: unknown, version: number): Photo {
+  if (version > latest) throw new NewerVersionError();
+  return recordSchemas.photos.parse(upgraded('photos', row as SyncedRow, version, migrations));
 }
 
 /** The part of the repository's unit of work that is needed here. */

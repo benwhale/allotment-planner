@@ -1,5 +1,6 @@
 /** Photos in the journal: made small before they are kept, and saved to a file of their own. */
-import { db, type NewRecord, restorePhotos } from '@/db';
+import { liveQuery } from 'dexie';
+import { db, type NewRecord, restorePhotos, shownPhotos } from '@/db';
 import { dateInZone } from '@/domain/dates';
 import type { Photo } from '@/domain/types';
 import { readZip, writeZip } from './zip';
@@ -44,10 +45,25 @@ export async function preparePhoto(file: File): Promise<NewPhoto> {
 export const pictureOf = ({ jpeg }: Pick<Photo, 'jpeg'>): Blob =>
   new Blob([jpeg], { type: 'image/jpeg' });
 
-/** The picture itself, or null when it is not on this device. */
-export async function readPhoto(id: string): Promise<Blob | null> {
+/**
+ * The picture of a photo that an entry shows, or null when it is not on this device. It is also there
+ * when it was deleted here, because another device can have kept its entry.
+ */
+async function readPhoto(id: string): Promise<Blob | null> {
   const row = await db.photos.get(id);
-  return row && row.deletedAt === null ? pictureOf(row) : null;
+  return row ? pictureOf(row) : null;
+}
+
+/** Tells what `readPhoto` finds, until there is a picture: it may still come from another device. */
+export function followPhoto(id: string, tell: (picture: Blob | null) => void): () => void {
+  const following = liveQuery(() => readPhoto(id)).subscribe({
+    next: (picture) => {
+      if (picture) queueMicrotask(() => following.unsubscribe());
+      tell(picture);
+    },
+    error: () => tell(null),
+  });
+  return () => following.unsubscribe();
 }
 
 /** '2027-07-15_<id>_1600x1200.jpg': all that is needed to put it back. */
@@ -59,8 +75,9 @@ const NAME = /^(\d{4}-\d{2}-\d{2})_([\w-]+)_(\d+)x(\d+)\.jpg$/;
 export async function listPhotos(): Promise<{ rows: Omit<Photo, 'jpeg'>[]; bytes: number }> {
   const rows: Omit<Photo, 'jpeg'>[] = [];
   let bytes = 0;
+  const shown = await shownPhotos(db);
   await db.photos.each(({ jpeg, ...row }) => {
-    if (row.deletedAt !== null) return;
+    if (row.deletedAt !== null && !shown.has(row.id)) return;
     rows.push(row);
     bytes += jpeg.byteLength;
   });

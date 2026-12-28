@@ -7,6 +7,9 @@ export interface Lock {
   close(name: string, content: unknown): Promise<string>;
   /** Fails when it was made with another code, or for another name. */
   open(name: string, data: string): Promise<unknown>;
+  /** The same for the bytes of a file. */
+  closeBytes(name: string, content: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>>;
+  openBytes(name: string, data: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>>;
 }
 
 const text = new TextEncoder();
@@ -46,27 +49,31 @@ export async function lockFor(code: string): Promise<Lock> {
       'decrypt',
     ]),
   ]);
+  const closeBytes: Lock['closeBytes'] = async (name, content) => {
+    const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
+    const how = { name: 'AES-GCM', iv, additionalData: text.encode(name) };
+    const sealed = await crypto.subtle.encrypt(how, key, content);
+    const data = new Uint8Array(IV_BYTES + sealed.byteLength);
+    data.set(iv);
+    data.set(new Uint8Array(sealed), IV_BYTES);
+    return data;
+  };
+  const openBytes: Lock['openBytes'] = async (name, data) => {
+    const iv = new Uint8Array(data, 0, Math.min(IV_BYTES, data.byteLength));
+    const how = { name: 'AES-GCM', iv, additionalData: text.encode(name) };
+    return new Uint8Array(await crypto.subtle.decrypt(how, key, data.slice(IV_BYTES)));
+  };
   return {
     token: toUrl(new Uint8Array(token)),
     async nameOf(table, id) {
       const signed = await crypto.subtle.sign('HMAC', naming, text.encode(`${table}:${id}`));
       return toUrl(new Uint8Array(signed));
     },
-    async close(name, content) {
-      const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-      const how = { name: 'AES-GCM', iv, additionalData: text.encode(name) };
-      const sealed = await crypto.subtle.encrypt(how, key, text.encode(JSON.stringify(content)));
-      const data = new Uint8Array(IV_BYTES + sealed.byteLength);
-      data.set(iv);
-      data.set(new Uint8Array(sealed), IV_BYTES);
-      return toBase64(data);
-    },
-    async open(name, data) {
-      const bytes = fromBase64(data);
-      const iv = bytes.slice(0, IV_BYTES);
-      const how = { name: 'AES-GCM', iv, additionalData: text.encode(name) };
-      const plain = await crypto.subtle.decrypt(how, key, bytes.slice(IV_BYTES));
-      return JSON.parse(new TextDecoder().decode(plain));
-    },
+    close: async (name, content) =>
+      toBase64(await closeBytes(name, text.encode(JSON.stringify(content)))),
+    open: async (name, data) =>
+      JSON.parse(new TextDecoder().decode(await openBytes(name, fromBase64(data).buffer))),
+    closeBytes,
+    openBytes,
   };
 }

@@ -36,9 +36,13 @@ fi
 sed -i "s/DATABASE_ID/$id/" wrangler.toml
 has_project || wrangler pages project create "$name" --production-branch main
 
+# A bucket for the photos of this app alone.
+npx --yes wrangler@4.177.0 r2 bucket info allotment-planner-photos --jurisdiction eu >/dev/null 2>&1 ||
+  wrangler r2 bucket create allotment-planner-photos --jurisdiction eu
+
 wrangler d1 execute "$name" --remote --yes --file schema.sql
 if [ "${RESET:-}" = true ]; then
-  wrangler d1 execute "$name" --remote --yes --command 'DELETE FROM records; DELETE FROM spaces'
+  wrangler d1 execute "$name" --remote --yes --command 'DELETE FROM records; DELETE FROM photos; DELETE FROM photo_totals; DELETE FROM spaces'
 fi
 wrangler pages deploy --branch main --commit-dirty=true
 grep -oE 'https://[a-z0-9.-]+\.pages\.dev' "$log" | sort -u

@@ -6,18 +6,20 @@ import { saveBackup } from '@/services/backup';
 import {
   canSync,
   joinSync,
+  type PhotoProblem,
   problemOf,
   readCode,
   type SyncProblem,
   startSync,
   stopSync,
   syncNow,
+  usePhotoState,
   useSyncState,
 } from '@/services/sync';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog, Dialog } from '@/ui/Dialog';
 import { TextField } from '@/ui/Fields';
-import { formatAgo } from '@/ui/format';
+import { formatAgo, plural } from '@/ui/format';
 import { showToast } from '@/ui/Toast';
 import { SetAside } from './SetAside';
 
@@ -33,6 +35,16 @@ const problems: Record<SyncProblem, string> = {
   empty:
     'The other device has not sent its plot yet. Press “Sync now” there first, then join again.',
   failed: 'Sync did not work this time. Your records are still here, and it is tried again later.',
+};
+
+const photoProblems: Record<PhotoProblem, string> = {
+  unreachable:
+    'Photos did not get through this time. Your records did, and photos are tried again.',
+  full: 'There is no room for more photos on the sync service. New ones stay on the device that has them. Your records are not affected.',
+  'update-needed':
+    'A photo comes from a newer version of the app. Close the app here and open it again to update it.',
+  failed:
+    'A photo could not be sent or fetched. Your records are not affected. It is tried again when you next open the app.',
 };
 
 export function SyncSection() {
@@ -69,6 +81,17 @@ function Problem({ children }: { children: string | undefined }) {
   );
 }
 
+/** How the photos are doing. They go by themselves, and never hold up the records. */
+function PhotosOnTheirWay() {
+  const { waiting, problem } = usePhotoState();
+  return (
+    <>
+      {waiting > 0 && <p>{plural(waiting, 'photo')} still to send or fetch.</p>}
+      <Problem>{problem ? photoProblems[problem] : undefined}</Problem>
+    </>
+  );
+}
+
 function Unpaired() {
   const hasPlot = Boolean(usePlot());
   const [isJoining, setIsJoining] = useState(false);
@@ -79,7 +102,7 @@ function Unpaired() {
         Keep your phone and your computer in step.{' '}
         <span className="text-ink-muted">
           Your records are encrypted before they leave this device, and only your own devices can
-          read them. Photos are not synced yet.
+          read them. Photos follow by themselves.
         </span>
       </p>
       {hasPlot && (
@@ -183,6 +206,7 @@ function Paired({ code, lastSyncedAt }: { code: string; lastSyncedAt: number | n
         {lastSyncedAt ? `Last in step ${formatAgo(lastSyncedAt, Date.now())}.` : 'Not synced yet.'}
       </p>
       <Problem>{problem ? problems[problem] : undefined}</Problem>
+      {!problem && <PhotosOnTheirWay />}
       <Button icon={RefreshCw} variant="secondary" disabled={isBusy} onClick={() => void syncNow()}>
         Sync now
       </Button>
