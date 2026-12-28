@@ -72,6 +72,17 @@ describe('what trails', () => {
     }
   });
 
+  it('is given its usual distance where the ground has room for that', () => {
+    const two = regionForCount(bed, pumpkins, 'rows', 2);
+    expect(two?.region.w).toBe(300);
+    expect(fitPlants(two?.region as Rect, pumpkins, 'rows', { plantCount: 2 })).toMatchObject({
+      count: 2,
+      inRowCm: 150,
+    });
+    // Beside another crop there is not, and then they are better close than not at all.
+    expect(regionForCount(rect(0, 0, 200, 120), pumpkins, 'rows', 2)?.region.w).toBe(200);
+  });
+
   it('never stands closer than bush plants do, nor over the paths from between other rows', () => {
     expect(fitPlants(bed, squash(120, 150), 'rows').capacity).toBe(3);
     expect(squash(100, 120).trailingCm).toBe(90);

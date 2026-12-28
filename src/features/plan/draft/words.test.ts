@@ -67,7 +67,7 @@ describe('a crop in its bed', () => {
 
   it('is a part of it, from when to when, after what', () => {
     expect(placeWords(potatoes)).toMatch(
-      /^All of the bed for about \d+ second early potato plants, \w+ \w+ to \w+ \w+\.$/,
+      /^All of the bed for 12 of the 24 second early potato plants, \w+ \w+ to \w+ \w+\.$/,
     );
     expect(placeWords(leeks)).toMatch(/, after the second early potatoes\.$/);
     expect(aboutWords(leeks)).toMatch(

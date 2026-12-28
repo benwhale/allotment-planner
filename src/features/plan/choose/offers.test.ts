@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
 import { packetsIn } from '@/domain/seeds';
+import { drafting } from '@/domain/suggest';
 import type { SeedPacket } from '@/domain/types';
 import { crop, frost, grew, inputFor, list, planned, plot, SEASON, TODAY } from '@/test/drafting';
 import { howMuchWords, listedAs, offersFor, offersNamed } from './offers';
@@ -126,12 +127,33 @@ describe('what is on the list', () => {
 
 it('says how much an amount comes to', () => {
   const tomato = { crop: crop('tomato'), item: {} };
-  expect(howMuchWords(tomato, 6, 2)).toBe('6 plants, for about 11 kg.');
+  expect(howMuchWords(tomato, { plants: 6, asked: 6 }, 2)).toBe('6 plants, for about 11 kg.');
   expect(howMuchWords(tomato, null, 2)).toBe('6 plants, for about 11 kg.');
   const many = { ...tomato, item: { plants: 20 } };
-  expect(howMuchWords(many, 8, 2)).toBe(
+  expect(howMuchWords(many, { plants: 8, asked: 20 }, 2)).toBe(
     '20 plants, for about 36 kg. A bed holds about 8. The usual for 2 people is 6.',
   );
   const parsley = { crop: crop('parsley'), item: {} };
-  expect(howMuchWords(parsley, 10, 2)).toBe('About an eighth of a bed, about 10 plants.');
+  expect(howMuchWords(parsley, { plants: 10, asked: 10 }, 2)).toBe(
+    'About an eighth of a bed, about 10 plants.',
+  );
+});
+
+it('does not take a short season for a full bed', () => {
+  // There is time for three sowings of the four that are usual.
+  const item = { succession: true };
+  const [listed] = list(['dwarf-french-bean', item]);
+  if (!listed) throw new Error('It is on the list');
+  const inBed = drafting(inputFor([listed], plot())).plantsOf(listed.id);
+  expect(inBed).toEqual({ plants: 18, asked: 18 });
+  expect(howMuchWords({ crop: crop('dwarf-french-bean'), item }, inBed, 2)).toBe(
+    '6 plants at a time, every 3 weeks.',
+  );
+});
+
+it('says why a few of sweetcorn are too few', () => {
+  const corn = { crop: crop('sweetcorn'), item: { plants: 4 } };
+  expect(howMuchWords(corn, null, 2)).toBe(
+    '4 plants, for about 5 cobs. Fewer than 9 may not pollinate each other well. The usual for 2 people is 12.',
+  );
 });

@@ -11,7 +11,7 @@ import { listOf } from '@/domain/reasons';
 import { seasonAfter } from '@/domain/rotation';
 import { cropNoun, isPerennial, titleOf } from '@/domain/schedule';
 import { packetsIn } from '@/domain/seeds';
-import type { Need } from '@/domain/suggest';
+import type { Need, PlantsIn } from '@/domain/suggest';
 import type { Bed, Crop } from '@/domain/types';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -190,7 +190,7 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
                   key={wish.item.id}
                   wish={wish}
                   season={season}
-                  plants={drafted.plantsOf(wish.item.id)}
+                  inBed={drafted.plantsOf(wish.item.id)}
                   household={records.plot.household}
                   bed={already.get(wish.item.id)}
                   tweaks={tweaks}
@@ -258,7 +258,7 @@ function Group({
 function WishRow({
   wish,
   season,
-  plants,
+  inBed,
   household,
   bed,
   tweaks,
@@ -266,7 +266,7 @@ function WishRow({
 }: {
   wish: Wish;
   season: number;
-  plants: number | null;
+  inBed: PlantsIn | null;
   /** How many people the plot feeds. */
   household: number | undefined;
   /** The one that has the crop for this season already. */
@@ -284,7 +284,7 @@ function WishRow({
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{name}</p>
             <p className="text-small text-ink-muted">
-              {outlook.words}. {howMuchWords(wish, plants, household)}
+              {outlook.words}. {howMuchWords(wish, inBed, household)}
               {item.leftOut === season && ' Left out of the draft for now.'}
               {bed && ` ${bed.name} has it already, so the draft leaves it out.`}
             </p>

@@ -40,6 +40,8 @@ export interface Placement extends Wanted, Judgement {
   method: CropMethod;
   /** Side by side in its part of the bed, the first of them first. */
   sowings: Sowing[];
+  /** The plants of all its sowings, if there is room for them. Null for what goes by the ground. */
+  asked: number | null;
   /** In the bed from one day to another, with all of its sowings. */
   from: ISODate;
   until: ISODate;
@@ -87,6 +89,12 @@ export interface ProposeOptions {
   isAnother?: boolean;
 }
 
+export interface PlantsIn {
+  plants: number;
+  /** The same as `plants` for a crop that goes by the ground. */
+  asked: number;
+}
+
 export interface Drafting {
   /** There are beds and crops, and none of the crops has a place yet. */
   isBlank: boolean;
@@ -95,10 +103,11 @@ export interface Drafting {
   /** That of the draft, without working out the rest of it. */
   readonly need: Need;
   /**
-   * How many plants the amount that is asked for comes to, in a bed of the usual size. Null for what
-   * is scattered, and where not even a few fit in.
+   * How many plants the amount that is asked for comes to in a bed of the usual size, with all the
+   * sowings that the season has time for, and how many that should be. Null for what is scattered,
+   * and where not even a few fit in.
    */
-  plantsOf(itemId: ItemId): number | null;
+  plantsOf(itemId: ItemId): PlantsIn | null;
   propose(options?: ProposeOptions): Places;
   /** Every other bed that a crop can go in, the best first. */
   movesFor(itemId: ItemId): Move[];
@@ -183,13 +192,8 @@ function placementOf(
   const wish = wanted[crop] as Wanted;
   const { method, from, until } = chance;
   const sowings = outBy ? endedBy(outBy, board, wish, site, chance) : chance.sowings;
-  const plots = plotsFor(
-    wish,
-    site,
-    part,
-    sowings.length,
-    plantsAsked(wish, board.scale.household),
-  );
+  const each = plantsAsked(wish, board.scale.household);
+  const plots = plotsFor(wish, site, part, sowings.length, each);
   return {
     ...wish,
     ...judged(terms),
@@ -197,6 +201,7 @@ function placementOf(
     place: { ...wish.item.place, seasonYear: board.season, bedId: site.bed.id, ...part },
     method,
     sowings: sowings.map((dated, i) => ({ ...dated, ...(plots[i] as Plot) })),
+    asked: each === null ? null : each * sowings.length,
     from,
     until: outBy ?? until,
     harvest: harvestOf(sowings, outBy ?? until),
@@ -274,7 +279,7 @@ function roomIn({ sites, scale: { bedM2 }, season }: Board): number {
 }
 
 /** With all of its sowings, in the bed that is nearest to the usual size. */
-function plantsIn({ wanted, sites, known, scale }: Board, crop: number): number | null {
+function plantsIn({ wanted, sites, known, scale }: Board, crop: number): PlantsIn | null {
   const wish = wanted[crop] as Wanted;
   const off = ({ areaM2 }: Site) => Math.abs(areaM2 - scale.bedM2);
   const [site] = sites.toSorted((a, b) => off(a) - off(b));
@@ -282,12 +287,8 @@ function plantsIn({ wanted, sites, known, scale }: Board, crop: number): number 
   const size = sizeIn(wish, site, scale);
   if (size === null) return null;
   const sowings = known.usual(crop).best?.sowings.length ?? 1;
-  const plots = plotsFor(
-    wish,
-    site,
-    { from: 0, to: size },
-    sowings,
-    plantsAsked(wish, scale.household),
-  );
-  return plots.reduce((sum, { fit }) => sum + fit.count, 0);
+  const each = plantsAsked(wish, scale.household);
+  const plots = plotsFor(wish, site, { from: 0, to: size }, sowings, each);
+  const plants = plots.reduce((sum, { fit }) => sum + fit.count, 0);
+  return { plants, asked: each === null ? plants : each * sowings };
 }

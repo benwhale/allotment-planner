@@ -1,10 +1,11 @@
 import { beforeEach, expect, it } from 'vitest';
 import { db, repo } from '@/db';
-import { type Draft, drafting } from '@/domain/suggest';
+import { type Draft, drafting, type Placement } from '@/domain/suggest';
 import type { Bed, GrowItem } from '@/domain/types';
 import { aBed, aPlot } from '@/test/db';
 import { crop, grew, inputFor, list, placements, plot, SEASON } from '@/test/drafting';
 import { tweaksOf } from './tweaks';
+import { couldBeLarger } from './words';
 
 let beds: Bed[];
 
@@ -72,6 +73,18 @@ it('makes a crop larger', async () => {
   const { draft, tweaks } = await open();
   await tweaks.resize(the(draft, 'leek'), { amount: 'lots' });
   expect(await placeOf('leek')).toMatchObject({ from: 0, to: 12 });
+});
+
+it('makes room for all of them, when a place is from before there were so many', async () => {
+  await begin('leek');
+  let page = await open();
+  await repo.update('growItems', the(page.draft, 'leek').item.id, { plants: 80 });
+  page = await open();
+  expect(couldBeLarger(the(page.draft, 'leek') as Placement)).toBe(true);
+  await page.tweaks.resize(the(page.draft, 'leek'), {});
+  expect(await placeOf('leek')).toMatchObject({ from: 0, to: 12 });
+  page = await open();
+  expect(couldBeLarger(the(page.draft, 'leek') as Placement)).toBe(false);
 });
 
 it('leaves all as it is when there is no room for more', async () => {

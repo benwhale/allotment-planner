@@ -25,8 +25,14 @@ import {
 import { isForBeds } from '../spacing';
 import type { Crop, FrostDates, GrowItem, ISODate, Planting, Variety } from '../types';
 import { type Outlook, outlookFor, shareWords } from './index';
-import { type HowMuch, plantsEach, USUAL_HOUSEHOLD, yieldWords } from './numbers';
-import { usualRepeat } from './stand';
+import {
+  type HowMuch,
+  MOST,
+  plantsEach,
+  tooFewWords,
+  USUAL_HOUSEHOLD,
+  yieldWords,
+} from './numbers';
 
 type Growing = Pick<CropChoice, 'crop' | 'variety'>;
 
@@ -119,9 +125,10 @@ export function amountWords(crop: Crop, asked: HowMuch, household: number | unde
   const plants = plantsEach(crop, asked, household);
   if (plants !== null) {
     const count = plants === 1 ? '1 plant' : `${plants} plants`;
-    const all = yieldWords(crop, every ? plants * usualRepeat(crop).times : plants);
-    const sown = every ? `${count} at a time, ${formatEvery(every.intervalDays)}` : count;
-    return `${sown}${all ? `, for about ${all}${every ? ' in all' : ''}` : ''}.`;
+    // How often there is time to sow it again depends on the season, so there is no total for that.
+    if (every) return `${count} at a time, ${formatEvery(every.intervalDays)}.`;
+    const all = yieldWords(crop, plants);
+    return `${count}${all ? `, for about ${all}` : ''}.`;
   }
   const share = capital(shareWords(crop, asked));
   return every ? `${share} at a time, ${formatEvery(every.intervalDays)}.` : `${share}.`;
@@ -139,7 +146,8 @@ export function usualWords(crop: Crop, asked: HowMuch, household = USUAL_HOUSEHO
 export function besideNumberWords(crop: Crop, asked: HowMuch, household?: number): string {
   const amount = amountWords(crop, asked, household);
   const words = /^\d+ plants?\.$/.test(amount) ? '' : amount;
-  return [words, usualWords(crop, asked, household)].filter(Boolean).join(' ');
+  const few = tooFewWords(crop, plantsEach(crop, asked, household) ?? MOST);
+  return [words, few, usualWords(crop, asked, household)].filter(Boolean).join(' ');
 }
 
 /** 'Planned: sow outdoors 1 to 7 May.' until something is done, and then 'Growing now.' */

@@ -51,7 +51,7 @@ describe('the words for a crop on the list', () => {
     expect(words('sweetcorn', {})).toBe('12 plants, for about 16 cobs.');
     expect(words('radish', { succession: true })).toMatch(/^40 plants at a time, every /);
     expect(words('beetroot', { succession: true, amount: 'lots' })).toBe(
-      '13 plants at a time, every 24 days, for about 10 kg in all.',
+      '13 plants at a time, every 24 days.',
     );
     // What nobody counts goes by the ground.
     expect(words('parsley', {})).toBe('About an eighth of a bed.');

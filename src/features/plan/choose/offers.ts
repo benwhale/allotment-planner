@@ -1,14 +1,13 @@
 /** The crops to choose from for a season, so that a list can be filled without typing. */
 import { type CropMatch, searchCrops } from '@/data/crops';
 import { outlookFor, plantedItems } from '@/domain/grow-list';
-import { type HowMuch, plantsEach } from '@/domain/grow-list/numbers';
+import { type HowMuch, plantsEach, tooFewWords } from '@/domain/grow-list/numbers';
 import { currentPlan } from '@/domain/grow-list/season';
-import { usualRepeat } from '@/domain/grow-list/stand';
 import { amountWords, usualWords } from '@/domain/grow-list/words';
 import { isPerennial, titleOf } from '@/domain/schedule';
 import { isUsable, type Packet, usualPacket, varietyOn } from '@/domain/seeds';
 import { isForBeds } from '@/domain/spacing';
-import { type DraftInput, USUAL_CROPS } from '@/domain/suggest';
+import { type DraftInput, isShort, type PlantsIn, USUAL_CROPS } from '@/domain/suggest';
 import type { Crop, GrowItem } from '@/domain/types';
 
 /** A crop to tap, with the variety that goes without saying. */
@@ -126,21 +125,22 @@ export const offersNamed = (crops: readonly Crop[], search: string): Offer[] =>
 
 /**
  * '6 plants, for about 11 kg.', and 'About half a bed, about 10 plants.' for a crop that goes by the
- * ground. `plants` is what an ordinary bed takes of it.
+ * ground. `inBed` is what an ordinary bed takes of it.
  */
 export function howMuchWords(
   { crop, item }: { crop: Crop; item: HowMuch },
-  plants: number | null,
+  inBed: PlantsIn | null,
   household: number | undefined,
 ): string {
   const ground = amountWords(crop, item, household);
   const each = plantsEach(crop, item, household);
   if (each !== null) {
-    const all = each * (item.succession ? usualRepeat(crop).times : 1);
-    const isTooMany = plants !== null && plants < all * 0.85;
+    const most =
+      inBed && isShort(inBed.plants, inBed.asked) && `A bed holds about ${inBed.plants}.`;
     const usual = usualWords(crop, item, household);
-    return [ground, isTooMany && `A bed holds about ${plants}.`, usual].filter(Boolean).join(' ');
+    return [ground, most, tooFewWords(crop, each), usual].filter(Boolean).join(' ');
   }
+  const plants = inBed?.plants ?? null;
   if (plants === null || !ground) return ground;
   const count = plants === 1 ? '1 plant' : `about ${plants} plants`;
   return item.succession ? `${ground} In all ${count}.` : `${ground.slice(0, -1)}, ${count}.`;

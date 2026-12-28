@@ -14,7 +14,7 @@ import { HowMuch } from '../HowMuch';
 import type { Drafted } from './data';
 import { pathToWish } from './paths';
 import type { Tweaks } from './tweaks';
-import { aboutWords, barsOf, notesOf, reasonsOf, wayOf, whyWords } from './words';
+import { aboutWords, barsOf, couldBeLarger, notesOf, reasonsOf, wayOf, whyWords } from './words';
 
 type Crop = Placement | Unplaced;
 
@@ -131,6 +131,15 @@ function About({
           onChange={(asked) => void tweaks.resize(wish, asked)}
         />
         <p className="text-small empty:hidden">{besideNumberWords(crop, item, household)}</p>
+        {isPlaced(wish) && couldBeLarger(wish) && (
+          <Button
+            variant="quiet"
+            className="-ml-4 self-start"
+            onClick={() => void tweaks.resize(wish, {})}
+          >
+            Make room for all of them
+          </Button>
+        )}
       </div>
       <div>
         {isPlaced(wish) && (

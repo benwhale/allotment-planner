@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCrops } from '../../data/crops';
 import {
   aStructure,
   aTree,
@@ -22,10 +23,13 @@ import { restDaysOf } from '../condition';
 import { daysBetween } from '../dates';
 import { overlapFraction } from '../geometry';
 import { siteOf } from '../grow-list/beds';
+import { isCounted, usualPlants } from '../grow-list/numbers';
 import { usualRepeat } from '../grow-list/stand';
+import { regionForCount, spacingOf, usualLayout } from '../spacing';
 import type { Bed, GrowItem, Planting, Shape } from '../types';
 import { type DraftInput, drafting, type Placement } from '.';
 import { maskFor } from './parts';
+import { sizeIn } from './sizes';
 
 const lots = { amount: 'lots' as const };
 const oneBed = [testBed('Bed 1')];
@@ -129,6 +133,44 @@ describe('a draft of twelve common crops on the starter plot', () => {
   });
 });
 
+it('never squeezes a crop into a strip that is narrower than it needs', () => {
+  const bed = testBed('Bed 1');
+  const ground = { type: 'rect' as const, x: 0, y: 0, w: 300, h: 120 };
+  const narrow: string[] = [];
+  for (const one of builtInCrops.filter((c) => isCounted(c) && usualLayout(c) === 'rows')) {
+    for (const household of [1, 2, 4]) {
+      const item = { id: one.id, cropId: one.id } as GrowItem;
+      const wanted = { item, crop: one, variety: undefined };
+      const site = { bed, ground, areaM2: 3.6 };
+      const size = sizeIn(wanted, site, { bedM2: 3.6, household });
+      if (size === null || size === 12) continue;
+      const plants = usualPlants(one, {}, household) as number;
+      const count = Math.ceil(plants * 0.9);
+      const form = regionForCount(ground, spacingOf(one), 'rows', count)?.region.w ?? 300;
+      if (size * 25 < form - 1)
+        narrow.push(`${one.id} for ${household}: ${size * 25}, not ${form}`);
+    }
+  }
+  expect(narrow).toEqual([]);
+  const [marrow] = placements(drafted(inputFor(list('marrow'), plot({ beds: oneBed }))));
+  expect(marrow?.place).toMatchObject({ from: 0, to: 4 });
+});
+
+it('sets out two pumpkins at their usual distance', () => {
+  const { sowings } = first(list(['pumpkin', { plants: 2 }])) as Placement;
+  expect(sowings[0]?.fit).toMatchObject({ count: 2, inRowCm: 150 });
+  expect(sowings[0]?.fit.trails).toBeUndefined();
+});
+
+it('says how many there should be when the household has grown since', () => {
+  const [leeks] = proposed(inputFor(list('leek'), plot())) as [GrowItem];
+  const now = plot();
+  const input = inputFor([leeks], { ...now, plot: { ...now.plot, household: 4 } });
+  const [there] = placements(drafting(input).draft);
+  expect(there?.asked).toBe(80);
+  expect(there?.sowings[0]?.fit.count).toBeLessThan(60);
+});
+
 it('gives three pumpkins a bed of their own, with the shoots over the paths', () => {
   for (const id of ['pumpkin', 'winter-squash']) {
     const { place, sowings } = first(list(id)) as Placement;
@@ -169,6 +211,17 @@ describe('a list that is too long for the plot', () => {
     expect(unplaced).toMatchObject([{ why: 'room', fits: { amount: 'little' } }]);
     expect(unplaced[0]?.fits?.plants).toBeGreaterThanOrEqual(5);
   });
+});
+
+it('says how many there is room for, however many were asked for', () => {
+  const kept = planned('onion', 'Bed 1', `${SEASON}-03-10`, {
+    region: { type: 'rect', x: 0, y: 0, w: 150, h: 120 },
+  });
+  const records = plot({ beds: oneBed, plantings: [kept] });
+  const { unplaced } = drafted(inputFor(list(['leek', { plants: 120 }]), records));
+  expect(unplaced).toMatchObject([{ why: 'room', fits: { bed: { name: 'Bed 1' } } }]);
+  expect(unplaced[0]?.fits?.plants).toBeGreaterThanOrEqual(35);
+  expect(unplaced[0]?.fits?.plants).toBeLessThanOrEqual(50);
 });
 
 describe('why a crop has no place', () => {
@@ -833,7 +886,7 @@ describe('what the list comes to', () => {
 
   it('is a number of plants, which grows with the amount', () => {
     const plants = (over: Partial<GrowItem>) =>
-      drafting(inputFor(list(['leek', over]), plot())).plantsOf('leek') ?? 0;
+      drafting(inputFor(list(['leek', over]), plot())).plantsOf('leek')?.plants ?? 0;
     expect(plants({ amount: 'little' })).toBeGreaterThan(0);
     expect(plants({})).toBeGreaterThan(plants({ amount: 'little' }));
     expect(plants({ amount: 'lots' })).toBeGreaterThan(plants({}));

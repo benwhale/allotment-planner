@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCrops } from '../../data/crops';
 import type { Crop } from '../types';
-import { askFor, isCounted, plantsEach, sownAgain, usualPlants, yieldWords } from './numbers';
+import {
+  askFor,
+  isCounted,
+  plantsEach,
+  sownAgain,
+  tooFewWords,
+  usualPlants,
+  yieldWords,
+} from './numbers';
 import { usualRepeat } from './stand';
 
 const crop = (id: string): Crop => {
@@ -31,6 +39,13 @@ describe('the usual number of plants', () => {
       expect(usual(id, 1), id).toBeGreaterThanOrEqual(1);
       expect(usual(id, 12), id).toBeLessThanOrEqual(999);
     }
+  });
+
+  it('is enough sweetcorn to pollinate, also for one', () => {
+    expect([1, 2, 4].map((household) => usual('sweetcorn', household))).toEqual([9, 12, 25]);
+    expect(usualPlants(crop('sweetcorn'), { amount: 'little' })).toBe(9);
+    expect(tooFewWords(crop('sweetcorn'), 8)).toMatch(/^Fewer than 9/);
+    expect([tooFewWords(crop('sweetcorn'), 9), tooFewWords(crop('leek'), 1)]).toEqual(['', '']);
   });
 
   it('is only for crops that the library has, and that people count', () => {

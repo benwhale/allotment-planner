@@ -1,21 +1,18 @@
 /** How much of a bed a crop asks for. */
 import { localBedShape } from '../geometry';
 import { shareOfBed } from '../grow-list';
-import { type HowMuch, plantsEach } from '../grow-list/numbers';
+import { type HowMuch, LEAST_IN_BLOCK, plantsEach } from '../grow-list/numbers';
 import { strips } from '../grow-list/slot';
 import { usualRepeat } from '../grow-list/stand';
 import { withVariety } from '../schedule';
-import { type Fit, fitPlants, spacingOf, usualLayout } from '../spacing';
+import { type Fit, fitPlants, regionForCount, spacingOf, usualLayout } from '../spacing';
 import type { GrowItem, Rect, Shape } from '../types';
 import { cut, isWhole, PARTS, type Part } from './parts';
 import type { Site } from './sites';
 import type { Wanted } from './timing';
 
 /** A bed is shared out in these: a strip, then a quarter, a third, a half and so on. */
-const SIZES = [1, 2, 3, 4, 6, 8, 9, 12] as const;
-
-/** Sweetcorn is pollinated by the wind, so it needs a block of at least three by three. */
-const LEAST_IN_BLOCK = 9;
+export const SIZES = [1, 2, 3, 4, 6, 8, 9, 12] as const;
 
 export type Amount = NonNullable<GrowItem['amount']>;
 
@@ -86,16 +83,38 @@ export function sizeIn(
   const least = leastIn(wanted, site.ground);
   if (least === null) return null;
   const plants = plantsAsked(wanted, scale.household, amount);
-  if (plants !== null) {
-    const holdsAll = (size: number) =>
-      plotsFor(wanted, site, { from: 0, to: size }, timesOf(wanted)).every(
-        ({ fit }) => fit.capacity >= plants * NEARLY_ALL,
-      );
-    return SIZES.find((size) => size >= least && holdsAll(size)) ?? PARTS;
-  }
+  if (plants !== null) return sizeFor(wanted, site.ground, plants);
   const asked = (askedShare(wanted, scale, amount) * scale.bedM2 * PARTS) / site.areaM2;
   return SIZES.find((size) => size >= least && size >= Math.min(PARTS, asked) - 0.5) ?? PARTS;
 }
+
+/** Room for so many plants in each sowing, and never a strip that is narrower than a row of them. */
+function sizeFor(wanted: Wanted, ground: Rect, plants: number): number {
+  const crop = withVariety(wanted.crop, wanted.variety);
+  const count = Math.ceil(plants * NEARLY_ALL);
+  const each = regionForCount(ground, spacingOf(crop), usualLayout(crop), count)?.region;
+  if (!each) return PARTS;
+  const isLong = ground.w >= ground.h;
+  const [length, whole] = isLong ? [each.w, ground.w] : [each.h, ground.h];
+  const times = timesOf(wanted);
+  // A centimetre is lost where a strip is cut.
+  return SIZES.find((size) => (whole * size) / PARTS / times >= length - 1) ?? PARTS;
+}
+
+/** The most plants for each sowing in a part of that size, or null where not even one has room. */
+export function mostIn(
+  wanted: Wanted,
+  site: Pick<Site, 'bed' | 'ground'>,
+  size: number,
+): number | null {
+  if (size < sizeFor(wanted, site.ground, 1)) return null;
+  const plots = plotsFor(wanted, site, { from: 0, to: size }, timesOf(wanted));
+  return Math.min(...plots.map(({ fit }) => fit.capacity));
+}
+
+/** So few of the plants that were asked for that somebody would want to know. */
+export const isShort = (plants: number, asked: number | null): boolean =>
+  asked !== null && plants < asked * 0.85;
 
 function leastIn({ item, crop: plain, variety }: Wanted, ground: Rect): number | null {
   const crop = withVariety(plain, variety);

@@ -463,7 +463,8 @@ export function mostPlants(ground: Rect, spacing: Spacing, layout: Layout): numb
 /**
  * The part of a free rectangle that a number of plants needs, "I have twelve leeks", with the way
  * to run the rows that takes least ground. It is cut from one end, so that what is left stays in
- * one piece. Null when they do not all fit.
+ * one piece. Null when they do not all fit. What trails only stands closer than usual where there is
+ * no room for all of them otherwise.
  */
 export function regionForCount(
   free: Rect,
@@ -472,6 +473,11 @@ export function regionForCount(
   plantCount: number,
   options: Pick<FitOptions, 'rowDirectionDeg'> = {},
 ): { region: Rect; rowDirectionDeg: number } | null {
+  if (spacing.trailingCm) {
+    const apart = { ...spacing, trailingCm: undefined };
+    const usual = regionForCount(free, apart, layout, plantCount, options);
+    if (usual) return usual;
+  }
   const alongX = free.w >= free.h;
   const whole = alongX ? free.w : free.h;
   const directions =

@@ -108,6 +108,14 @@ const BATCHES: ReadonlySet<string> = new Set([
   'turnip',
 ]);
 
+/** Sweetcorn is pollinated by the wind, so it needs a block of at least three by three. */
+export const LEAST_IN_BLOCK = 9;
+const leastOf = (id: string): number => (id === 'sweetcorn' ? LEAST_IN_BLOCK : 1);
+
+/** Why so many plants are too few. Empty where they are not. */
+export const tooFewWords = ({ id }: Pick<Crop, 'id'>, plants: number): string =>
+  plants < leastOf(id) ? `Fewer than ${leastOf(id)} may not pollinate each other well.` : '';
+
 /** What is said about how much of a crop there is to be. */
 export type HowMuch = Pick<GrowItem, 'amount' | 'plants' | 'succession'>;
 
@@ -130,7 +138,7 @@ export function usualPlants(
   const eaten = EATEN[id];
   const forOne = fixed ? fixed.plants / 2 : eaten ? eaten.each / eaten.gives : null;
   if (forOne === null) return null;
-  const all = tidy(forOne * household * TIMES[amount]);
+  const all = Math.max(leastOf(id), tidy(forOne * household * TIMES[amount]));
   return BATCHES.has(id) ? all : Math.max(1, Math.ceil(all / times));
 }
 
@@ -153,8 +161,9 @@ export function yieldWords({ id }: Pick<Crop, 'id'>, plants: number): string | n
   if (gives === undefined) return null;
   const all = gives * plants;
   // One plant that gives one head says nothing that its number did not.
-  if (unit) return gives === 1 ? null : `${Math.round(all)} ${unit}`;
-  return `${all < 3 ? Math.max(0.5, Math.round(all * 2) / 2) : Math.round(all)} kg`;
+  if (unit) return gives === 1 || all < 1.5 ? null : `${Math.round(all)} ${unit}`;
+  if (all < 0.25) return null;
+  return `${all < 3 ? Math.round(all * 2) / 2 : Math.round(all)} kg`;
 }
 
 // ── What the owner changes ───────────────────────────────────────────────────

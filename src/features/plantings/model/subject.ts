@@ -22,6 +22,7 @@ export type Listed = Pick<GrowItem, 'seasonYear'> &
       | 'start'
       | 'methodId'
       | 'amount'
+      | 'plants'
       | 'succession'
       | 'varietyId'
       | 'varietyName'

@@ -199,8 +199,8 @@ export function wishOf(
     varietyName,
     seedPacketId,
     succession: isRepeated || undefined,
-    ...(isCounted(crop) && row.plantCount
-      ? askFor(crop, row.plantCount, { succession: isRepeated }, household)
+    ...(isCounted(crop)
+      ? row.plantCount && askFor(crop, row.plantCount, { succession: isRepeated }, household)
       : { amount: amountOf(crop, row, bed, isRepeated) }),
   };
 }
