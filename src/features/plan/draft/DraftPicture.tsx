@@ -111,9 +111,9 @@ function marksFor(
 
 /**
  * The names of the crops, each on the ground that it has, and under each other for those that share
- * it. One of them has the name of the bed in front, where that fits. (Its number alone would
- * be taken for that of the plants.) Null when there is no room for
- * all of them, or when there is a caution about one, and then a tile stands for each.
+ * it. One of them has the name of the bed in front, where that fits. (Its number alone would be
+ * taken for that of the plants.) Null when there is no room for all of them, or when there is a
+ * caution about one, and then a tile stands for each.
  */
 function namesIn(
   bed: Pick<Bed, 'id' | 'shape'>,

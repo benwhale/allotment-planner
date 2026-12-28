@@ -7,7 +7,7 @@ const so = (
   unplaced: number,
   from: string[] = [],
   until = '2027-10-01',
-  aside = 0,
+  aside: Partial<Record<'staying' | 'leftOut' | 'already', number>> = {},
 ) =>
   stageOf(
     {
@@ -19,8 +19,9 @@ const so = (
           },
         ],
         unplaced: Array(unplaced).fill({}),
-        staying: Array(aside).fill({}),
-        leftOut: [],
+        staying: Array(aside.staying ?? 0).fill({}),
+        leftOut: Array(aside.leftOut ?? 0).fill({}),
+        already: Array(aside.already ?? 0).fill({}),
       } as unknown as Draft,
     },
     2027,
@@ -50,9 +51,13 @@ describe('how far the plan has got', () => {
   });
 
   it('knows a list of which nothing is for the draft from an empty one', () => {
-    const only = so(0, 0, [], undefined, 1);
-    expect(only).toMatchObject({ stage: 'aside', count: 1 });
-    expect(yearWords(only, 2027)).toMatch(/^You have 1 crop on your list\./);
+    for (const why of ['staying', 'leftOut', 'already']) {
+      const only = so(0, 0, [], undefined, { [why]: 1 });
+      expect(only).toMatchObject({ stage: 'aside', count: 1 });
+      expect(yearWords(only, 2027)).toBe(
+        'You have 1 crop on your list. It is not in the draft. Open the draft to see why.',
+      );
+    }
   });
 
   it('says so in words', () => {

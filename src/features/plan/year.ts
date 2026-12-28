@@ -21,8 +21,8 @@ export interface YearSoFar {
 
 export function stageOf(
   {
-    draft: { beds, unplaced, staying, leftOut },
-  }: { draft: Pick<Draft, 'beds' | 'unplaced' | 'staying' | 'leftOut'> },
+    draft: { beds, unplaced, staying, leftOut, already },
+  }: { draft: Pick<Draft, 'beds' | 'unplaced' | 'staying' | 'leftOut' | 'already'> },
   season: number,
 ): YearSoFar {
   const waiting = unplaced.length;
@@ -39,7 +39,7 @@ export function stageOf(
   if (drafted > 0) return at('drafted', drafted);
   if (planned > 0) return at('planned', planned);
   if (waiting > 0) return at('listed', waiting);
-  const aside = staying.length + leftOut.length;
+  const aside = staying.length + leftOut.length + already.length;
   return aside > 0 ? at('aside', aside) : at('empty', 0);
 }
 
@@ -51,7 +51,7 @@ export function yearWords({ stage, count, planned, waiting }: YearSoFar, season:
     case 'empty':
       return `Pick what you want to grow, and the app finds each crop a bed and a time.`;
     case 'aside':
-      return `You have ${crops} on your list. The draft has none of them, because you left them out or they stay for years, and then the bed is yours to choose.`;
+      return `You have ${crops} on your list. ${count === 1 ? 'It is' : 'They are'} not in the draft. Open the draft to see why.`;
     case 'listed':
       return `You have ${crops} on your list. The app can find each one a bed and a time.`;
     case 'drafted':
