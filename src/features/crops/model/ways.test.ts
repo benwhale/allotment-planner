@@ -53,6 +53,24 @@ describe('the ways of growing a crop', () => {
     }
   });
 
+  it('say what sowing early or late does to the harvest', () => {
+    const wordsFor = (id: string, way: string, on = '2027-01-10') =>
+      ways(id, on).find(({ method }) => method.id === way)?.earlyOrLate;
+    expect(wordsFor('pea', 'direct-sow')).toBe(
+      'Sown in mid Mar, ready about early Jun to early Jul. Sown in mid Jun, ready about mid Sep to early Oct.',
+    );
+    expect(wordsFor('pea', 'direct-sow', '2027-05-01')).toMatch(/^Sown now, ready about /);
+    // Whatever is sown late in its season catches up, or has a season of its own.
+    expect(wordsFor('garlic', 'autumn-sets')).toBe(
+      'Planted early or late, it is ready at about the same time.',
+    );
+    // Two weeks are no choice, and what stays for years or is dug in has none.
+    expect(wordsFor('potato-first-early', 'tubers')).toBeNull();
+    expect(wordsFor('pea', 'direct-sow', '2027-06-10')).toBeNull();
+    expect(wordsFor('rhubarb', 'crowns')).toBeNull();
+    expect(wordsFor('phacelia', 'direct-sow')).toBeNull();
+  });
+
   it('cut down a green manure', () => {
     expect(said('phacelia')?.at(-1)).toMatch(/^Cut down /);
   });
