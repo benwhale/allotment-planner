@@ -14,10 +14,12 @@ export {
 export type { Con } from './fits';
 export { type BedSuggestion, type SuggestInput, suggestForBed } from './for-bed';
 export type { Gap } from './free';
-export { type FilledGap, gaps } from './gaps';
+export { packetTo } from './from-box';
+export { type FilledGap, gaps, spareIn } from './gaps';
 export type { Judgement } from './judge';
 export type { Move } from './moves';
 export { PARTS, type Place, regionOf } from './parts';
+export { type Reopened, reopened } from './reopen';
 export type { Standing } from './sites';
 export { AMOUNTS, type Amount, isShort } from './sizes';
 export { FOR_GOOD, type Wanted } from './timing';

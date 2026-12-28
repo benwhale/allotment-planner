@@ -15,6 +15,7 @@ import {
   seasonOf,
   startWindow,
 } from '../schedule';
+import type { Packet } from '../seeds';
 import type { Bed, Crop, CropMethod, FrostDates, GrowItem, ISODate, Variety } from '../types';
 
 /** What stays for years has gone by then. */
@@ -50,6 +51,8 @@ export interface Wanted {
   item: GrowItem;
   crop: Crop;
   variety: Variety | undefined;
+  /** What there is in the seed box to start it from. */
+  packet?: Packet | undefined;
 }
 
 export interface Timing {

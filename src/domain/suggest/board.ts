@@ -4,7 +4,7 @@ import type { PlotRecords } from '../grow-list/beds';
 import { type Current, currentPlan } from '../grow-list/season';
 import { expectationOf, frostUnderCover, isPerennial, methodOf } from '../schedule';
 import { isForBeds } from '../spacing';
-import type { Bed, FrostDates, GrowItem, ISODate } from '../types';
+import type { Bed, FrostDates, GrowItem, ISODate, SeedPacket } from '../types';
 import {
   type Arrangement,
   type Arranger,
@@ -12,6 +12,7 @@ import {
   createArranger,
   type Settled,
 } from './arrange';
+import { wantedFrom } from './from-box';
 import { type Knowledge, knowledgeOf } from './knowledge';
 import type { Part, Place } from './parts';
 import { type Site, sitesFor } from './sites';
@@ -21,6 +22,8 @@ import { WEIGHTS } from './weights';
 
 /** Everything that a draft is made from. */
 export interface DraftInput {
+  /** The seed box, which settles the variety and the way of a crop where the list does not. */
+  packets?: readonly SeedPacket[];
   /** The grow list. Crops for another season, and those that have a planting by now, do not count. */
   items: readonly GrowItem[];
   records: PlotRecords;
@@ -84,16 +87,17 @@ export interface Groundwork extends Omit<DraftInput, 'items'> {
 /** That of the last draft serves again if only the places have changed, because it is slow to make. */
 export function groundworkOf(
   wanted: readonly Wanted[],
-  { records, season, frost, today }: DraftInput,
+  { records, season, frost, today, packets }: DraftInput,
   last?: Groundwork,
 ): Groundwork {
   const isSamePlot =
     last?.records === records &&
+    last.packets === packets &&
     last.season === season &&
     last.frost === frost &&
     last.today === today;
   if (isSamePlot && groundworkKey(last.wanted) === groundworkKey(wanted)) return last;
-  const around = { records, season, frost, today };
+  const around = { records, season, frost, today, ...(packets && { packets }) };
   const { household } = records.plot;
   const sites = isSamePlot ? last.sites : sitesFor(around);
   return {
@@ -250,12 +254,12 @@ export function alreadyIn({
 
 /** The crops of the season's grow list that have no planting yet, by what the draft does with them. */
 export function sortOut(input: DraftInput) {
-  const { items, records, season } = input;
+  const { items, records, season, frost, today, packets = [] } = input;
   const planted = plantedItems(records.plantings);
   const all = items.flatMap((item): Wanted[] => {
     const crop = records.crop(item.cropId);
     if (!crop || item.seasonYear !== season || planted.has(item.id) || !isForBeds(crop)) return [];
-    return [{ item, crop, variety: records.variety(crop.id, item.varietyId) }];
+    return [wantedFrom({ packets, records, frost, today }, item, crop)];
   });
   const leftOut = all.filter(({ item }) => item.leftOut === season);
   const bedOf = alreadyIn(input);
