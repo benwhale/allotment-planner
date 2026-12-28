@@ -15,7 +15,7 @@ import {
 import type { Grown } from '../model/grown';
 import { usualSharers } from '../model/guests';
 import { askedOn, type Filled, listedWith, type VarietyChoice } from '../model/known';
-import { isFromBox, takenFrom } from '../model/packet';
+import { takenFrom } from '../model/packet';
 import { type Place, type Proposal, startedToday } from '../model/propose';
 import { begunWith, knownFor, proposalClear, type Subject, varietyIn } from '../model/subject';
 import { doneToday, type Own, shareGround, type When, whenProblem } from '../model/when';
@@ -101,9 +101,8 @@ export function PlantForm({
   const taken = takenFrom(choice, crop, packets, {
     method: own.method,
     // What was there before the app is not from what is in the box now, but what was sown today is. A plan keeps the packet that it has.
-    mayPick: own.started
-      ? Boolean(asked.isDone) && isFromBox(crop, own.started)
-      : !plan || choice.packetId === undefined,
+    started: asked.isDone ? own.started : undefined,
+    mayPick: asked.isDone || (!own.started && (!plan || choice.packetId === undefined)),
   });
   const { packet } = taken;
   const variety = varietyIn(crop, taken.variety.id);

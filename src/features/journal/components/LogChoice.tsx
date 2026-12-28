@@ -1,5 +1,5 @@
 import { Bug, type LucideIcon, NotebookPen, ShoppingBasket } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { MapTarget, SheetAction, SheetProps } from '@/app/extensions';
 import { useExtensions, useSheet, useToday } from '@/app/shell';
 import { Button } from '@/ui/Button';
@@ -43,18 +43,27 @@ export const isFor = ({ appliesTo }: SheetAction, kind: 'bed' | 'tree') =>
 export function useLogAction() {
   const today = useToday();
   const { open } = useSheet();
+  /** A second tap while the first is still saving must not leave the page twice. */
+  const isBusy = useRef(false);
   return async (action: LoggedAction, target: MapTarget, onDone: () => void) => {
+    if (isBusy.current) return;
+    isBusy.current = true;
     const choose = () => open(target, { action: action.id, params: action.log.params });
     if (!action.run) return choose();
     let isAsked = false;
-    await action.run({
-      target,
-      today,
-      choose: () => {
-        isAsked = true;
-        choose();
-      },
-    });
+    try {
+      await action.run({
+        target,
+        today,
+        choose: () => {
+          isAsked = true;
+          choose();
+        },
+      });
+    } catch (error) {
+      isBusy.current = false; // so that it can be tried again
+      throw error;
+    }
     if (!isAsked) onDone();
   };
 }

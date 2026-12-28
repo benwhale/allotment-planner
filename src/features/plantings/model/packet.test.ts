@@ -4,7 +4,7 @@ import { frost } from '@/domain/schedule/test-crops';
 import { type Packet, packetsFor } from '@/domain/seeds';
 import type { Crop, CropMethod, SeedPacket } from '@/domain/types';
 import type { VarietyChoice } from './known';
-import { isFromBox, takenFrom } from './packet';
+import { takenFrom } from './packet';
 
 const cropOf = (id: string) => builtInCatalogue.crop(id) as Crop;
 const [leek, onion] = [cropOf('leek'), cropOf('onion')];
@@ -99,10 +99,22 @@ describe('what a planting is started from', () => {
 
 describe('what was started today', () => {
   const garlic = cropOf('garlic');
-  it('came out of the box if it is seed, or a crop that never is', () => {
-    const date = '2027-05-10';
-    expect(isFromBox(leek, { as: 'sown', date })).toBe(true);
-    expect(isFromBox(leek, { as: 'planted', date })).toBe(false);
-    expect(isFromBox(garlic, { as: 'planted', date })).toBe(true);
+  const date = '2027-03-20';
+  const took = (crop: Crop, as: 'sown' | 'planted', packets: SeedPacket[]) =>
+    takenFrom({}, crop, inBox(crop, packets), {
+      method: undefined,
+      started: { as, date },
+      mayPick: true,
+    }).variety.packetId;
+  it('came out of the box as seed when it was sown, and as sets or cloves when it was planted', () => {
+    expect(took(leek, 'sown', [noName])).toBe('p3');
+    expect(took(leek, 'planted', [noName])).toBeUndefined();
+    expect(took(garlic, 'planted', [aPacket('g', garlic)])).toBe('g');
+    const seed = aPacket('seed', onion, { unit: 'seeds' });
+    const sets = aPacket('sets', onion, { unit: 'sets' });
+    expect(took(onion, 'planted', [sets])).toBe('sets');
+    expect(took(onion, 'planted', [seed])).toBeUndefined();
+    expect(took(onion, 'sown', [sets])).toBeUndefined();
+    expect(took(onion, 'sown', [sets, seed])).toBe('seed');
   });
 });
