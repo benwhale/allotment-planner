@@ -7,6 +7,7 @@ import {
   repo,
   seedIfEmpty,
 } from '../db';
+import { keepInStep } from '../services/sync';
 import { weatherService } from '../services/weather';
 
 /** After this the first screen opens with what there is, and the rest follows. */
@@ -26,6 +27,8 @@ export async function start(): Promise<void> {
   // What cannot be read is for the screens to say.
   const everything = Promise.allSettled([readAhead(), readWeather(), letters]);
   await Promise.race([everything, new Promise((done) => setTimeout(done, LONGEST_WAIT_MS))]);
+  // What other devices changed comes in while the first screen is there already.
+  keepInStep();
   // Asks the browser not to clear our data. Settings shows the answer. Not awaited: some browsers
   // put the question to the user, and the app must open meanwhile.
   void navigator.storage?.persist?.().catch(() => false);

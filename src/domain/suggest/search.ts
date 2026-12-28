@@ -140,7 +140,14 @@ export function placeFor(
     const size = sizeOf(crop, site);
     if (size === null) continue;
     const before = arranger.settle(site, entries)?.points ?? 0;
-    for (const part of partsFor(arranger, site, entries, size)) {
+    const own = partsFor(arranger, site, entries, size);
+    const parts = new Map(
+      [...own, ...arranger.sharedParts(site, entries, crop)].map((part) => [
+        `${part.from} ${part.to}`,
+        part,
+      ]),
+    );
+    for (const part of parts.values()) {
       const entry = { crop, part };
       const after = arranger.settleWith(site, entries, entry);
       if (!after) continue;

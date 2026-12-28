@@ -1,10 +1,11 @@
 /** What is known about each crop in each bed. Each answer is worked out once. */
 import { type ConditionAdvice, conditionRules } from '../condition';
 import type { FrostDates, ISODate } from '../types';
+import { isFiller, type Shared, shareWith } from './among';
 import type { Entry } from './arrange';
 import { placeTerms, type Term, timeTerms } from './fits';
 import type { Part } from './parts';
-import type { Site } from './sites';
+import type { Site, Standing } from './sites';
 import { type Chance, type Timing, timingOf, type Wanted } from './timing';
 
 /** Crops and beds go by their number, and none of it depends on which others there are. */
@@ -22,6 +23,10 @@ export interface Knowledge {
   timeTerms(crop: number, site: number, part: Part, chance: Chance): Term[];
   /** The days on which the soil of a bed is ready for a crop, if it is not yet at its best time. */
   soilWaits(crop: number, site: number): SoilWait[];
+  /** How a crop would grow among another one, in that one's part of a bed. Null when it had better not. */
+  among(crop: number, site: number, host: Standing | (Entry & { chance: Chance })): Shared | null;
+  /** It takes the ground that the others leave. */
+  isFiller(crop: number): boolean;
   /** The order in which crops are settled. It is the same in every bed, and whatever else is there. */
   byStart(a: Entry, b: Entry): number;
 }
@@ -41,7 +46,12 @@ const NEEDS_TIME: Partial<Record<ConditionAdvice['rule'], string>> = {
 export function knowledgeOf(
   wanted: readonly Wanted[],
   sites: readonly Site[],
-  { season, frost, today }: { season: number; frost: FrostDates; today: ISODate },
+  {
+    season,
+    frost,
+    today,
+    household,
+  }: { season: number; frost: FrostDates; today: ISODate; household: number | undefined },
 ): Knowledge {
   const wish = (crop: number) => wanted[crop] as Wanted;
   const at = (site: number) => sites[site] as Site;
@@ -65,6 +75,8 @@ export function knowledgeOf(
     const { best, outlook } = usual(crop);
     return `${best?.from ?? outlook.start.from} ${item.id}`;
   });
+  const fillers = wanted.map(isFiller);
+  const shared = new Map<string, Shared | null>();
   const inOrder = starts.toSorted();
   const turns = starts.map((start) => inOrder.indexOf(start));
   return {
@@ -90,6 +102,21 @@ export function knowledgeOf(
           : [],
       );
     }),
+    among(crop, site, host) {
+      const isThere = 'plantingId' in host;
+      const { from, until } = isThere ? host : host.chance;
+      const where = isThere ? host.plantingId : `${host.crop} ${host.part.from} ${host.part.to}`;
+      const key = `${crop} ${site} ${where} ${from} ${until}`;
+      let found = shared.get(key);
+      if (found === undefined) {
+        const main = isThere ? host : { ...wish(host.crop), chance: host.chance, part: host.part };
+        const ground = { site: at(site), frost, today, household };
+        found = shareWith(main, wish(crop), timing(crop, site), ground);
+        shared.set(key, found);
+      }
+      return found;
+    },
+    isFiller: (crop) => fillers[crop] === true,
     byStart: (a, b) => (turns[a.crop] ?? 0) - (turns[b.crop] ?? 0),
   };
 }

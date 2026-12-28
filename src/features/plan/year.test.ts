@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Draft, FOR_GOOD } from '@/domain/suggest';
-import { stageOf, yearWords } from './year';
+import { nextWords, stageOf, yearWords } from './year';
 
 const so = (
   placed: number,
@@ -58,6 +58,22 @@ describe('how far the plan has got', () => {
         'You have 1 crop on your list. It is not in the draft. Open the draft to see why.',
       );
     }
+  });
+
+  it('has a plan for the empty beds next, though something was sown in autumn', () => {
+    const bed = (standing: object[]) => ({ placements: [], standing });
+    const beans = { from: '2026-11-05', until: '2027-06-22', crop: { id: 'broad-bean' } };
+    const kale = { from: '2026-06-01', until: '2027-04-01', crop: { id: 'kale' } };
+    const draft = { beds: [bed([beans]), bed([kale]), bed([])] };
+    const none = { unplaced: [], staying: [], leftOut: [], already: [] };
+    const soFar = stageOf({ draft: { ...draft, ...none } as unknown as Draft }, 2027);
+    expect(soFar).toMatchObject({ stage: 'planned', empty: 2 });
+    expect(yearWords(soFar, 2027)).toBe(
+      '1 crop is in your beds for 2027. 2 beds have no plan yet.',
+    );
+    expect(nextWords(soFar)).toBe('Plan the empty beds');
+    expect(nextWords({ waiting: 2, empty: 0 })).toBe('Draft places for the rest');
+    expect(nextWords({ waiting: 0, empty: 0 })).toBe('Change my plan');
   });
 
   it('says so in words', () => {

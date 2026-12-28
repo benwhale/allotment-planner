@@ -85,9 +85,9 @@ describe('what makes way for a crop', () => {
   });
 
   it('is not mentioned when it stays where it is after all', () => {
-    // The spinach is over before the leeks go in.
+    // The potatoes are over before the leeks go in.
     const items = list(
-      ['spinach', { ...lots, ...at('Bed 2', 0, 12) }],
+      ['potato-first-early', { ...lots, ...at('Bed 2', 0, 12) }],
       ['leek', { ...lots, ...at('Bed 1', 0, 12) }],
     );
     const [move] = movesFor('leek', items);
