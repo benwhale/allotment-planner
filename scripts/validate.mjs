@@ -31,7 +31,7 @@ const github = (path, ...args) =>
 // ── What is tested ───────────────────────────────────────────────────────────
 
 /** It measures time, and any other test beside it would slow it down. */
-const speedTest = 'map-frames.spec.ts';
+export const speedTest = 'map-frames.spec.ts';
 
 /**
  * One more try, to tell a real fault from a hiccup. What needed it is listed as shaky. Each run
@@ -67,7 +67,8 @@ const stepsFor = (place) => [
 ];
 
 /** Undefined when the step did not get as far as writing it. */
-const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined);
+export const readJson = (file) =>
+  existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
 
 /**
  * @param {{
@@ -104,6 +105,7 @@ export function browserTests({ suites = [] } = {}) {
       tests.map((test) => ({
         name: `${test.projectName}: ${file}:${line} ${title}`,
         status: test.status,
+        seconds: Math.max(0, ...(test.results ?? []).map((r) => r.duration ?? 0)) / 1000,
       })),
     ),
   ];

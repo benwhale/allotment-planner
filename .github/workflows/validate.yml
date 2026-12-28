@@ -5,54 +5,36 @@ on:
 permissions:
   contents: read
 jobs:
-  probe-container:
+  part:
+    name: ${{ matrix.part }} ${{ matrix.w }}
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.66.1-noble
-    steps:
-      - run: node --version; ls /ms-playwright
-  probe-apt:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: node --version; google-chrome --version; nproc; free -g
-      - uses: actions/setup-node@v7
-        with: { node-version: 24 }
-      - name: ci without cache
-        run: npm ci --no-audit --no-fund
-      - name: webkit only
-        run: npx playwright install webkit
-      - name: chromium only
-        run: npx playwright install chromium
-      - name: dry
-        run: npx playwright install-deps --dry-run webkit
-      - name: deps
-        run: |
-          sudo rm -f /var/lib/man-db/auto-update
-          time sudo apt-get update
-          time npx playwright install-deps webkit
-      - name: size
-        run: du -sh ~/.cache/ms-playwright/* /var/cache/apt/archives; ls /var/cache/apt/archives | wc -l
-  time:
-    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        project: [iPhone, Pixel]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [checks, speed, unit 1/3, unit 2/3, unit 3/3, iPhone 1/11, iPhone 2/11, iPhone 3/11, iPhone 4/11, iPhone 5/11, iPhone 6/11, iPhone 7/11, iPhone 8/11, iPhone 9/11, Pixel 1/5, Pixel 2/5, Pixel 3/5, Pixel 4/5]
+        w: [4]
+        include:
+          - { part: iPhone 1/11, w: 2 }
+          - { part: iPhone 1/11, w: 3 }
+    env:
+      BROWSER: ${{ startsWith(matrix.part, 'iPhone') && 'webkit' || (startsWith(matrix.part, 'Pixel') || matrix.part == 'speed') && 'chromium' || 'none' }}
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm }
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps ${{ matrix.project == 'iPhone' && 'webkit' || 'chromium' }}
-      - name: test
-        continue-on-error: true
-        env: { PLAYWRIGHT_JSON_OUTPUT_FILE: /tmp/r.json, CI: 'true' }
-        run: |
-          npx playwright test --list --project=${{ matrix.project }} | grep '›' | grep -v map-frames | awk 'NR%8==${{ matrix.shard }}-1' > /tmp/list
-          wc -l /tmp/list; head -2 /tmp/list
-          npx playwright test --test-list /tmp/list --trace off --retries 1 --reporter line,json
-      - run: |
-          node -e '
-          const out=[];const walk=(s)=>{(s.suites??[]).forEach(walk);(s.specs??[]).forEach(x=>x.tests.forEach(t=>out.push([t.projectName,x.file,x.line,x.title,t.status,t.results.map(r=>r.duration)])))};
-          const r=JSON.parse(require("fs").readFileSync("/tmp/r.json"));walk(r);console.log("STATS",JSON.stringify(r.stats));for(const o of out)console.log("T",JSON.stringify(o))'
+        with: { node-version: 24, package-manager-cache: false }
+      - uses: actions/cache@v6
+        with:
+          key: validate-1-${{ env.BROWSER }}-${{ hashFiles('package-lock.json') }}
+          path: |
+            node_modules
+            ~/.cache/ms-playwright
+            ~/browser-libraries
+      - name: Prepare
+        timeout-minutes: 3
+        run: .github/scripts/prepare-validate.sh "$BROWSER"
+      - name: Test
+        env: { PART: '${{ matrix.part }}', IPHONE_WORKERS: '${{ matrix.w }}' }
+        run: node scripts/validate-part.mjs $PART

@@ -27,7 +27,13 @@ export default defineConfig({
         ...devices['iPhone 15'],
         // WebKit on Linux keeps the shaders that it has compiled. Once a cloud sandbox has moved to
         // another processor, they can crash its pages.
-        launchOptions: { env: { ...process.env, MESA_SHADER_CACHE_DISABLE: 'true' } },
+        launchOptions: {
+          env: {
+            ...process.env,
+            MESA_SHADER_CACHE_DISABLE: 'true',
+            WEBKIT_SKIA_ENABLE_CPU_RENDERING: '1',
+          },
+        },
       },
       // Frame times are for the Pixel project. WebKit on Linux draws without a graphics chip (moving
       // even an empty sheet of the map's size takes it 30 ms a frame) and cannot be slowed down by a
@@ -36,7 +42,7 @@ export default defineConfig({
       // One page of it keeps more than one core busy for the same reason. Four at once take hardly
       // less time than two, but each is so slow that the longer tests of the map run out of it. The
       // others of a run test the Pixel meanwhile.
-      workers: 2,
+      workers: Number(process.env.IPHONE_WORKERS ?? 2),
       timeout: 60_000,
     },
     {
@@ -55,7 +61,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run build && npm run build:preview && npm run preview',
+    command: process.env.E2E_IS_BUILT
+      ? 'npm run preview'
+      : 'npm run build && npm run build:preview && npm run preview',
     url: `http://localhost:${port}/allotment-planner/`,
     reuseExistingServer: false,
     timeout: 120_000,
