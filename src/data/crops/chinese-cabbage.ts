@@ -108,6 +108,12 @@ export default {
   ],
   care: [
     {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 21,
+      note: 'To about 35 cm apart for full heads, or 15 cm for baby leaves. Eat the thinnings.',
+    },
+    {
       name: 'Tie the leaves up',
       afterStage: 'firstHarvest',
       offsetDays: -14,

@@ -122,7 +122,14 @@ export default {
       why: 'Gives winter and early spring leaves',
     },
   ],
-  care: [],
+  care: [
+    {
+      name: 'Thin the seedlings',
+      afterStage: 'sowDirect',
+      offsetDays: 28,
+      note: 'To about 10 cm apart, and add the thinnings to a salad. There is no need if you cut them as baby leaves.',
+    },
+  ],
   milestones: [
     {
       key: 'true-leaves',

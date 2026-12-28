@@ -28,6 +28,7 @@ import {
   isPlantedDormant,
   methodOf,
   perennialSeasons,
+  transplantAgeDays,
   withVariety,
 } from './crop';
 import {
@@ -75,6 +76,11 @@ type TaskPlanting = Scheduled & Pick<Planting, 'id' | 'bedId' | 'successionIndex
 /** A care job nobody ticked off stops being worth a line after this long. */
 const CARE_LINGER_DAYS = 14;
 const CARE_WINDOW_DAYS = 10;
+/** Late thinning still does a lot of good, and nobody notices that it was forgotten. */
+const THINNING_LINGERS_DAYS = 28;
+
+/** Thinning what was sown in the ground. Those jobs all have a name that starts with "Thin". */
+export const isThinning = ({ key }: Pick<Task, 'key'>): boolean => /:care:thin-/.test(key);
 
 /** Leeks and roots stand until they are wanted, so there is no hurry between one and the next. */
 const LIFT_EVERY_DAYS = 14;
@@ -561,10 +567,22 @@ function anchorFor(e: Expectation, stage: StageKey): DateWindow | null {
   return (e.get(stage) ?? (other && e.get(other)))?.expected ?? null;
 }
 
+/**
+ * Days that a job comes later for a crop that is sown where it grows. One that is so many days after
+ * planting out is for plants that were weeks old by then.
+ */
+export function laterFromSeed(
+  crop: Crop,
+  { afterStage, offsetDays }: Crop['care'][number],
+): number {
+  return afterStage === 'plantOut' && offsetDays > 0 ? transplantAgeDays(crop) : 0;
+}
+
 /** The first day for one of the crop's jobs. Null when this way of growing has no need of it. */
-export function careDay(e: Expectation, care: Crop['care'][number]): ISODate | null {
+export function careDay(e: Expectation, crop: Crop, care: Crop['care'][number]): ISODate | null {
   const anchor = anchorFor(e, care.afterStage);
-  return anchor && addDays(anchor.from, care.offsetDays);
+  const wait = e.get(care.afterStage) ? 0 : laterFromSeed(crop, care);
+  return anchor && addDays(anchor.from, care.offsetDays + wait);
 }
 
 /** What holds it up. Beans that climb the sweetcorn need no canes. */
@@ -595,7 +613,7 @@ function supportTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext):
   const goesIn = anchorFor(e, 'plantOut')?.from ?? null;
   const own = care.find((c) => c.putsUpSupport);
   const after = HELD_AFTER_DAYS[support] ?? -HELD_BEFORE_DAYS;
-  const from = own ? careDay(e, own) : goesIn && addDays(goesIn, after);
+  const from = own ? careDay(e, ctx.crop, own) : goesIn && addDays(goesIn, after);
   if (!from) return [];
   const to = goesIn && from < goesIn ? goesIn : addDays(from, CARE_WINDOW_DAYS);
   // The crop's file is about the usual one.
@@ -616,7 +634,7 @@ function supportTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext):
 function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
   const names = keyNames(ctx.crop.care.map((c) => c.name));
   const tasks = ctx.crop.care.flatMap((care, i): Task[] => {
-    const from = careDay(e, care);
+    const from = careDay(e, ctx.crop, care);
     if (!from || care.putsUpSupport) return [];
     return [
       {
@@ -630,7 +648,18 @@ function careTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Ta
       },
     ];
   });
-  return tasks.filter((t) => addDays(t.window.to, CARE_LINGER_DAYS) >= ctx.today);
+  return tasks.filter((t) => lastDayOf(t, e) >= ctx.today);
+}
+
+/** Until when a care job is worth a line. Nobody thins what is ready to pick, or has been moved. */
+function lastDayOf(task: Task, e: Expectation): ISODate {
+  const { to } = task.window;
+  if (!isThinning(task)) return addDays(to, CARE_LINGER_DAYS);
+  const moved = e.get('plantOut');
+  if (moved?.state === 'done') return addDays(moved.expected.from, -1);
+  const next = (moved ?? e.get('firstHarvest'))?.expected.from;
+  const last = addDays(to, THINNING_LINGERS_DAYS);
+  return next ? earlier(last, later(to, next)) : last;
 }
 
 const SATISFIED_BY: Record<Crop['protection'][number]['type'], readonly Cover[]> = {

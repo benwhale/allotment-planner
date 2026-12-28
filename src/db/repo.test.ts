@@ -1144,6 +1144,22 @@ describe('settings', () => {
     expect(await repo.getSetting('theme')).toBe('sun');
     await expect(repo.setSetting('theme', 'pink' as never)).rejects.toThrow();
   });
+
+  it('remember the frosts that were seen, and forget what they cannot read', async () => {
+    const { db, repo } = testDb();
+    expect(await repo.getSetting('frostSeen')).toBeNull();
+    const seen = {
+      plotAt: 1,
+      forecastAt: 2,
+      until: '2027-05-19',
+      nights: [{ date: '2027-05-15', tMinC: -1.2 }],
+      shift: { date: '2027-05-14', tMinC: -0.5, on: '2027-05-12' },
+    };
+    await repo.setSetting('frostSeen', seen);
+    expect(await repo.getSetting('frostSeen')).toEqual(seen);
+    await db.settings.put({ key: 'frostSeen', value: { nights: 'an older shape' } });
+    expect(await repo.getSetting('frostSeen')).toBeNull();
+  });
 });
 
 describe('weather cache', () => {
