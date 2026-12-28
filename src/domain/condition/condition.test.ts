@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { builtInCatalogue } from '../../data/crops';
 import {
   mustCrop,
   starterBeds,
@@ -9,7 +10,7 @@ import {
 } from '../../test/growing';
 import { addDays } from '../dates';
 import { describeReasons } from '../reasons';
-import type { Amendment, Planting } from '../types';
+import type { Amendment, Crop, Planting } from '../types';
 import {
   amendmentRules,
   conditionOf,
@@ -314,6 +315,22 @@ describe('conditionRules', () => {
     const mulched = [line('mulch', '2026-11-08', { mulch: 'compost' })];
     expect(brief('courgette', '2027-06-01', mulched)).toEqual([]);
     expect(brief('onion', '2027-04-01', [])).toEqual([]);
+  });
+
+  it('feeds courgettes plant by plant, and says that beans want the water and not the food', () => {
+    const inLibrary = (id: string) =>
+      conditionRules(bed, [], builtInCatalogue.crop(id) as Crop, '2027-06-01');
+    const [courgette] = inLibrary('courgette');
+    expect(courgette?.title).toBe('First add a bucketful of manure or compost for each plant');
+    const [beans] = inLibrary('runner-bean');
+    expect(beans?.title).toBe('Add manure or compost first');
+    expect(beans?.reasons.at(-1)).toMatchObject({
+      text: 'It likes rich soil that holds water, and there is no manure or compost on record',
+    });
+    const [corn] = inLibrary('sweetcorn');
+    expect(corn?.reasons.at(-1)).toMatchObject({
+      text: expect.stringMatching(/^A hungry crop/),
+    });
   });
 
   it('puts the most serious first', () => {
