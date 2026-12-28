@@ -1,13 +1,20 @@
 // Runs everything that a merge must not break, on what main will be after it: a pull request as it
-// is on GitHub, merged with the latest main, in a clean folder of its own.
+// is on GitHub, merged with the latest main.
 //
-//   npm run validate -- 52     tests pull request 52, and posts the result on it
-//   npm run validate           tests what is committed here, and posts nothing
+//   npm run validate -- 52          tests pull request 52 on GitHub's machines, all parts at once, and
+//                                   posts the result on it. Takes about two minutes.
+//   npm run validate -- 52 --here   the same on this machine, in a clean folder, one step after the
+//                                   other. For when GitHub's machines are out of order, and for the
+//                                   pictures of the key screens: it leaves them all in screenshots/.
+//                                   Takes about twenty minutes.
+//   npm run validate                tests what is committed here, on this machine, and posts nothing
 //
-// It takes about six minutes, and leaves pictures of the key screens in screenshots/. It ends with an
-// error unless every test ran and passed at the first try and main is still what it was, so that a
-// merge can follow it with `&&`: docs/04-build-plan.md section 2.2.
-import { execFileSync, spawn } from 'node:child_process';
+// It ends with an error unless every test ran and passed at the first try and main is still what it
+// was, so that a merge can follow it with `&&`: docs/04-build-plan.md section 2.2.
+//
+// What each of GitHub's machines does is in validate-part.mjs and .github/workflows/validate.yml.
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   closeSync,
   cpSync,
@@ -17,12 +24,14 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stripVTControlCharacters } from 'node:util';
+import { promisify, stripVTControlCharacters } from 'node:util';
 
+const execLater = promisify(execFile);
 const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8' }).trim();
 const git = (...args) => run('git', ...args);
 const github = (path, ...args) =>
@@ -31,7 +40,7 @@ const github = (path, ...args) =>
 // ── What is tested ───────────────────────────────────────────────────────────
 
 /** It measures time, and any other test beside it would slow it down. */
-const speedTest = 'map-frames.spec.ts';
+export const speedTest = 'map-frames.spec.ts';
 
 /**
  * One more try, to tell a real fault from a hiccup. What needed it is listed as shaky. Each run
@@ -67,7 +76,8 @@ const stepsFor = (place) => [
 ];
 
 /** Undefined when the step did not get as far as writing it. */
-const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined);
+export const readJson = (file) =>
+  existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
 
 /**
  * @param {{
@@ -91,24 +101,36 @@ export function unitTests({ testResults = [] } = {}) {
 }
 
 /**
- * @typedef {{ projectName?: string, status: string }} Result
+ * @typedef {{ projectName?: string, status: string, results?: { duration: number }[] }} Result
  * @typedef {{ file: string, line: number, title: string, tests: Result[] }} Spec
  * @typedef {{ specs?: Spec[], suites?: Suite[] }} Suite
  * @param {{ suites?: Suite[] }} [report] Playwright's
  */
-export function browserTests({ suites = [] } = {}) {
-  /** @returns {{ name: string, status: string }[]} */
+export function allTests({ suites = [] } = {}) {
   const inSuite = (/** @type {Suite} */ suite) => [
     ...(suite.suites ?? []).flatMap(inSuite),
     ...(suite.specs ?? []).flatMap(({ file, line, title, tests }) =>
-      tests.map((test) => ({
-        name: `${test.projectName}: ${file}:${line} ${title}`,
-        status: test.status,
+      tests.map(({ projectName, status, results = [] }) => ({
+        phone: projectName,
+        file,
+        line,
+        title,
+        status,
+        /** Of its longest try. */
+        seconds: Math.round(Math.max(0, ...results.map((r) => r.duration)) / 100) / 10,
       })),
     ),
   ];
-  const all = suites.flatMap(inSuite);
-  const named = (status) => all.filter((t) => t.status === status).map((t) => t.name);
+  return suites.flatMap(inSuite);
+}
+
+/** @param {{ suites?: Suite[] }} [report] Playwright's */
+export function browserTests(report) {
+  const all = allTests(report);
+  const named = (status) =>
+    all
+      .filter((t) => t.status === status)
+      .map(({ phone, file, line, title }) => `${phone}: ${file}:${line} ${title}`);
   return {
     passed: named('expected').length + named('flaky').length,
     failed: named('unexpected'),
@@ -147,8 +169,12 @@ function findings(steps) {
   ];
 }
 
-/** The comment on the pull request. Its first line is what a merge looks for. */
-export function comment({ head, main, steps }) {
+/**
+ * The comment on the pull request. Its first line is what a merge looks for.
+ *
+ * @param {{ head: string, main: string, steps: any[], seconds?: number, replaced?: string[] }} run
+ */
+export function comment({ head, main, steps, seconds, replaced = [] }) {
   return [
     `Validate: ${steps.every(isClean) ? 'PASSED' : 'FAILED'} at ${head} with main ${main}`,
     '',
@@ -161,8 +187,14 @@ export function comment({ head, main, steps }) {
     }),
     '',
     ...findings(steps),
-    'Tested as main will be after the merge, in a clean folder.',
+    `Tested as main will be after the merge${seconds ? `, in ${inWords(seconds)}` : ', in a clean folder'}.`,
     '',
+    ...(replaced.length > 0
+      ? [
+          `Done by a second machine, after the first gave up before any test: ${replaced.join('; ')}.`,
+          '',
+        ]
+      : []),
     '---',
     '_Generated by [Claude Code](https://claude.ai/code)_',
   ].join('\n');
@@ -200,25 +232,8 @@ function fetched(ref) {
   return sha;
 }
 
-async function main() {
-  const number = process.argv[2];
-  if (number !== undefined && !/^\d+$/.test(number)) {
-    throw new Error('Give the number of a pull request, or nothing.');
-  }
-  let branch;
-  if (number) {
-    const { head, base } = github(`pulls/${number}`);
-    if (head.repo?.full_name !== base.repo.full_name) {
-      throw new Error('This comes from a fork, and its code would run with your access to GitHub.');
-    }
-    branch = head.ref;
-  } else if (git('status', '--porcelain')) {
-    console.log('Only what is committed is tested, and there are changes here that are not.');
-  }
-  const mainSha = fetched('refs/heads/main');
-  // Not `refs/pull/<n>/head`, which stays at the commit before for some seconds after a push.
-  const head = branch ? fetched(`refs/heads/${branch}`) : git('rev-parse', 'HEAD');
-
+/** One step after the other on this machine, in a clean folder. */
+async function runHere({ head, main: mainSha, title }) {
   const work = mkdtempSync(join(tmpdir(), 'validate-'));
   const folder = join(work, 'app');
   /** Whether there is something in the logs to look into. */
@@ -286,7 +301,7 @@ async function main() {
         `This clashes with main in:\n${files || error.message}\nMerge main in first.`,
       );
     }
-    console.log(`${number ? `Pull request ${number}` : 'HEAD'} at ${head}, with main ${mainSha}`);
+    console.log(title);
 
     const plan = stepsFor({ port: await freePort(), work });
     const steps = [];
@@ -317,15 +332,232 @@ async function main() {
 
     keep('screenshots', '.');
     if (isKept) keep('test-results', work); // what was on the page when a browser test failed
-    const body = comment({ head, main: mainSha, steps });
-    console.log(number ? `Posted: ${post(number, body)}` : 'Not posted, without a pull request.');
-    console.log(findings(steps).join('\n'));
-    const isLatest = shaOf('refs/heads/main') === mainSha;
-    if (!isLatest) console.log('Main has moved on meanwhile. Run this again before merging.');
-    return isLatest && steps.every(isClean);
+    return { steps };
   } finally {
     cleanUp();
   }
+}
+
+// ── On GitHub's machines ─────────────────────────────────────────────────────
+
+/**
+ * GitHub runs 20 at once for an account like this one, and the preview of a pull request needs one.
+ * What stands in one name is done by one machine, one after the other. The speed of the map comes
+ * right after the checks, while the machine has nothing else to do.
+ */
+const shares = (kind, of) => Array.from({ length: of }, (_, i) => `${kind} ${i + 1}/${of}`);
+export const PARTS = [
+  'checks, speed, unit 1/5',
+  'unit 2/5, unit 3/5',
+  'unit 4/5, unit 5/5',
+  ...shares('iPhone', 10),
+  ...shares('Pixel', 6),
+];
+
+/** What the line with the result of a part begins with, in its log. */
+export const MARK = 'RESULT OF THIS PART: ';
+
+/** How long each browser test took in some run. validate-part.mjs shares them out by that. */
+export const timesFile = join(import.meta.dirname, 'test-times.json');
+
+const workflow = '.github/workflows/validate.yml';
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** What a part printed, once it is there: the log can come a moment after the end. */
+async function logOf(job) {
+  for (let i = 0; i < 5; i++) {
+    try {
+      const path = `repos/{owner}/{repo}/actions/jobs/${job.id}/logs`;
+      const { stdout } = await execLater('gh', ['api', path], { maxBuffer: 64 * 1024 * 1024 });
+      return stdout;
+    } catch {
+      await wait(1000);
+    }
+  }
+  return '';
+}
+
+/** Whether a machine gave up before any test, for example because a download got stuck. */
+const gaveUp = ({ steps = [] }) => {
+  const test = steps.find((step) => step.name === 'Test');
+  return !test || test.conclusion === 'skipped' || test.status === 'queued';
+};
+
+/**
+ * Has GitHub run some parts, and gives back the log of each that has ended, and whether its machine
+ * gave up. Waiting for a free machine can take longer than the tests.
+ *
+ * @returns {Promise<Map<string, { log: string, isLost: boolean }>>}
+ */
+async function runParts(parts, { head, main, ref }) {
+  const id = randomUUID().slice(0, 8);
+  const inputs = Object.entries({ id, head, main, parts: JSON.stringify(parts) });
+  run(
+    'gh',
+    'api',
+    `repos/{owner}/{repo}/actions/workflows/validate.yml/dispatches`,
+    ...['-f', `ref=${ref}`],
+    ...inputs.flatMap(([name, value]) => ['-f', `inputs[${name}]=${value}`]),
+  );
+  const ends = new Map();
+  const latest = Date.now() + 30 * 60_000;
+  let found;
+  while (ends.size < parts.length && Date.now() < latest) {
+    await wait(Number(process.env.VALIDATE_POLL_MS ?? 2500));
+    try {
+      found ??= github(
+        'actions/workflows/validate.yml/runs?event=workflow_dispatch&per_page=20',
+      ).workflow_runs.find((r) => r.display_title.endsWith(id));
+      if (!found) continue;
+      const { jobs } = github(`actions/runs/${found.id}/jobs?per_page=100`);
+      const ended = jobs.filter((job) => job.status === 'completed' && !ends.has(job.name));
+      await Promise.all(
+        ended.map(async (job) => {
+          ends.set(job.name, { log: await logOf(job), isLost: gaveUp(job) });
+        }),
+      );
+    } catch (error) {
+      console.log(`GitHub did not answer, and is asked again: ${error.message.split('\n')[0]}`);
+    }
+  }
+  return ends;
+}
+
+/** @returns {Record<string, any> | undefined} what came of each thing that a part did */
+export function resultIn(log = '') {
+  const line = log.split('\n').findLast((l) => l.includes(MARK));
+  return line && JSON.parse(line.slice(line.indexOf(MARK) + MARK.length));
+}
+
+/**
+ * The parts as a few steps. One counts as passed only if it did in all parts that have some of it, and
+ * if each test of a phone was run by one of them.
+ *
+ * @param {string[]} names of all parts
+ * @param {Map<string, any>} results of those that have one: by what the part did, such as `unit 1/5`
+ */
+export function stepsFrom(names, results) {
+  const titles = {
+    checks: 'Privacy, format and types',
+    unit: 'Unit tests',
+    iPhone: 'Browser tests on the iPhone',
+    Pixel: 'Browser tests on the Pixel',
+    speed: 'Speed of the map, on its own',
+  };
+  const tasks = names.flatMap((part) =>
+    part.split(', ').map((task) => ({ task, result: results.get(part)?.[task] })),
+  );
+  return Object.entries(titles).map(([kind, name]) => {
+    const mine = tasks.filter(({ task }) => task.split(' ')[0] === kind);
+    const all = mine.map(({ task, result }) => {
+      if (!result) return { isPassed: false, failed: [`${task} did not end`] };
+      const isExplained = result.isPassed || result.failed?.length > 0;
+      return isExplained ? result : { ...result, failed: [`${task}: see its log`] };
+    });
+    const list = (of) => all.flatMap((r) => r[of] ?? []);
+    const [failed, shaky, skipped] = [list('failed'), list('shaky'), list('skipped')];
+    const passed = all.reduce((sum, r) => sum + (r.passed ?? 0), 0);
+    let isPassed = all.every((r) => r.isPassed && r.passed !== 0);
+    const ran = passed + failed.length + skipped.length;
+    const total = all.find((r) => r.total !== undefined)?.total;
+    if (isPassed && total !== undefined && total !== ran) {
+      isPassed = false;
+      failed.push(`Only ${ran} of ${total} tests ran`);
+    }
+    const seconds = Math.max(0, ...all.map((r) => r.seconds ?? 0));
+    return { name, isPassed, seconds, passed, failed, shaky, skipped };
+  });
+}
+
+/** All parts at once, each on a machine of its own. */
+async function runOnGitHub({ head, main, branch, title }, shouldSaveTimes) {
+  let tree;
+  try {
+    tree = git('merge-tree', '--write-tree', '--name-only', '--no-messages', main, head);
+  } catch (error) {
+    const files = String(error.stdout ?? '').trim();
+    throw new Error(
+      `This clashes with main in:\n${files.split('\n').slice(1).join('\n') || error.message}\nMerge main in first.`,
+    );
+  }
+  console.log(title);
+  // GitHub takes the workflow from a branch: main, unless the pull request changes it.
+  const isChanged =
+    git('rev-parse', `${tree}:${workflow}`) !== git('rev-parse', `${main}:${workflow}`);
+  const where = { head, main, ref: isChanged ? branch : 'main' };
+
+  const ends = await runParts(PARTS, where);
+  // Only these get another try. Once the tests of a part have begun, whatever goes wrong may be their
+  // fault, and has to be looked into.
+  const lost = PARTS.filter((name) => ends.get(name)?.isLost);
+  if (lost.length > 0) {
+    console.log(`Once more, because the machine gave up: ${lost.join(', ')}`);
+    for (const [name, end] of await runParts(lost, where)) ends.set(name, end);
+  }
+
+  const results = new Map(
+    PARTS.map((name) => [name, resultIn(ends.get(name)?.log)]).filter(([, result]) => result),
+  );
+  const steps = stepsFrom(PARTS, results);
+  for (const step of steps) {
+    console.log(`${step.isPassed ? '✓' : '✗'} ${step.name}, ${inWords(step.seconds)}`);
+  }
+  const unclean = PARTS.filter((name) => !Object.values(results.get(name) ?? [{}]).every(isClean));
+  if (unclean.length > 0) {
+    const folder = mkdtempSync(join(tmpdir(), 'validate-'));
+    for (const name of unclean) {
+      const log = join(folder, `${name.replace(/\W+/g, '-')}.log`);
+      writeFileSync(log, ends.get(name)?.log ?? '');
+      console.log(`What ${name} printed is in ${log}`);
+    }
+  }
+  if (shouldSaveTimes && unclean.length === 0) {
+    const times = [...results.values()]
+      .flatMap((r) => Object.values(r))
+      .flatMap((task) => Object.entries(task.times ?? {}));
+    const sorted = Object.fromEntries(times.toSorted(([a], [b]) => (a < b ? -1 : 1)));
+    writeFileSync(timesFile, `${JSON.stringify(sorted, null, 2)}\n`);
+  }
+  return { steps, replaced: lost };
+}
+
+// ── The command ──────────────────────────────────────────────────────────────
+
+async function main() {
+  const flags = process.argv.slice(2).filter((a) => a.startsWith('--'));
+  const [number] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  const unknown = flags.find((flag) => !['--here', '--save-times'].includes(flag));
+  if (unknown || (number !== undefined && !/^\d+$/.test(number))) {
+    throw new Error('Give the number of a pull request, or nothing.');
+  }
+  let branch;
+  if (number) {
+    const { head, base } = github(`pulls/${number}`);
+    if (head.repo?.full_name !== base.repo.full_name) {
+      throw new Error('This comes from a fork, and its code would run with your access to GitHub.');
+    }
+    branch = head.ref;
+  } else if (git('status', '--porcelain')) {
+    console.log('Only what is committed is tested, and there are changes here that are not.');
+  }
+  const start = Date.now();
+  const mainSha = fetched('refs/heads/main');
+  // Not `refs/pull/<n>/head`, which stays at the commit before for some seconds after a push.
+  const head = branch ? fetched(`refs/heads/${branch}`) : git('rev-parse', 'HEAD');
+  const title = `${number ? `Pull request ${number}` : 'HEAD'} at ${head}, with main ${mainSha}`;
+  const what = { head, main: mainSha, branch, title };
+
+  const isHere = !number || flags.includes('--here');
+  const { steps, replaced } = await (isHere
+    ? runHere(what)
+    : runOnGitHub(what, flags.includes('--save-times')));
+  const seconds = isHere ? undefined : Math.round((Date.now() - start) / 1000);
+  const body = comment({ head, main: mainSha, steps, seconds, replaced });
+  console.log(number ? `Posted: ${post(number, body)}` : 'Not posted, without a pull request.');
+  console.log(findings(steps).join('\n'));
+  const isLatest = shaOf('refs/heads/main') === mainSha;
+  if (!isLatest) console.log('Main has moved on meanwhile. Run this again before merging.');
+  return isLatest && steps.every(isClean);
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {

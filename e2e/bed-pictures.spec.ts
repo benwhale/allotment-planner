@@ -1,7 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
 import { openSection, sheet } from './helpers';
-import { shoot } from './pictures';
+import { sharp, shoot } from './pictures';
 import { setPlace, summerWeather } from './weather';
+
+test.use(sharp);
 
 test.use({ serviceWorkers: 'block' }); // for the made-up weather
 
