@@ -115,6 +115,7 @@ test('watering from a butt empties it, and what the user sees in it counts for m
 test('Today takes the water from where the last watering came from', async ({ page }) => {
   await plotWith(page, [{ ...butt, butt: { ...size, levelL: 200 } }]);
   await page.goto('./#/today');
+  await button(page, 'Carry more or fewer cans').click();
   await page.getByRole('radio', { name: 'All', exact: true }).check();
   const watered = (bed: string) => page.getByRole('checkbox', { name: `Watered: ${bed}` });
   await watered('Bed 8').click();
