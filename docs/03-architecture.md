@@ -322,7 +322,7 @@ interface ClimateStats { key: string; computedAt: number; years: number;
 interface Setting { key: string; value: unknown }
 ```
 
-Dexie tables: `plots, beds, areas, trees, structures, plantings, growItems, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, amendments, harvests, observations, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, editHistory, syncBase, syncClashes`. The last two belong to the device and serve sync (§8): `syncBase` has each record as the devices last had it in common, and `syncClashes` what a merge set aside. There is no outbox table: a record whose version differs from the one in `syncBase` is one that the others have not seen. Index `plotId`, `bedId`, `date` and `updatedAt` where present. A migration is a file in `src/db/migrations/` with an optional pure `upgradeRow(table, row)`, which upgrades both the device's database and backup files made by older versions.
+Dexie tables: `plots, beds, areas, trees, structures, plantings, growItems, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, amendments, harvests, observations, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, editHistory, syncBase, syncClashes`. The last two belong to the device and serve sync (§8): `syncBase` has each record as the devices last had it in common, and `syncClashes` what a merge set aside. There is no outbox table: a record whose version (`rev`, `updatedAt` and `deletedAt`) differs from the one in `syncBase` is one that the others have not seen. Index `plotId`, `bedId`, `date` and `updatedAt` where present. A migration is a file in `src/db/migrations/` with an optional pure `upgradeRow(table, row)`, which upgrades both the device's database and backup files made by older versions.
 
 The database name is `allotment` plus an optional build-time namespace (`VITE_DB_NAMESPACE`) so that PR previews on the same origin never touch real data.
 
@@ -896,7 +896,7 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 **Merging** is done on the devices, by `domain/sync` (pure) and `db/sync.ts`, with three versions of a record: the one last held in common, mine and theirs.
 
 - Lines in the logs are records of their own, so both devices' are kept. If both changed the same line, the later change wins whole.
-- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together change together. The steps in `actual` count one by one.
+- For things that stay (the ones that undo treats field by field, §4.6), changes to different fields are both kept. Fields that belong together go to one device as a group: a place, or a crop with its way of growing, its dates and its season. A mixture is a new version of the record, so it is sent. The steps in `actual` count one by one.
 - The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back.
 - Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
 - A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.

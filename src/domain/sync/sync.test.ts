@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeRow, type SyncedRow } from '.';
+import { mergeRow, restoreLost, type SyncedRow } from '.';
 
 const base: SyncedRow = {
   id: 'a',
@@ -57,7 +57,8 @@ describe('mergeRow', () => {
     const theirs = { ...crop, rev: 2, updatedAt: 20, methodId: 'direct', notes: 'x' };
     const { row, lost } = mergeRow('plantings', crop, mine, theirs);
     expect(row).toMatchObject({ cropId: 'carrot', methodId: 'module', notes: 'x' });
-    expect(lost?.keys).toEqual(['methodId']);
+    expect(lost?.keys).toEqual(expect.arrayContaining(['cropId', 'methodId']));
+    expect(lost && restoreLost(row, lost)).toMatchObject({ cropId: 'leek', methodId: 'direct' });
   });
 
   it('keeps the steps of a crop that were logged on both', () => {
@@ -72,6 +73,52 @@ describe('mergeRow', () => {
     const { row, lost } = mergeRow('plantings', crop, mine, theirs);
     expect(row.actual).toEqual({ sow: '2027-03-02', plantOut: '2027-05-01' });
     expect(lost).toBeNull();
+  });
+
+  it.each([
+    [{ cropId: 'garlic', methodId: 'sets' }, { start: '2027-10-01' }],
+    [{ methodId: 'sets', start: '2027-10-01' }, { seasonYear: 2028 }],
+    [{ methodId: 'direct-sow' }, { plan: { sowIndoors: 1 } }],
+  ])('takes a crop, its way of growing and its dates from one device: %o and %o', (a, b) => {
+    const item = { ...base, cropId: 'leek', methodId: 'plants', seasonYear: 2027, plan: {} };
+    const mine = { ...item, rev: 2, updatedAt: 20, ...a };
+    const theirs = { ...item, rev: 2, updatedAt: 30, ...b };
+    const { row, lost } = mergeRow('growItems', item, mine, theirs);
+    expect(row).toEqual(theirs);
+    expect(lost && restoreLost(row, lost)).toMatchObject({ ...item, ...a, updatedAt: 30, rev: 2 });
+  });
+
+  it('makes a mixture a version of its own, so that it is sent', () => {
+    const mine = edited(20, { soil: 'clay' });
+    const theirs = edited(30, { name: 'Theirs' });
+    expect(mergeRow('beds', base, mine, theirs).row).toMatchObject({ rev: 3, updatedAt: 30 });
+    expect(mergeRow('beds', base, edited(20, { name: 'Mine' }), theirs).row).toEqual(theirs);
+  });
+
+  it('sets aside only the steps that lost, so that putting them back wipes no others', () => {
+    const crop = { ...base, actual: { sow: '2027-03-01' } };
+    const mine = { ...crop, rev: 2, updatedAt: 20, actual: { sow: '2027-03-05' } };
+    const theirs = {
+      ...crop,
+      rev: 2,
+      updatedAt: 30,
+      actual: { sow: '2027-03-09', plantOut: '2027-05-01' },
+    };
+    const { row, lost } = mergeRow('plantings', crop, mine, theirs);
+    expect(row).toEqual(theirs);
+    expect(lost).toEqual({ keys: [], values: {}, entries: { actual: { sow: '2027-03-05' } } });
+    expect(lost && restoreLost(row, lost).actual).toEqual({
+      sow: '2027-03-05',
+      plantOut: '2027-05-01',
+    });
+  });
+
+  it('does not count a change that was taken back', () => {
+    const undone = { ...base, rev: 3, updatedAt: 40 };
+    const gone = edited(20, { deletedAt: 20 });
+    expect(mergeRow('beds', base, undone, gone)).toEqual({ row: gone, lost: null });
+    const theirs = edited(20, { name: 'Theirs' });
+    expect(mergeRow('notes', base, undone, theirs)).toEqual({ row: theirs, lost: null });
   });
 
   it('removes a field that one side removed', () => {

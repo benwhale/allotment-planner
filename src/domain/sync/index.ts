@@ -32,6 +32,34 @@ export const TOGETHER: readonly (readonly string[])[] = [
   ['kind', 'butt'],
 ];
 
+/**
+ * The same for a merge, where two people's worth of changes meet. A field is in one group only, so
+ * that a group goes to one device whole: a way of growing fits its crop, and dates fit both.
+ */
+const MERGED_TOGETHER: readonly (readonly string[])[] = [
+  ['bedId', 'region', 'hostId'],
+  [
+    'cropId',
+    'varietyId',
+    'varietyName',
+    'seedPacketId',
+    'methodId',
+    'layout',
+    'spacing',
+    'plan',
+    'pinned',
+    'start',
+    'seasonYear',
+  ],
+  ['kind', 'butt'],
+  ['x', 'y'],
+  ['soilDepthCm', 'raised'],
+  ['place', 'leftOut'],
+];
+
+const groupOf = (key: string): readonly string[] =>
+  MERGED_TOGETHER.find((group) => group.includes(key)) ?? [key];
+
 /** Fields that hold one entry for each step of a crop, which are logged one at a time. */
 const BY_ENTRY: readonly string[] = ['actual'];
 
@@ -57,10 +85,14 @@ export function isSameVersion(a: SyncMeta, b: SyncMeta): boolean {
   return a.rev === b.rev && a.updatedAt === b.updatedAt && a.deletedAt === b.deletedAt;
 }
 
-/** What a merge set aside: the fields that lost, and what they held. A missing value was not set. */
+/** What a merge set aside. `restoreLost` puts it back. */
 export interface Lost {
+  /** Whole fields, always with the ones that they belong with. */
   keys: string[];
+  /** What they held. One that is missing here was not set. */
   values: Record<string, unknown>;
+  /** Of a field with an entry for each step, only the entries that lost. Null = it had none. */
+  entries?: Record<string, Record<string, unknown>>;
 }
 
 export interface Merged {
@@ -81,6 +113,16 @@ export function withFields(
   return { ...Object.fromEntries(kept), ...values } as SyncedRow;
 }
 
+/** The row as it is now, with what a merge set aside in it again. */
+export function restoreLost(row: SyncedRow, { keys, values, entries = {} }: Lost): SyncedRow {
+  const next = withFields(row, keys, values);
+  for (const [key, lost] of Object.entries(entries)) {
+    const all = { ...(next[key] as Record<string, unknown> | undefined), ...lost };
+    next[key] = Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null));
+  }
+  return next;
+}
+
 /** The later of two versions. Both devices have to choose the same one, so ties go by content. */
 export function isLater(a: SyncedRow, b: SyncedRow): boolean {
   if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt;
@@ -95,26 +137,30 @@ const contentKeys = (...rows: SyncedRow[]): string[] =>
   );
 
 function mergeEntries(base: unknown, winner: unknown, loser: unknown) {
-  const [was, first, second] = [base, winner, loser].map(
-    (v) => (v ?? {}) as Record<string, unknown>,
-  ) as [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
-  const merged: Record<string, unknown> = {};
-  let isLost = false;
+  type Entries = Record<string, unknown>;
+  const [was, first, second] = [base ?? {}, winner ?? {}, loser ?? {}] as [
+    Entries,
+    Entries,
+    Entries,
+  ];
+  const merged: Entries = {};
+  const lost: Entries = {};
   for (const k of new Set([...Object.keys(was), ...Object.keys(first), ...Object.keys(second)])) {
-    const isChanged = !sameContent(first[k], was[k]);
-    const isOther = !sameContent(second[k], was[k]) && !sameContent(first[k], second[k]);
-    const value = isChanged || !isOther ? first[k] : second[k];
-    if (isChanged && isOther) isLost = true;
+    const isByWinner = !sameContent(first[k], was[k]);
+    const isByLoser = !sameContent(second[k], was[k]);
+    const value = isByLoser && !isByWinner ? second[k] : first[k];
     if (value !== undefined) merged[k] = value;
+    if (isByWinner && isByLoser && !sameContent(first[k], second[k])) lost[k] = second[k] ?? null;
   }
-  return { merged, isLost };
+  return { merged, lost };
 }
 
 /**
  * One row that two devices may both have changed since `base`, the version they last shared.
  *
- * - Changed on one of them: that one.
- * - Different fields of a thing that stays: both changes.
+ * - Changed on one of them: that one. A change that was taken back is none.
+ * - Different fields of a thing that stays: both changes. The row is a new version then, which
+ *   neither device has, so it has to be sent.
  * - The same field, or a line in a log: the later one, and `lost` has the other.
  * - Deleted on one and changed on the other: the later one. A deletion that loses is not `lost`,
  *   because the thing is there to be deleted again.
@@ -128,36 +174,42 @@ export function mergeRow(
   theirs: SyncedRow,
   isValid: (row: SyncedRow) => boolean = () => true,
 ): Merged {
-  if (!mine || (base && isSameVersion(mine, base))) return { row: theirs, lost: null };
-  if (base && isSameVersion(theirs, base)) return { row: mine, lost: null };
-  if (changedFields(mine, theirs).length === 0) return { row: theirs, lost: null };
+  if (!mine || changedFields(mine, theirs).length === 0) return { row: theirs, lost: null };
+  if (base && changedFields(base, mine).length === 0) return { row: theirs, lost: null };
+  if (base && changedFields(base, theirs).length === 0) return { row: mine, lost: null };
 
   const [winner, loser] = isLater(mine, theirs) ? [mine, theirs] : [theirs, mine];
   const whole = (): Merged => {
+    if (loser.deletedAt !== null) return { row: winner, lost: null };
     const keys = contentKeys(winner, loser);
-    const isEdit = loser.deletedAt === null && (!base || changedFields(base, loser).length > 0);
-    return { row: winner, lost: isEdit ? { keys, values: pick(loser, keys) } : null };
+    return { row: winner, lost: { keys, values: pick(loser, keys) } };
   };
   if (winner.deletedAt !== null || loser.deletedAt !== null) return whole();
   if (!base || base.deletedAt !== null || !isLasting(table)) return whole();
 
   const byWinner = new Set(changedFields(base, winner));
-  const byLoser = changedFields(base, loser);
-  let row = winner;
-  const lostKeys = new Set<string>();
-  for (const key of byLoser) {
-    if (sameContent(winner[key], loser[key])) continue;
+  let mixture = winner;
+  const lostKeys: string[] = [];
+  const entries: Record<string, Record<string, unknown>> = {};
+  for (const group of new Set(changedFields(base, loser).map(groupOf))) {
+    const key = group[0] ?? '';
     if (BY_ENTRY.includes(key)) {
-      const { merged, isLost } = mergeEntries(base[key], winner[key], loser[key]);
-      row = { ...row, [key]: merged };
-      if (isLost) lostKeys.add(key);
-      continue;
+      const { merged, lost } = mergeEntries(base[key], winner[key], loser[key]);
+      mixture = { ...mixture, [key]: merged };
+      if (Object.keys(lost).length > 0) entries[key] = lost;
+    } else if (!group.some((k) => byWinner.has(k))) {
+      mixture = withFields(mixture, group, pick(loser, group));
+    } else if (!group.every((k) => sameContent(winner[k], loser[k]))) {
+      lostKeys.push(...group);
     }
-    const partners = TOGETHER.filter((group) => group.includes(key)).flat();
-    if ([key, ...partners].some((k) => byWinner.has(k))) lostKeys.add(key);
-    else row = withFields(row, [key], pick(loser, [key]));
   }
-  if (!isValid(row)) return whole();
-  const keys = [...lostKeys];
-  return { row, lost: keys.length > 0 ? { keys, values: pick(loser, keys) } : null };
+  if (!isValid(mixture)) return whole();
+  const isMixed = changedFields(mixture, winner).length > 0;
+  const row = isMixed
+    ? { ...mixture, updatedAt: winner.updatedAt, rev: Math.max(mine.rev, theirs.rev) + 1 }
+    : winner;
+  const hasEntries = Object.keys(entries).length > 0;
+  if (lostKeys.length === 0 && !hasEntries) return { row, lost: null };
+  const lost: Lost = { keys: lostKeys, values: pick(loser, lostKeys) };
+  return { row, lost: hasEntries ? { ...lost, entries } : lost };
 }
