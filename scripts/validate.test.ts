@@ -13,7 +13,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { browserTests, comment, unitTests } from './validate.mjs';
+import playwright from '../playwright.config';
+import { browserTests, comment, MARK, PARTS, resultIn, stepsFrom, unitTests } from './validate.mjs';
+import { nameOf, split, testsIn, timesOf } from './validate-part.mjs';
 
 const [head, main] = ['a'.repeat(40), 'b'.repeat(40)];
 const step = (name: string, more = {}) => ({ name, isPassed: true, seconds: 5, ...more });
@@ -105,6 +107,101 @@ describe('reading the reports', () => {
   });
 });
 
+describe('sharing the browser tests out', () => {
+  const list = `Listing tests:
+  [Pixel] › bed.spec.ts:12:3 › a bed › is watered
+  [Pixel] › plot.spec.ts:4:1 › a bed is moved
+Total: 2 tests in 2 files`;
+
+  it('finds the tests in the list, by names that stay when lines move', () => {
+    const tests = testsIn(list);
+    expect(tests.map(nameOf)).toEqual([
+      '[Pixel] › bed.spec.ts › is watered',
+      '[Pixel] › plot.spec.ts › a bed is moved',
+    ]);
+    const spec = { file: 'bed.spec.ts', line: 90, title: 'is watered' };
+    const results = [{ duration: 900 }, { duration: 2340 }];
+    const suites = [
+      {
+        suites: [
+          { specs: [{ ...spec, tests: [{ projectName: 'Pixel', status: 'flaky', results }] }] },
+        ],
+      },
+    ];
+    expect(timesOf({ suites })).toEqual({ '[Pixel] › bed.spec.ts › is watered': 2.3 });
+  });
+
+  it('gives each test to one machine, and each machine about as much to do', () => {
+    const tests = Array.from({ length: 30 }, (_, i) => `[Pixel] › a.spec.ts:${i}:1 › test ${i}`);
+    const times = Object.fromEntries(tests.slice(0, 20).map((t, i) => [nameOf(t), 1 + i]));
+    const parts = split(tests, times, 4);
+    expect(parts.flat().toSorted()).toEqual(tests.toSorted());
+    // Those that nobody has timed count as a usual one, 11 s here.
+    const seconds = parts.map((p) => p.reduce((sum, t) => sum + (times[nameOf(t)] ?? 11), 0));
+    expect(Math.max(...seconds) - Math.min(...seconds)).toBeLessThanOrEqual(11);
+    expect(split(tests.toReversed(), times, 4)).toEqual(parts);
+  });
+});
+
+describe('what the machines say, put together', () => {
+  const names = ['checks, speed, unit 1/2', 'unit 2/2', 'iPhone 1/2', 'iPhone 2/2', 'Pixel 1/1'];
+  const good = { isPassed: true, passed: 3, failed: [], shaky: [], skipped: [], seconds: 9 };
+  /** Of all tasks as they should be, but for some. */
+  const results = (over: Record<string, object | undefined> = {}) =>
+    new Map(
+      names
+        .filter((name) => !(name in over && !over[name]))
+        .map((name) => {
+          const tasks = name.split(', ').map((task) => {
+            const total = task.startsWith('iPhone') ? { total: 6 } : {};
+            return [task, { ...good, ...total, ...over[task] }];
+          });
+          return [name, Object.fromEntries(tasks)];
+        }),
+    );
+  const iPhone = (over?: Record<string, object | undefined>) => stepsFrom(names, results(over))[2];
+
+  it('adds up the parts of a phone, and takes the time of the slowest', () => {
+    expect(stepsFrom(names, results()).every((s) => s.isPassed)).toBe(true);
+    expect(iPhone({ 'iPhone 2/2': { seconds: 12 } })).toMatchObject({ passed: 6, seconds: 12 });
+    expect(stepsFrom(names, results())[1]).toMatchObject({ name: 'Unit tests', passed: 6 });
+  });
+
+  it('is not good when a test failed, a part is missing or a test was in no part', () => {
+    const failed = ['iPhone: a.spec.ts:1 a test'];
+    expect(iPhone({ 'iPhone 1/2': { isPassed: false, passed: 2, failed } })).toMatchObject({
+      isPassed: false,
+      failed,
+    });
+    expect(iPhone({ 'iPhone 1/2': undefined })).toMatchObject({
+      isPassed: false,
+      failed: ['iPhone 1/2 did not end'],
+    });
+    expect(iPhone({ 'iPhone 1/2': { passed: 2 } })).toMatchObject({
+      isPassed: false,
+      failed: ['Only 5 of 6 tests ran'],
+    });
+    expect(iPhone({ 'iPhone 1/2': { isPassed: false, passed: 0 } })?.failed).toContain(
+      'iPhone 1/2: see its log',
+    );
+  });
+
+  it('has a share for every phone that Playwright knows', () => {
+    const phones = playwright.projects?.map(({ name }) => name);
+    const inParts = new Set(
+      PARTS.map((p) => p.split(' ')[0]).filter((k) => /^[A-Z]|^iP/.test(k ?? '')),
+    );
+    expect([...inParts].toSorted()).toEqual(phones?.toSorted());
+  });
+
+  it('is read from the last such line of a log', () => {
+    expect(resultIn(`2026 one\n2026 ${MARK}{"a":1}\n2026 ${MARK}{"a":2}\n2026 end`)).toEqual({
+      a: 2,
+    });
+    expect(resultIn('nothing')).toBeUndefined();
+  });
+});
+
 /**
  * The whole command, on a small repository of its own. Scripts stand in for npm and gh: they write
  * down how they were called, and then do what the test has put in a file with the name of the step.
@@ -130,7 +227,11 @@ describe('a run', () => {
   };
 
   /** Pull request 7 adds one file, and main has got another since. */
-  function project({ check = unitReport('passed'), e2e = browserReport('expected') } = {}) {
+  function project({
+    check = unitReport('passed'),
+    e2e = browserReport('expected'),
+    gitHub = '() => ({})',
+  } = {}) {
     const root = mkdtempSync(join(base, 'project-'));
     const at = (...names: string[]) => join(root, ...names);
     const read = (name: string) => (existsSync(at(name)) ? readFileSync(at(name), 'utf8') : '');
@@ -141,6 +242,7 @@ describe('a run', () => {
       STAND_IN: root,
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
+      VALIDATE_POLL_MS: '20',
     };
     const git = (...args: string[]) => {
       const as = ['-c', 'user.name=Test', '-c', 'user.email=test@example.org'];
@@ -161,7 +263,8 @@ describe('a run', () => {
       chmodSync(file, 0o755);
     };
 
-    for (const name of ['app/scripts', 'bin', 'tmp']) mkdirSync(at(name), { recursive: true });
+    for (const name of ['app/scripts', 'app/.github/workflows', 'bin', 'tmp'])
+      mkdirSync(at(name), { recursive: true });
     executable(
       at('bin/npm'),
       `echo "$1 $2" >> "$STAND_IN/npm-calls"
@@ -175,6 +278,15 @@ describe('a run', () => {
       `echo "$2 $3 $4" >> "$STAND_IN/gh-calls"
        case "$2" in
          */pulls/7) cat "$STAND_IN/pull.json" ;;
+         */dispatches)
+           for word; do case "$word" in
+             inputs*id*) echo "{ \\"workflow_runs\\": [{ \\"id\\": 5, \\"display_title\\": \\"validate \${word#*=}\\" }] }" > "$STAND_IN/runs.json" ;;
+             inputs*parts*) echo "\${word#*=}" >> "$STAND_IN/parts" ;;
+             ref=*) echo "$word" > "$STAND_IN/ref" ;;
+           esac; done ;;
+         */workflows/validate.yml/runs*) cat "$STAND_IN/runs.json" ;;
+         */runs/5/jobs*) node "$STAND_IN/jobs.mjs" ;;
+         */logs) node "$STAND_IN/log.mjs" "$2" ;;
          */comments\\?*) cat "$STAND_IN/comments.json" ;;
          *) for last; do :; done; echo "$last" > "$STAND_IN/posted"
             echo '{ "html_url": "https://example.org/comment" }' ;;
@@ -193,6 +305,7 @@ describe('a run', () => {
     execFileSync('git', ['init', '-q', '-b', 'main', at('app')], { env });
     git('remote', 'add', 'origin', at('origin'));
     executable(at('app/scripts/get-webkit.sh'), '');
+    writeFileSync(at('app/.github/workflows/validate.yml'), 'on: workflow_dispatch');
     const first = commit('shared.txt', 'one');
     git('switch', '-q', '-c', 'feature');
     const head = commit('from-the-pull-request.txt', 'new');
@@ -203,6 +316,26 @@ describe('a run', () => {
     const main = commit('from-main.txt', 'newer');
     git('push', '-q', 'origin', 'main');
     git('reset', '-q', '--hard', first);
+
+    // Each part of a run on GitHub has ended, and its log has what the test wants it to say.
+    writeFileSync(
+      at('jobs.mjs'),
+      `import { readFileSync } from 'node:fs';
+       const asked = readFileSync('${at('parts')}', 'utf8').trim().split('\\n');
+       const jobs = JSON.parse(asked.at(-1)).map((name) =>
+         ({ id: asked.length + '-' + encodeURIComponent(name), name, status: 'completed',
+           steps: [{ name: 'Test', conclusion: (${gitHub})(name, asked.length) === null ? 'skipped' : 'success' }] }));
+       console.log(JSON.stringify({ jobs }));`,
+    );
+    writeFileSync(
+      at('log.mjs'),
+      `const [, time, part] = /jobs\\/(\\d+)-(.*)\\/logs/.exec(process.argv[2]);
+       const name = decodeURIComponent(part);
+       const total = Number(/^(?:iPhone|Pixel) .*\\/(\\d+)/.exec(name)?.[1]) || undefined;
+       const good = { isPassed: true, seconds: 9, passed: 1, failed: [], shaky: [], skipped: [], total };
+       const over = (${gitHub})(name, Number(time));
+       console.log(over === null || over.isCutOff ? 'stuck' : '2026 ${MARK}' + JSON.stringify(Object.fromEntries(name.split(', ').map((task) => [task, { ...good, ...over }]))));`,
+    );
 
     return { at, read, env, git, commit, head, main };
   }
@@ -225,7 +358,7 @@ describe('a run', () => {
 
   it('tests the pull request merged with the latest main, and posts that it passed', async () => {
     const p = project();
-    const { code, printed } = await validate(p, '7');
+    const { code, printed } = await validate(p, '7', '--here');
     expect(printed).toContain('Posted: https://example.org/comment');
     expect(code).toBe(0);
     expect(p.read('npm-calls').trim().split('\n')).toEqual([
@@ -257,7 +390,7 @@ describe('a run', () => {
       { id: 2, body: 'Validate: FAILED at …' },
     ];
     writeFileSync(p.at('comments.json'), JSON.stringify(comments));
-    await validate(p, '7');
+    await validate(p, '7', '--here');
     expect(p.read('gh-calls')).toContain('/issues/comments/2 -X PATCH');
   });
 
@@ -268,7 +401,7 @@ describe('a run', () => {
     ['a report is missing', { e2e: 'true' }],
   ])('ends with an error when %s, and keeps what was printed', async (_, steps) => {
     const p = project(steps);
-    const { code, printed } = await validate(p, '7');
+    const { code, printed } = await validate(p, '7', '--here');
     expect(code).toBe(1);
     expect(p.read('posted')).toMatch(/^body=Validate: FAILED at /);
     const log = /What it printed is in (.*)/.exec(printed)?.[1] ?? '';
@@ -284,7 +417,7 @@ describe('a run', () => {
             while [ "$1" != --output ]; do shift; done
             rm -rf "$2"; mkdir -p "$2"; echo page > "$2/page.md"`,
     });
-    const { printed } = await validate(p, '7');
+    const { printed } = await validate(p, '7', '--here');
     const log = /What it printed is in (.*)/.exec(printed)?.[1] ?? '';
     const kept = join(log, '../test-results');
     expect(readdirSync(kept, { recursive: true }).toSorted()).toEqual([
@@ -297,7 +430,7 @@ describe('a run', () => {
 
   it('stops at the step that fails', async () => {
     const p = project({ check: 'exit 1' });
-    await validate(p, '7');
+    await validate(p, '7', '--here');
     expect(p.read('npm-calls')).not.toContain('e2e');
   });
 
@@ -305,7 +438,7 @@ describe('a run', () => {
     const p = project({
       e2e: `${browserReport('expected')}; git push -q origin HEAD:refs/heads/main`,
     });
-    const { code, printed } = await validate(p, '7');
+    const { code, printed } = await validate(p, '7', '--here');
     expect(printed).toContain('Main has moved on');
     expect(code).toBe(1);
   });
@@ -315,7 +448,7 @@ describe('a run', () => {
     p.git('switch', '-q', 'feature');
     p.commit('from-main.txt', 'something else');
     p.git('push', '-q', 'origin', 'feature');
-    const { code, printed } = await validate(p, '7');
+    const { code, printed } = await validate(p, '7', '--here');
     expect(printed).toContain('This clashes with main in:\nfrom-main.txt\n');
     expect(code).toBe(1);
     expect(p.read('posted')).toBe('');
@@ -328,7 +461,7 @@ describe('a run', () => {
       repo: { full_name },
     }));
     writeFileSync(p.at('pull.json'), JSON.stringify({ head, base }));
-    const { code } = await validate(p, '7');
+    const { code } = await validate(p, '7', '--here');
     expect(code).toBe(1);
     expect(p.read('npm-calls')).toBe('');
   });
@@ -351,7 +484,7 @@ describe('a run', () => {
             echo yes > "$STAND_IN/started"
             while :; do sleep 0.05; done`,
     });
-    const run = start(p, '7');
+    const run = start(p, '7', '--here');
     const code = new Promise((resolve) => run.on('exit', resolve));
     await vi.waitFor(() => expect(p.read('started')).toBe('yes\n'), 20_000);
     run.kill('SIGTERM');
@@ -359,6 +492,85 @@ describe('a run', () => {
     expect(p.read('closed')).toBe('yes\n');
     expect(p.read('posted')).toBe('');
     expectNoTrace(p);
+  });
+
+  describe('on GitHub', () => {
+    it('has all parts run at once, and posts that they passed', async () => {
+      const p = project();
+      const { code, printed } = await validate(p, '7');
+      expect(printed).toContain('Posted: https://example.org/comment');
+      expect(code).toBe(0);
+      const [parts, ...more] = p.read('parts').trim().split('\n');
+      expect(more).toEqual([]);
+      expect(JSON.parse(parts ?? '')).toEqual(
+        expect.arrayContaining(['checks, speed, unit 1/5', 'iPhone 10/10', 'Pixel 6/6']),
+      );
+      expect(p.read('ref')).toBe('ref=main\n');
+      expect(p.read('npm-calls')).toBe('');
+      const posted = p.read('posted');
+      expect(firstLine(posted)).toBe(`body=Validate: PASSED at ${p.head} with main ${p.main}`);
+      expect(posted).toContain('| Browser tests on the iPhone | Passed, 10 tests | 9 s |');
+      expectNoTrace(p);
+    });
+
+    it('does not run a part again in which a test failed or was shaky', async () => {
+      const shaky = ['Pixel: a.spec.ts:1 a test'];
+      const p = project({
+        gitHub: `(name) => name === 'Pixel 2/6' ? { shaky: ${JSON.stringify(shaky)} } : {}`,
+      });
+      const { code, printed } = await validate(p, '7');
+      expect(code).toBe(1);
+      expect(p.read('parts').trim().split('\n')).toHaveLength(1);
+      expect(p.read('posted')).toMatch(
+        /^body=Validate: FAILED[\s\S]*second try.*\n- `Pixel: a.spec/,
+      );
+      const log = /What Pixel 2\/6 printed is in (.*)/.exec(printed)?.[1] ?? '';
+      expect(readFileSync(log, 'utf8')).toContain('a.spec.ts:1');
+    });
+
+    it('gives a part another machine when the first one gave up, once', async () => {
+      const once = project({
+        gitHub: "(name, time) => name === 'unit 4/5, unit 5/5' && time === 1 ? null : {}",
+      });
+      expect((await validate(once, '7')).code).toBe(0);
+      expect(once.read('posted')).toMatch(/second machine.*: unit 4\/5, unit 5\/5\./);
+      expect(once.read('parts').trim().split('\n')[1]).toBe('["unit 4/5, unit 5/5"]');
+
+      const always = project({ gitHub: "(name) => name === 'unit 4/5, unit 5/5' ? null : {}" });
+      expect((await validate(always, '7')).code).toBe(1);
+      expect(always.read('parts').trim().split('\n')).toHaveLength(2);
+      expect(always.read('posted')).toContain('- `unit 5/5 did not end`');
+    });
+
+    it('does not give a part another machine once its tests have begun', async () => {
+      const p = project({
+        gitHub: "(name, time) => name === 'Pixel 2/6' && time === 1 ? { isCutOff: true } : {}",
+      });
+      expect((await validate(p, '7')).code).toBe(1);
+      expect(p.read('parts').trim().split('\n')).toHaveLength(1);
+      expect(p.read('posted')).toContain('- `Pixel 2/6 did not end`');
+    });
+
+    it('takes the workflow from the pull request if that changes it', async () => {
+      const p = project();
+      p.git('switch', '-q', 'feature');
+      p.commit('.github/workflows/validate.yml', 'on: push');
+      p.git('push', '-q', 'origin', 'feature');
+      await validate(p, '7');
+      expect(p.read('ref')).toBe('ref=feature\n');
+    });
+
+    it('says where the pull request clashes with main, and starts nothing', async () => {
+      const p = project();
+      p.git('switch', '-q', 'feature');
+      p.commit('from-main.txt', 'something else');
+      p.git('push', '-q', 'origin', 'feature');
+      const { code, printed } = await validate(p, '7');
+      expect(printed).toContain('This clashes with main in:\nfrom-main.txt\n');
+      expect(code).toBe(1);
+      expect(p.read('parts')).toBe('');
+      expect(p.read('posted')).toBe('');
+    });
   });
 
   it('knows a wrong number when it sees one', async () => {

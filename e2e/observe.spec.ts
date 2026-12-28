@@ -1,8 +1,10 @@
 /** Watching crops grow: what was seen of them, when they will be ready, and what that changes. */
 import { expect, type Page, test } from '@playwright/test';
 import { misfits, openSection, sheet } from './helpers';
-import { shoot } from './pictures';
+import { sharp, shoot } from './pictures';
 import { plotFrom } from './things';
+
+test.use(sharp);
 
 // Requests of a page that has a service worker would not pass the test.
 test.use({ serviceWorkers: 'block' });
