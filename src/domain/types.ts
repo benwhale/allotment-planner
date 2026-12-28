@@ -703,9 +703,8 @@ export const GrowItemSchema = stored({
   seedPacketId: Id.optional(),
   amount: z.enum(['little', 'some', 'lots']).optional(), // absent = some
   /**
-   * How many plants the owner wants, where they set a number. It goes before `amount`. Absent = as
-   * many as suit the household. For all of its sowings together, except for a crop that is sown
-   * little and often, where it is for each of them (docs/03 §4.6).
+   * How many plants the owner wants in each sowing, where they set a number. It goes before
+   * `amount`. Absent = as many as suit the household (docs/03 §4.6).
    */
   plants: z.int().min(1).max(999).optional(),
   /**
