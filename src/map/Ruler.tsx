@@ -16,8 +16,8 @@ const FROM_ZOOM = 0.5;
 export const RULER_PX = 20;
 /** Marks closer together than this can't be counted. */
 const MIN_MARK_PX = 8;
-/** Room for the longest words, and a gap. */
-const MIN_WORDS_PX = 50;
+/** Room for the longest words, and a gap: '12.5 m', '1,000 cm' or '10 ft 6 in'. */
+const wordsPx = (unit: LengthUnit) => (unit === 'm' ? 50 : 68);
 
 const FOOT_CM = 30.48;
 const scales = {
@@ -42,9 +42,10 @@ export function rulerMarks(
   unit: LengthUnit,
 ): Mark[] {
   const { marks, words } = scales[unit === 'ft' ? 'feet' : 'metric'];
+  const roomPx = wordsPx(unit);
   const closest = (steps: readonly number[], px: number) =>
     steps.find((cm) => cm * zoom >= px) ?? (steps.at(-1) as number);
-  const [stepCm, wordsCm] = [closest(marks, MIN_MARK_PX), closest(words, MIN_WORDS_PX)];
+  const [stepCm, wordsCm] = [closest(marks, MIN_MARK_PX), closest(words, roomPx)];
   const every = Math.max(1, Math.round(wordsCm / stepCm));
   const first = Math.max(1, Math.ceil((fromPx - zeroPx) / zoom / stepCm));
   const last = Math.floor((toPx - zeroPx) / zoom / stepCm);
@@ -52,7 +53,7 @@ export function rulerMarks(
     const n = first + i;
     const px = zeroPx + n * stepCm * zoom;
     // Words that would be cut off, or stand in the corner of both rulers, are left out.
-    const hasRoom = px - fromPx >= MIN_WORDS_PX / 2 && toPx - px >= MIN_WORDS_PX / 2;
+    const hasRoom = px - fromPx >= roomPx / 2 && toPx - px >= roomPx / 2;
     return { px, words: n % every === 0 && hasRoom ? formatLength(n * stepCm, unit) : null };
   });
 }
