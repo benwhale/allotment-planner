@@ -976,6 +976,35 @@ describe('coming back after a while', () => {
       expect(screen.queryByRole('dialog', { name: parsnips })).toBeNull();
     });
 
+    it('went on the day that is given for the sowing, whatever became of it', async () => {
+      const { bed, old } = await stand();
+      await grow(bed, { ...beans, plan: { sowDirect: due } });
+      await open();
+      await press(/^Sow broad beans/);
+      await press('It was on another day');
+      await write('Done on', '2027-03-15');
+      await press('Done');
+      const dialog = await screen.findByRole('dialog', { name: parsnips });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'It came to nothing' }));
+      await screen.findByRole('button', { name: /^(Mon )?15 Mar/, pressed: true });
+      await press('Something else');
+      await press('Save');
+      await waitFor(async () => expect((await stateOf(old.id))?.clear).toBe('2027-03-15'));
+    });
+
+    it('is asked after again when the sowing was undone', async () => {
+      const { bed } = await stand();
+      await grow(bed, { ...beans, plan: { sowDirect: due } });
+      await open();
+      await pressOn(() => boxOf('Sow broad beans'));
+      await screen.findByRole('dialog', { name: parsnips });
+      await press('Close');
+      await press('Undo');
+      await waitFor(() => expect(boxOf('Sow broad beans')).toHaveProperty('checked', false));
+      await pressOn(() => boxOf('Sow broad beans'));
+      await screen.findByRole('dialog', { name: parsnips });
+    });
+
     it('did not come to nothing once some of it was picked', async () => {
       const { bed, old } = await stand();
       await repo.add('harvests', {

@@ -37,14 +37,19 @@ export function JobsCard() {
   /** Crops that stood where another has just gone in. */
   const [replaced, setReplaced] = useState<readonly Task[]>([]);
   /** No crop is asked after twice, also when the next tick comes before the answer shows. */
-  const asked = useRef(new Set<string>());
+  const asked = useRef(new Map<string, Job['id']>());
   /** Jobs that were ticked, until they are saved or the tick is taken back. */
   const saving = useRef(new Set<string>());
   // Several can be ticked before the first is answered.
-  const alsoAsk = (tasks: readonly Task[]) => {
+  const alsoAsk = ({ id }: Job, tasks: readonly Task[]) => {
     const news = tasks.filter(({ key }) => !asked.current.has(key));
-    for (const { key } of news) asked.current.add(key);
+    for (const { key } of news) asked.current.set(key, id);
     if (news.length > 0) setReplaced((all) => [...all, ...news]);
+  };
+  /** It was not done after all, so what it asked can be asked again. */
+  const forget = ({ id }: Job) => {
+    saving.current.delete(id);
+    for (const [key, by] of asked.current) if (by === id) asked.current.delete(key);
   };
   const [isAdding, setIsAdding] = useState(false);
   const [isCatchingUp, setIsCatchingUp] = useState(false);
@@ -59,18 +64,24 @@ export function JobsCard() {
     const saved = save(
       doneWords(jobTitle(job, names)),
       (label) => finish(label, job.tasks, today, records),
-      { detail: () => whereWords(job, today, names), onUndone: ticks.letGo },
+      {
+        detail: () => whereWords(job, today, names),
+        onUndone: () => {
+          forget(job);
+          ticks.letGo();
+        },
+      },
     );
     ticks.tick([job.id], saved);
     saving.current.add(job.id);
     const before = askAfter(job.tasks, today);
     const settle = () => saving.current.delete(job.id);
     // What went wrong is said by the ticks.
-    void saved.then(() => settle() && alsoAsk(before), settle);
+    void saved.then(() => settle() && alsoAsk(job, before), settle);
   };
-  const onUntick = ({ id }: Job) => {
-    saving.current.delete(id);
-    ticks.untick(id);
+  const onUntick = (job: Job) => {
+    forget(job);
+    ticks.untick(job.id);
   };
   const onLater = (job: Job) => {
     const [soonest] = laterDays(today, job.window, job.tasks[0].lastChance);
@@ -148,7 +159,7 @@ export function JobsCard() {
             key={open.id}
             job={open}
             onClose={() => setOpen(null)}
-            onDone={(tasks, on) => alsoAsk(askAfter(tasks, on))}
+            onDone={(tasks, on) => alsoAsk(open, askAfter(tasks, on))}
           />
         ))}
       {!open && replaced[0] && (

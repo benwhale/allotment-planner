@@ -37,11 +37,19 @@ export function OverDialog({
   const crop = names.crop(task);
   const planting = records.plantings.find(({ id }) => id === task.plantingId);
   if (!crop || !planting) return null;
-  if (isFailing) return <NothingDialog task={task} isLongAgo={!isReplaced} onClose={onClose} />;
   const noun = cropNoun(crop);
   const day = isReplaced
     ? task.window.to
     : likelyDay(task, today, withHarvests(planting, records.harvests));
+  if (isFailing)
+    return (
+      <NothingDialog
+        task={task}
+        isLongAgo={!isReplaced}
+        on={isReplaced ? day : today}
+        onClose={onClose}
+      />
+    );
   const cover = records.beds.find(({ id }) => id === planting.bedId)?.cover ?? 'open';
   const ctx = {
     crop,
@@ -81,9 +89,11 @@ export function OverDialog({
             variant="secondary"
             disabled={isSaving}
             onClick={() =>
-              say(laterWords(`ask about the ${noun}`, until, today), (l) =>
-                isReplaced ? putOff(l, [task], until, records) : keepUntil(l, task, until, ctx),
-              )
+              isReplaced
+                ? say(`Noted: ${noun} still there`, (l) => putOff(l, [task], until, records))
+                : say(laterWords(`ask about the ${noun}`, until, today), (l) =>
+                    keepUntil(l, task, until, ctx),
+                  )
             }
           >
             Some is still there

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useToday } from '@/app/shell';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { cropOf, type Foreseen, type ForeseenTree } from '@/domain/forecast';
+import { toldApart } from '@/domain/geometry';
 import type { ReasonNames } from '@/domain/reasons';
 import { capital } from '@/domain/reasons/format';
 import { cropNoun } from '@/domain/schedule';
@@ -41,6 +42,7 @@ export function useReasonNames(): ReasonNames {
       const crop = cropId ? catalogue?.crop(cropId) : undefined;
       return crop && cropNoun(crop);
     };
+    const trees = layout ? toldApart(layout.trees, layout.plot.northBearingDeg) : [];
     return {
       today,
       crop: (id) => catalogue?.crop(id)?.name,
@@ -49,7 +51,7 @@ export function useReasonNames(): ReasonNames {
         const name = noun(plantings?.find((p) => p.id === id)?.cropId);
         return name && capital(name);
       },
-      tree: (id) => layout?.trees.find((t) => t.id === id)?.name,
+      tree: (id) => trees.find((t) => t.id === id)?.name,
       area: (id) => layout?.areas.find((a) => a.id === id)?.name,
     };
   }, [today, catalogue, layout, plantings]);
