@@ -143,12 +143,17 @@ export async function writeBackup(
   });
 }
 
-/** The photos that the entries of the journal show, wherever the pictures are. */
-export async function shownPhotos(db: AllotmentDb): Promise<Set<string>> {
+/**
+ * The photos that the entries of the journal show, wherever the pictures are. Or, with a time, those
+ * of entries that were deleted before it.
+ */
+export async function shownPhotos(db: AllotmentDb, deletedBefore?: number): Promise<Set<string>> {
+  const isMeant = ({ deletedAt }: { deletedAt: number | null }) =>
+    deletedBefore === undefined
+      ? deletedAt === null
+      : deletedAt !== null && deletedAt < deletedBefore;
   const tables = [db.notes, db.problemLogs, db.observations];
-  const found = await Promise.all(
-    tables.map((table) => table.filter((row) => row.deletedAt === null).toArray()),
-  );
+  const found = await Promise.all(tables.map((table) => table.filter(isMeant).toArray()));
   return new Set(found.flat().flatMap((row) => row.photoIds ?? []));
 }
 

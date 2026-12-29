@@ -23,9 +23,13 @@ interface PhotoSyncOptions {
   repo: Pick<Repo, 'getSetting'>;
   url: string;
   request?: typeof fetch;
+  now?: () => number;
 }
 
 const LENGTH_BYTES = 4;
+const HOUR_MS = 3_600_000;
+/** After this, a photo of a deleted entry goes from the service, whoever has the picture. */
+const KEPT_MS = 30 * 24 * HOUR_MS;
 
 /** What is known about the photo, then the picture as it is. */
 function pack({ jpeg, ...row }: Photo): Uint8Array<ArrayBuffer> {
@@ -47,12 +51,19 @@ function unpack(packed: Uint8Array<ArrayBuffer>): Photo {
 const isGeneral = (e: unknown) =>
   e instanceof RemoteError && (e.problem === 'unreachable' || e.problem === 'unknown-code');
 
-export function createPhotoSync({ db, repo, url, request }: PhotoSyncOptions) {
+export function createPhotoSync({ db, repo, url, request, now = Date.now }: PhotoSyncOptions) {
   let code = '';
   let lock: Lock | undefined;
   const names = new Map<string, string>();
   /** Not tried again before the app is opened anew: they would cost data each minute. */
   const faulty = new Map<string, PhotoProblem>();
+
+  /** Got stuck the last time, so the others go first. */
+  const stuck = new Set<string>();
+  /** The service had no room then. Each try would send a whole photo for nothing. */
+  let fullAt = Number.NEGATIVE_INFINITY;
+  /** What the service had, and when. Asking for it costs a little for each photo. */
+  let last: { listed: Set<string>; at: number } | undefined;
 
   async function lockOf(newCode: string): Promise<Lock> {
     if (lock && code === newCode) return lock;
@@ -60,6 +71,9 @@ export function createPhotoSync({ db, repo, url, request }: PhotoSyncOptions) {
     code = newCode;
     names.clear();
     faulty.clear();
+    stuck.clear();
+    fullAt = Number.NEGATIVE_INFINITY;
+    last = undefined;
     return lock;
   }
 
@@ -79,74 +93,94 @@ export function createPhotoSync({ db, repo, url, request }: PhotoSyncOptions) {
     let waiting = 0;
     let problem: PhotoProblem | null = null;
     try {
-      const listed = new Set(await remote.photoNames());
       const shown = await shownPhotos(db);
+      const expired = await shownPhotos(db, now() - KEPT_MS);
       const here = new Set(await db.photos.toCollection().primaryKeys());
-      const toSend: string[] = [];
-      const toFetch: string[] = [];
-      const unused: string[] = [];
-      for (const id of new Set([...shown, ...here])) {
-        const isListed = listed.has(await name(id));
-        if (!shown.has(id)) {
-          if (isListed) unused.push(id);
-        } else if (here.has(id) !== isListed) {
-          const fault = faulty.get(id);
-          if (fault) problem = fault;
-          else (isListed ? toFetch : toSend).push(id);
+      const compare = async (listed: Set<string>) => {
+        const found = { toSend: [] as string[], toFetch: [] as string[], unused: [] as string[] };
+        let isMissing = false;
+        for (const id of new Set([...shown, ...here, ...expired])) {
+          const isListed = listed.has(await name(id));
+          if (!shown.has(id)) {
+            if (isListed) found.unused.push(id);
+          } else if (here.has(id) !== isListed) (isListed ? found.toFetch : found.toSend).push(id);
+          else if (!isListed) isMissing = true;
         }
+        const { toSend, toFetch, unused } = found;
+        return { ...found, isInStep: !isMissing && ![toSend, toFetch, unused].some((l) => l[0]) };
+      };
+      if (last && now() - last.at < HOUR_MS && (await compare(last.listed)).isInStep) {
+        return tell({ waiting, problem });
       }
+      const listed = new Set(await remote.photoNames());
+      last = { listed, at: now() };
+      const { unused, ...found } = await compare(listed);
+      const isSound = (id: string) => {
+        const fault = faulty.get(id);
+        if (fault) problem = fault;
+        return !fault;
+      };
+      const toSend = found.toSend.filter(isSound);
+      const toFetch = found.toFetch.filter(isSound);
       waiting = toSend.length + toFetch.length;
       tell({ waiting, problem });
 
-      // Only the device where a photo was deleted knows that it is not merely unknown to it.
+      // Where a photo was deleted, that is known at once. A device that only sees that nothing shows
+      // it leaves it for a while, because the picture may be nowhere else.
       for (const id of unused) {
         const isDeleted = ((await db.photos.get(id))?.deletedAt ?? null) !== null;
-        if (isDeleted && (await isStillPaired())) await remote.deletePhoto(await name(id));
+        if (!(isDeleted || expired.has(id)) || !(await isStillPaired())) continue;
+        await remote.deletePhoto(await name(id));
+        listed.delete(await name(id));
       }
 
-      /** Whether to go on with others of the same kind. */
-      const attempt = async (id: string, work: () => Promise<void>): Promise<boolean> => {
+      const send = async (id: string) => {
+        const photo = await db.photos.get(id);
+        if (!photo) return;
+        // Another device kept the entry that this one deleted.
+        const row = { ...photo, deletedAt: null };
+        if (photo.deletedAt !== null) await restorePhotos(db, [row]);
+        const called = await name(id);
+        await remote.putPhoto(called, await closeBytes(called, pack(row)));
+        listed.add(called);
+      };
+      const bring = async (id: string) => {
+        const called = await name(id);
+        const photo = unpack(await openBytes(called, await remote.getPhoto(called)));
+        if (photo.id !== id) throw new Error('This is another photo');
+        if (await isStillPaired()) await restorePhotos(db, [photo]);
+      };
+      const work = [
+        ...toSend.map((id) => ({ id, isOurs: true })),
+        ...toFetch.map((id) => ({ id, isOurs: false })),
+      ].sort((a, b) => Number(stuck.has(a.id)) - Number(stuck.has(b.id)));
+      for (const { id, isOurs } of work) {
+        if (!(await isStillPaired())) return;
+        if (isOurs && now() - fullAt < HOUR_MS) {
+          problem = 'full';
+          continue;
+        }
         try {
-          await work();
+          await (isOurs ? send(id) : bring(id));
+          stuck.delete(id);
           waiting -= 1;
         } catch (e) {
-          if (isGeneral(e)) throw e;
-          if (e instanceof RemoteError && e.problem === 'full') {
-            problem = 'full';
-            return false;
+          if (isGeneral(e)) {
+            stuck.add(id);
+            throw e;
           }
-          // It has just been deleted, or its device sends it again.
-          if (e instanceof RemoteError && e.problem === 'not-there') return true;
-          console.error(e);
-          problem = e instanceof NewerVersionError ? 'update-needed' : 'failed';
-          faulty.set(id, problem);
-          waiting -= 1;
+          if (e instanceof RemoteError && e.problem === 'full') {
+            fullAt = now();
+            problem = 'full';
+          } else if (!(e instanceof RemoteError && e.problem === 'not-there')) {
+            // One that is not there has just been deleted, or its device sends it again.
+            console.error(e);
+            problem = e instanceof NewerVersionError ? 'update-needed' : 'failed';
+            faulty.set(id, problem);
+            waiting -= 1;
+          }
         }
         tell({ waiting, problem });
-        return true;
-      };
-
-      for (const id of toSend) {
-        if (!(await isStillPaired())) return;
-        const isGoingOn = await attempt(id, async () => {
-          const photo = await db.photos.get(id);
-          if (!photo) return;
-          // Another device kept the entry that this one deleted.
-          const row = { ...photo, deletedAt: null };
-          if (photo.deletedAt !== null) await restorePhotos(db, [row]);
-          const called = await name(id);
-          await remote.putPhoto(called, await closeBytes(called, pack(row)));
-        });
-        if (!isGoingOn) break;
-      }
-      for (const id of toFetch) {
-        if (!(await isStillPaired())) return;
-        await attempt(id, async () => {
-          const called = await name(id);
-          const photo = unpack(await openBytes(called, await remote.getPhoto(called)));
-          if (photo.id !== id) throw new Error('This is another photo');
-          if (await isStillPaired()) await restorePhotos(db, [photo]);
-        });
       }
     } catch (e) {
       if (!isGeneral(e)) console.error(e);

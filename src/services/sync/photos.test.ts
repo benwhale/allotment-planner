@@ -26,7 +26,7 @@ async function paired() {
   const device = () => {
     const { db, repo, clock } = testDb();
     const records = createDevice({ repo, url, request, now: () => clock.now });
-    let photos = createPhotoSync({ db, repo, url, request });
+    const photos = createPhotoSync({ db, repo, url, request, now: () => clock.now });
     const state: { last: PhotoState } = { last: { waiting: 0, problem: null } };
     const bring = async () => {
       await records.sync();
@@ -35,12 +35,9 @@ async function paired() {
       });
       return state.last;
     };
-    const reopen = () => {
-      photos = createPhotoSync({ db, repo, url, request });
-    };
     const has = async () =>
       (await db.photos.toArray()).map((p) => new TextDecoder().decode(p.jpeg)).sort();
-    return { db, repo, clock, ...records, bring, reopen, has };
+    return { db, repo, clock, ...records, bring, has };
   };
   const [phone, pc] = [device(), device()];
   await phone.repo.add('plots', aPlot());
@@ -139,13 +136,63 @@ describe('photos', () => {
   });
 
   it('that do not fit stay where they are, and the others still come in', async () => {
-    const { env, phone, pc, note } = await paired();
+    const { env, asked, phone, pc, note } = await paired();
     await note(pc, 'theirs');
     await pc.bring();
     await env.DB.prepare('UPDATE photo_totals SET bytes = ?').bind(MOST_BYTES).all();
     await note(phone, 'mine');
     expect(await phone.bring()).toEqual({ waiting: 1, problem: 'full' });
     expect(await phone.has()).toEqual(['mine', 'theirs']);
+    // Not sent in vain each minute, but again when there may be room.
+    const puts = () => asked.filter((a) => a === 'PUT photos/…').length;
+    const before = puts();
+    expect(await phone.bring()).toEqual({ waiting: 1, problem: 'full' });
+    expect(puts()).toBe(before);
+    await env.DB.prepare('UPDATE photo_totals SET bytes = 0').bind().all();
+    phone.clock.now += 3_600_000;
+    expect(await phone.bring()).toEqual(fine);
+  });
+
+  it('that get stuck do not keep the others waiting', async () => {
+    const { line, phone, pc, note } = await paired();
+    await note(pc, 'theirs');
+    await pc.bring();
+    await note(phone, '1', '2');
+    let stuck = '';
+    line.fail = (method, path) => {
+      if (method === 'PUT' && path.startsWith('photos/')) stuck ||= path;
+      return path === stuck;
+    };
+    await phone.bring();
+    expect(await phone.bring()).toEqual({ waiting: 1, problem: 'unreachable' });
+    expect(await phone.has()).toEqual(['1', '2', 'theirs']);
+  });
+
+  it('are not asked about while everything is in step', async () => {
+    const { asked, phone, note } = await paired();
+    await note(phone, 'one');
+    await phone.bring();
+    const lists = () => asked.filter((a) => a === 'GET photos').length;
+    const before = lists();
+    await phone.bring();
+    expect(lists()).toBe(before);
+    phone.clock.now += 3_600_000;
+    await phone.bring();
+    expect(lists()).toBe(before + 1);
+  });
+
+  it('go after a month when their entry was deleted by a device without the picture', async () => {
+    const { env, phone, pc, tick, note, drop } = await paired();
+    const entry = await note(phone, 'one');
+    await phone.bring();
+    await pc.sync();
+    await drop(pc, { id: entry.id });
+    tick();
+    for (const device of [pc, phone]) await device.bring();
+    expect(env.PHOTOS.files.size).toBe(1);
+    phone.clock.now += 31 * 86_400_000;
+    await phone.bring();
+    expect(env.PHOTOS.files.size).toBe(0);
   });
 
   it('go from the service with their entry, and come back when that is undone', async () => {

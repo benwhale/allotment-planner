@@ -65,9 +65,7 @@ function Large({ id, about }: { id: string; about: string }) {
   const url = usePicture(id);
   const isPaired = Boolean(useSetting('sync'));
   if (url === null && isPaired) {
-    return (
-      <p>This photo is still on its way from your other device. It comes when both have signal.</p>
-    );
+    return <p>This photo is not here yet. It comes once your other device has sent it.</p>;
   }
   if (url === null) {
     return <p>This photo is not on this device. Load a file of photos in Settings to see it.</p>;

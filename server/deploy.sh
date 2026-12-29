@@ -38,7 +38,8 @@ has_project || wrangler pages project create "$name" --production-branch main
 
 # A bucket for the photos of this app alone.
 npx --yes wrangler@4.177.0 r2 bucket info allotment-planner-photos --jurisdiction eu >/dev/null 2>&1 ||
-  wrangler r2 bucket create allotment-planner-photos --jurisdiction eu
+  wrangler r2 bucket create allotment-planner-photos --jurisdiction eu ||
+  grep -qE 'code: 10004|already exists' "$log"
 
 wrangler d1 execute "$name" --remote --yes --file schema.sql
 if [ "${RESET:-}" = true ]; then

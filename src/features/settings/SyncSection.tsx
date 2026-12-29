@@ -44,7 +44,7 @@ const photoProblems: Record<PhotoProblem, string> = {
   'update-needed':
     'A photo comes from a newer version of the app. Close the app here and open it again to update it.',
   failed:
-    'A photo could not be sent or fetched. Your records are not affected. It is tried again when you next open the app.',
+    'A photo could not be sent or fetched. Your records are not affected, and it is tried again later.',
 };
 
 export function SyncSection() {

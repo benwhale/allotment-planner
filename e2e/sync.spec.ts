@@ -169,7 +169,7 @@ test('a photo comes after its note, and shows by itself when it is there', async
   await tab(pc, 'Journal').click();
   await pc.getByRole('button', { name: /^Open photo 1/ }).click();
   const photo = pc.getByRole('dialog');
-  await expect(photo.getByText(/still on its way/)).toBeVisible();
+  await expect(photo.getByText(/not here yet/)).toBeVisible();
 
   phoneLine.takesPhotos = true;
   await syncNow(phone);
