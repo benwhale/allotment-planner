@@ -8,7 +8,6 @@ import {
   type GroundSpell,
   groundSpell,
   isInGround,
-  overLife,
   ripeningDay,
 } from './crop-demand';
 import { type DryLife, dryLife } from './priority';
@@ -20,8 +19,6 @@ export interface Patch {
   spell: GroundSpell;
   /** The day from which it is left dry to ripen, for crops that want that. */
   ripensFrom: ISODate | null;
-  /** Whether its season is over on a day, so that it is only waiting to be cleared. */
-  isOverOn: (date: ISODate) => boolean;
   dryLife: DryLife;
   /** Days from sowing until its seed is up. 0 for what did not come from seed there. */
   daysToShow: number;
@@ -75,7 +72,6 @@ export function patchesOf(
         crop,
         spell,
         ripensFrom: ripeningDay(planting, crop, today),
-        isOverOn: overLife(planting, crop, today, standing),
         dryLife: dryLife(planting, crop, today, standing),
         daysToShow: daysToShow(planting, crop, standing),
         share: (density * given) / whole,

@@ -146,10 +146,15 @@ function isInTheWay(one: Planting, other: Planting): boolean {
  * those that were ready to be picked: what is still young may well share the ground on purpose. More
  * of the same crop is a row beside it.
  */
-export function askWhatMadeWay(started: readonly string[], placed: readonly Placed[]): Task[] {
+export function askWhatMadeWay(
+  started: readonly string[],
+  placed: readonly Placed[],
+  /** The day on which it went in. */
+  on: ISODate,
+): Task[] {
   const went = placed.filter(({ planting }) => started.includes(planting.id));
   return placed.flatMap(({ planting, ctx }): Task[] => {
-    const { crop, today } = ctx;
+    const { crop } = ctx;
     const { id, bedId, actual, failed, cropId } = planting;
     if (!bedId || failed || actual.clear || isPerennial(crop)) return [];
     if (actual.lastHarvest && isLifted(crop)) return [];
@@ -164,7 +169,7 @@ export function askWhatMadeWay(started: readonly string[], placed: readonly Plac
     const e = expectationOf(planting, ctx);
     const ready = e.get('firstHarvest')?.expected.from;
     // One that was over long ago is not asked after any more.
-    if (!isInBed(e) || e.gone || !ready || ready > today) return [];
+    if (!isInBed(e) || e.gone || !ready || ready > on) return [];
     return [
       {
         key: overKey(id),
@@ -172,7 +177,7 @@ export function askWhatMadeWay(started: readonly string[], placed: readonly Plac
         plantingId: id,
         bedId,
         title: `What became of the ${cropNoun(crop)}?`,
-        window: { from: ready, to: today },
+        window: { from: ready, to: on },
         reasons: [],
         action: { stage: isLifted(crop) ? 'lastHarvest' : 'clear' },
       },

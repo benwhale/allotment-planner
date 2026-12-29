@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { whichOf } from './compass';
+import { toldApart, whichOf } from './compass';
 
 const tree = (id: string, x: number, y: number, name = 'Plum tree') => ({ id, name, x, y });
 
@@ -11,6 +11,15 @@ describe('whichOf', () => {
     expect([...whichOf([left, apple, right], 0)]).toEqual([
       ['left', 'to the west'],
       ['right', 'to the east'],
+    ]);
+  });
+
+  it('can put it into the names, and leaves the others alone', () => {
+    const apple = tree('apple', 500, 100, 'Apple tree');
+    expect(toldApart([left, apple, right], 0).map(({ name }) => name)).toEqual([
+      'Plum tree to the west',
+      'Apple tree',
+      'Plum tree to the east',
     ]);
   });
 

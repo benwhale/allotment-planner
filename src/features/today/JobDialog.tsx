@@ -12,7 +12,7 @@ import {
   midSentence,
   placeWords,
 } from '@/domain/tasks';
-import type { Mulch, Task } from '@/domain/types';
+import type { ISODate, Mulch, Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/Chip';
 import { Dialog } from '@/ui/Dialog';
@@ -53,8 +53,8 @@ export function JobDialog({
 }: {
   job: Job;
   onClose: () => void;
-  /** Hears which of the places were done. */
-  onDone?: (tasks: readonly Task[]) => void;
+  /** Hears which of the places were done, and when. */
+  onDone?: (tasks: readonly Task[], on: ISODate) => void;
 }) {
   const { today, records, names, reasonNames } = useDay();
   const navigate = useNavigate();
@@ -118,7 +118,7 @@ export function JobDialog({
                 doneWords,
                 (label) => finish(label, chosen, doneOn, records, answers),
                 undefined,
-                () => onDone?.(chosen),
+                () => onDone?.(chosen, doneOn),
               )
             }
           >

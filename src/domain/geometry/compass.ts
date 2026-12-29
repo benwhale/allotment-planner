@@ -48,3 +48,12 @@ export function whichOf(things: readonly Named[], northBearingDeg: number): Map<
   }
   return which;
 }
+
+/** The same things with names that tell them apart: 'Plum tree to the west'. For showing only. */
+export function toldApart<T extends Named>(things: readonly T[], northBearingDeg: number): T[] {
+  const which = whichOf(things, northBearingDeg);
+  return things.map((thing) => {
+    const where = which.get(thing.id);
+    return where ? { ...thing, name: `${thing.name} ${where}` } : thing;
+  });
+}

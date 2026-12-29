@@ -81,11 +81,23 @@ export const startsCrop = ({ action, plantingId }: Pick<Task, 'action' | 'planti
   'stage' in action &&
   ['sowIndoors', 'sowDirect', 'plantOut'].includes(action.stage);
 
-/** Whether a job puts a crop in its bed. */
-export const isIntoGround = ({ action }: Pick<Task, 'action'>): boolean =>
-  action !== undefined &&
-  'stage' in action &&
-  (action.stage === 'sowDirect' || action.stage === 'plantOut');
+/** Whether a job puts a crop in its bed. What is sown to be moved later has a seedbed first. */
+export function isIntoGround(
+  { action, plantingId }: Pick<Task, 'action' | 'plantingId'>,
+  { plantings }: Pick<Records, 'plantings'>,
+): boolean {
+  if (!action || !('stage' in action)) return false;
+  if (action.stage === 'plantOut') return true;
+  const planting = plantings.find(({ id }) => id === plantingId);
+  return action.stage === 'sowDirect' && !planting?.plan.plantOut;
+}
+
+/** Whether nothing is to be said of a job yet, because somebody put it off. */
+export const isPutOff = (key: string, taskStates: Decided['taskStates'], today: ISODate): boolean =>
+  taskStates.some(
+    ({ taskKey, state, until }) =>
+      taskKey === key && state === 'snoozed' && until !== undefined && until > today,
+  );
 
 /** Leaves out crops this year that nobody started, or gives up plants that never went into a bed. */
 export async function leaveOut(

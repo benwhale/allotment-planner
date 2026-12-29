@@ -6,7 +6,7 @@ import { careDay, expectationOf } from '../schedule';
 import type { Crop, ISODate, Planting } from '../types';
 import type { Patch } from './patches';
 import { priorityOf, type WaterPriority } from './priority';
-import { expectedOf, type Standing, seasonPart, varietyOf } from './season';
+import { expectedOf, type Standing, varietyOf } from './season';
 
 export type CropLookup = (cropId: string) => Crop | undefined;
 
@@ -89,8 +89,8 @@ export interface Demand {
   wetted: number;
 }
 
-/** Seed potatoes before their shoots are up, bulbs that are ripening, and what is only to be cleared. */
-export type LeaveDry = 'sprouting' | 'ripening' | 'over';
+/** Seed potatoes before their shoots are up, and bulbs that are ripening. */
+export type LeaveDry = 'sprouting' | 'ripening';
 
 export const FIRST_ROOTS_CM = 10;
 const YOUNG_DAYS = 14;
@@ -113,7 +113,7 @@ const TUBERS_UP_DAYS = 21;
 const STOP_WATERING = 'Stop watering';
 
 export function cropDemand(
-  { planting, crop, spell, ripensFrom, isOverOn, dryLife, daysToShow, leastWetted }: Patch,
+  { planting, crop, spell, ripensFrom, dryLife, daysToShow, leastWetted }: Patch,
   date: ISODate,
 ): Demand {
   const water = crop?.water ?? kcFallback.flexible;
@@ -154,9 +154,7 @@ export function cropDemand(
         ? 'sprouting'
         : ripensFrom !== null && date >= ripensFrom
           ? 'ripening'
-          : isOverOn(date)
-            ? 'over'
-            : null,
+          : null,
     priority,
     patience: priority.rank === 'last' ? Math.min(1, (age - settlesIn) / WEANING_DAYS) : 0,
     wetted: leastWetted + (1 - leastWetted) * rooted,
@@ -179,24 +177,6 @@ export function ripeningDay(
     crop,
     job,
   );
-}
-
-/**
- * Tells of any day whether nothing is left to come of a crop that nobody has cleared yet. What was
- * picked in the past week is not over, nor is chard that is cut again in spring.
- */
-export function overLife(
-  planting: Planting,
-  crop: Crop | undefined,
-  today: ISODate,
-  standing: Standing,
-): (date: ISODate) => boolean {
-  if (!crop || crop.lifecycle === 'perennial') return () => false;
-  const { again, get } = expectedOf(planting, crop, today, standing);
-  // Green manure and the like are not picked, so their season says nothing.
-  if (!get('firstHarvest')) return () => false;
-  const during = seasonPart({}, planting, crop, today, standing);
-  return (date) => during(date) === 'no' && !(again && date <= again.to);
 }
 
 type StageDays = Crop['water']['stageDays'];

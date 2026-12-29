@@ -328,6 +328,7 @@ describe('parsnips that nobody has noted as lifted', () => {
           records({ plantings: [{ ...parsnips, ...mine }, next(over)] }),
           outlook({ today, library: builtInCatalogue }),
         ),
+        today,
       );
     expect(asked('2027-03-20')).toMatchObject([
       {
@@ -336,6 +337,7 @@ describe('parsnips that nobody has noted as lifted', () => {
         action: { stage: 'lastHarvest' },
       },
     ]);
+    expect(asked('2027-03-20')[0]?.window.to).toBe('2027-03-20');
     // Not those that are young yet, that are gone, or that stand elsewhere.
     expect(asked('2026-06-20')).toEqual([]);
     const gone = { actual: { ...parsnips.actual, lastHarvest: '2027-03-01' } };

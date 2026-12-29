@@ -1,5 +1,5 @@
 import { Clock, Hourglass, ListChecks, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { isAskingAfter, isAskingIf } from '@/domain/schedule';
 import {
   byPlace,
@@ -36,9 +36,16 @@ export function JobsCard() {
   const [open, setOpen] = useState<Job | null>(null);
   /** Crops that stood where another has just gone in. */
   const [replaced, setReplaced] = useState<readonly Task[]>([]);
+  /** No crop is asked after twice, also when the next tick comes before the answer shows. */
+  const asked = useRef(new Set<string>());
+  /** Jobs that were ticked, until they are saved or the tick is taken back. */
+  const saving = useRef(new Set<string>());
   // Several can be ticked before the first is answered.
-  const alsoAsk = (tasks: readonly Task[]) =>
-    setReplaced((all) => [...all, ...tasks.filter(({ key }) => all.every((t) => t.key !== key))]);
+  const alsoAsk = (tasks: readonly Task[]) => {
+    const news = tasks.filter(({ key }) => !asked.current.has(key));
+    for (const { key } of news) asked.current.add(key);
+    if (news.length > 0) setReplaced((all) => [...all, ...news]);
+  };
   const [isAdding, setIsAdding] = useState(false);
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const short = shortList(agenda);
@@ -49,14 +56,21 @@ export function JobsCard() {
     // A few have to be asked something first.
     if (job.tasks.some((task) => questionOf(task) || isAskingAfter(task) || isAskingIf(task)))
       return setOpen(job);
-    const saving = save(
+    const saved = save(
       doneWords(jobTitle(job, names)),
       (label) => finish(label, job.tasks, today, records),
       { detail: () => whereWords(job, today, names), onUndone: ticks.letGo },
     );
-    ticks.tick([job.id], saving);
-    const before = askAfter(job.tasks);
-    void saving.then(() => alsoAsk(before));
+    ticks.tick([job.id], saved);
+    saving.current.add(job.id);
+    const before = askAfter(job.tasks, today);
+    const settle = () => saving.current.delete(job.id);
+    // What went wrong is said by the ticks.
+    void saved.then(() => settle() && alsoAsk(before), settle);
+  };
+  const onUntick = ({ id }: Job) => {
+    saving.current.delete(id);
+    ticks.untick(id);
   };
   const onLater = (job: Job) => {
     const [soonest] = laterDays(today, job.window, job.tasks[0].lastChance);
@@ -74,7 +88,7 @@ export function JobsCard() {
       job={job}
       isAlone={isAlone}
       isTicked={ticks.isTicked(job.id)}
-      onTick={(on) => (on ? onDone(job) : ticks.untick(job.id))}
+      onTick={(on) => (on ? onDone(job) : onUntick(job))}
       onLater={() => onLater(job)}
       onOpen={() => setOpen(job)}
     />
@@ -134,7 +148,7 @@ export function JobsCard() {
             key={open.id}
             job={open}
             onClose={() => setOpen(null)}
-            onDone={(tasks) => alsoAsk(askAfter(tasks))}
+            onDone={(tasks, on) => alsoAsk(askAfter(tasks, on))}
           />
         ))}
       {!open && replaced[0] && (

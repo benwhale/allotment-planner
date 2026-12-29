@@ -13,7 +13,7 @@ import { useDay } from './day';
 import { NothingDialog } from './NothingDialog';
 import { laterWords } from './said';
 import { save } from './save';
-import { finish, keepUntil } from './writes';
+import { canComeToNothing, finish, keepUntil, putOff } from './writes';
 
 /** It is asked about again after so many days while some of it is still there. */
 const LOOK_AGAIN_DAYS = 14;
@@ -39,7 +39,9 @@ export function OverDialog({
   if (!crop || !planting) return null;
   if (isFailing) return <NothingDialog task={task} isLongAgo={!isReplaced} onClose={onClose} />;
   const noun = cropNoun(crop);
-  const day = isReplaced ? today : likelyDay(task, today, withHarvests(planting, records.harvests));
+  const day = isReplaced
+    ? task.window.to
+    : likelyDay(task, today, withHarvests(planting, records.harvests));
   const cover = records.beds.find(({ id }) => id === planting.bedId)?.cover ?? 'open';
   const ctx = {
     crop,
@@ -70,18 +72,18 @@ export function OverDialog({
           >
             Picked and used
           </Button>
-          <Button variant="secondary" disabled={isSaving} onClick={() => setFailing(true)}>
-            It came to nothing
-          </Button>
+          {canComeToNothing(crop, planting.id, records) && (
+            <Button variant="secondary" disabled={isSaving} onClick={() => setFailing(true)}>
+              It came to nothing
+            </Button>
+          )}
           <Button
             variant="secondary"
             disabled={isSaving}
             onClick={() =>
-              isReplaced
-                ? onClose()
-                : say(laterWords(`ask about the ${noun}`, until, today), (l) =>
-                    keepUntil(l, task, until, ctx),
-                  )
+              say(laterWords(`ask about the ${noun}`, until, today), (l) =>
+                isReplaced ? putOff(l, [task], until, records) : keepUntil(l, task, until, ctx),
+              )
             }
           >
             Some is still there
@@ -98,7 +100,7 @@ export function OverDialog({
     >
       <p>
         {isReplaced
-          ? `Something else has just gone in where the ${noun} stood. Once you have said, the old crop no longer counts as growing.`
+          ? `Something else has just gone in where the ${noun} stood. If it is gone, say so, and it no longer counts as growing.`
           : `Its season ended about ${formatDay(task.window.to)}, and nothing has been noted. Once it is gone, the ground counts as free.`}{' '}
         It stays in the history of the bed either way.
       </p>

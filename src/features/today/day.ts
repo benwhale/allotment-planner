@@ -21,6 +21,7 @@ import {
   type PlotOutlook,
   placePlantings,
   plotTasks,
+  treeWords,
 } from '@/domain/tasks';
 import type { FrostSeen, ISODate, Plot, Task, WateringEvent } from '@/domain/types';
 import { type AdvisedBedWater, byDryness, isUrgentServed } from '@/domain/water';
@@ -29,7 +30,7 @@ import { usePlotWater } from '@/services/water';
 import { useFrostDates, useIsWeatherAwaited, usePlotTime, useWeather } from '@/services/weather';
 import { type Records, useRecords } from './records';
 import type { Ticks } from './use-held';
-import { isIntoGround } from './writes';
+import { isIntoGround, isPutOff } from './writes';
 
 export interface Day {
   today: ISODate;
@@ -42,7 +43,7 @@ export interface Day {
   reasonNames: ReasonNames;
   agenda: Agenda;
   /** What to ask about the crops that stood where these jobs have just put another. */
-  askAfter: (done: readonly Task[]) => Task[];
+  askAfter: (done: readonly Task[], on: ISODate) => Task[];
   /** The general jobs of the month. */
   month: MonthJobs;
   /** The frost to speak of, unless it has been dealt with. */
@@ -114,11 +115,12 @@ export function useWorkedOutDay(): Day | undefined {
       records,
       names,
       reasonNames: { ...reasonNamesIn(records, names), today },
-      askAfter: (done: readonly Task[]) =>
+      askAfter: (done: readonly Task[], on: ISODate) =>
         askWhatMadeWay(
-          done.filter(isIntoGround).flatMap((task) => task.plantingId ?? []),
+          done.flatMap((task) => (isIntoGround(task, records) && task.plantingId) || []),
           plantings,
-        ),
+          on,
+        ).filter(({ key }) => !isPutOff(key, taskStates, today)),
       agenda: agenda(plotTasks(records, outlook), taskStates, today, names),
       month: monthJobs({ ...records, plot }, outlook),
       frost: frostWatch(risks, (key) => dealtWith.has(key)),
@@ -179,7 +181,7 @@ function reasonNamesIn({ areas, library }: Records, names: PlotNames): ReasonNam
       const crop = names.crop({ plantingId });
       return crop && sentenceStart(cropNoun(crop));
     },
-    tree: names.tree,
+    tree: (id) => treeWords(id, names),
     area: (id) => areas.find((area) => area.id === id)?.name,
   };
 }
