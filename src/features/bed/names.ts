@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useToday } from '@/app/shell';
 import { problemById } from '@/data/problems';
 import { useCatalogue, useLayout } from '@/db';
+import { toldApart } from '@/domain/geometry';
 import type { ReasonNames } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 
@@ -11,7 +12,8 @@ export function useReasonNames(): ReasonNames {
   const catalogue = useCatalogue();
   const layout = useLayout();
   return useMemo(() => {
-    const trees = new Map(layout?.trees.map((t) => [t.id, t.name]));
+    const known = layout ? toldApart(layout.trees, layout.plot.northBearingDeg) : [];
+    const trees = new Map(known.map((t) => [t.id, t.name]));
     const areas = new Map(layout?.areas.map((a) => [a.id, a.name]));
     return {
       crop: (id) => catalogue?.crop(id)?.name,

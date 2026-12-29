@@ -1,5 +1,6 @@
 import type { SheetProps } from '@/app/extensions';
 import { useCatalogue, useLayout } from '@/db';
+import { toldApart } from '@/domain/geometry';
 import { treesIn } from '@/domain/influences';
 import { cropNoun, treeSeason } from '@/domain/schedule';
 import { useForecasts } from '@/services/forecast';
@@ -19,7 +20,8 @@ function useBedThen(bedId: string) {
   const bed = layout?.beds.find(({ id }) => id === bedId);
   if (!layout || !grown || !crops || !bed) return undefined;
   const here = grown.filter(({ planting }) => planting.bedId === bedId);
-  const trees = treesIn(bed, layout.trees).map((tree) => ({
+  const named = toldApart(layout.trees, layout.plot.northBearingDeg);
+  const trees = treesIn(bed, named).map((tree) => ({
     tree,
     crop: tree.cropId ? crops(tree.cropId) : undefined,
   }));

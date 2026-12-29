@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ModeSheet } from '@/app/shell';
 import { useSetting } from '@/db';
-import { normaliseDeg } from '@/domain/geometry';
+import { compassPoint, normaliseDeg } from '@/domain/geometry';
 import { listOf } from '@/domain/reasons';
 import { type MapLayout, useMapStore } from '@/map';
 import { Button } from '@/ui/Button';
@@ -11,7 +11,7 @@ import { SelectField } from '@/ui/Fields';
 import { Notice } from '@/ui/Notice';
 import { flush, useEdits } from '../edits';
 import type { Corner } from '../model/form';
-import { compassPoint, headingOf } from '../model/north';
+import { headingOf } from '../model/north';
 import { seenSize } from '../model/plot-size';
 import {
   changeGround,

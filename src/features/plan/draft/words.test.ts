@@ -131,7 +131,9 @@ it('says where pumpkins are to trail', () => {
 
 it('says what is in a bed whatever the draft does', () => {
   const words = (from: string, until: string) => standingWords({ from, until }, TODAY);
-  expect(words('', '2027-04-05')).toBe('Growing now, until about early Apr.');
+  expect(words('', '2027-04-05')).toBe(
+    'Growing now. The plan counts on its ground from about early Apr.',
+  );
   expect(words('2024-03-01', FOR_GOOD)).toBe('Growing now, for years.');
   expect(words('2027-04-15', '2027-09-25')).toBe('In the plan already, mid Apr to late Sep.');
   expect(words('2027-03-15', FOR_GOOD)).toBe('In the plan already, from about mid Mar, for years.');

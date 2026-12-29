@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { useSheet, useToday } from '@/app/shell';
 import { CropTile } from '@/art';
 import { useCatalogue, useLayout } from '@/db';
+import { toldApart } from '@/domain/geometry';
 import { seasonAfter } from '@/domain/rotation';
 import { useForecasts } from '@/services/forecast';
 import { useFrostBands, useIsWeatherAwaited } from '@/services/weather';
@@ -24,7 +25,13 @@ export function TimelineView() {
   const input = useMemo(
     (): TimelineInput | undefined =>
       catalogue && layout && forecasts
-        ? { forecasts, beds: layout.beds, trees: layout.trees, cropOf: catalogue.crop, today }
+        ? {
+            forecasts,
+            beds: layout.beds,
+            trees: toldApart(layout.trees, layout.plot.northBearingDeg),
+            cropOf: catalogue.crop,
+            today,
+          }
         : undefined,
     [catalogue, layout, forecasts, today],
   );

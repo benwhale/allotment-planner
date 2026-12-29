@@ -1,7 +1,7 @@
 /** Where a water butt would earn its keep, in words and as places on the map. */
 import { useMemo } from 'react';
 import { type Layout, useLayout, useRows } from '@/db';
-import { centroid } from '@/domain/geometry';
+import { centroid, toldApart } from '@/domain/geometry';
 import { nameList } from '@/domain/tasks';
 import type { Shape, TaskState } from '@/domain/types';
 import { type ButtAdvice, inWords, shareOfRoof, tipWords } from '@/domain/water';
@@ -79,10 +79,11 @@ export function inFull(tip: ButtAdvice, layout: Layout): Tip {
 }
 
 /** What something on the plot is called in the middle of a sentence. */
-function nameOf(id: string, { beds, structures, trees, areas }: Layout): string | undefined {
+function nameOf(id: string, { plot, beds, structures, trees, areas }: Layout): string | undefined {
   const structure = structures.find((s) => s.id === id);
   if (structure) return inWords(structure);
   const area = areas.find((a) => a.id === id);
   if (area) return area.name ?? `the ${area.kind}`;
-  return [...beds, ...trees].find((thing) => thing.id === id)?.name;
+  return [...beds, ...toldApart(trees, plot.northBearingDeg)].find((thing) => thing.id === id)
+    ?.name;
 }

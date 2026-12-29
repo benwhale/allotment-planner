@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { useCatalogue, usePlot, useRemoved, useRows } from '@/db';
 import { addDays, yearOf } from '@/domain/dates';
+import { toldApart } from '@/domain/geometry';
 import { expectationOf, isInBed, statusOf } from '@/domain/schedule';
 import { type Placed, type PlotOutlook, placePlantings } from '@/domain/tasks';
 import type { ISODate } from '@/domain/types';
@@ -10,6 +11,7 @@ import type { JournalRecords } from './model/entries';
 
 /** Everything that was written down. Undefined while loading, as with every hook here. */
 export function useJournal(): JournalRecords | undefined {
+  const north = usePlot()?.northBearingDeg ?? 0;
   const library = useCatalogue();
   const beds = useRows('beds');
   const trees = useRows('trees');
@@ -26,8 +28,12 @@ export function useJournal(): JournalRecords | undefined {
     if (!harvests || !amendments || !problemLogs || !notes) return undefined;
     if (!goneBeds || !goneTrees || !gonePlantings) return undefined;
     const removed = { beds: goneBeds, trees: goneTrees, plantings: gonePlantings };
-    return { library, beds, trees, plantings, harvests, amendments, problemLogs, notes, removed };
+    return {
+      ...{ library, beds, plantings, harvests, amendments, problemLogs, notes, removed },
+      trees: toldApart(trees, north),
+    };
   }, [
+    north,
     library,
     beds,
     trees,

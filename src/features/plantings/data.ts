@@ -4,6 +4,7 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
+import { toldApart } from '@/domain/geometry';
 import type { PacketBox } from '@/domain/seeds';
 import { useHousehold } from '@/services/plan';
 import { useFrostDates } from '@/services/weather';
@@ -60,7 +61,8 @@ export function useStandingTrees(bedId: string): StandingTree[] | undefined {
   return useMemo(() => {
     if (!layout || !catalogue || !harvests) return undefined;
     const bed = layout.beds.find(({ id }) => id === bedId);
-    const orchard = { trees: layout.trees, harvests, cropOf: catalogue.crop, today };
+    const trees = toldApart(layout.trees, layout.plot.northBearingDeg);
+    const orchard = { trees, harvests, cropOf: catalogue.crop, today };
     return bed ? standingIn(bed, orchard) : [];
   }, [bedId, layout, catalogue, harvests, today]);
 }

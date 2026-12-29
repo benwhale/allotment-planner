@@ -1,5 +1,5 @@
 import { Clock, Hourglass, ListChecks, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { isAskingAfter, isAskingIf } from '@/domain/schedule';
 import {
   byPlace,
@@ -11,6 +11,7 @@ import {
   shortList,
   shortWords,
 } from '@/domain/tasks';
+import type { Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
@@ -30,9 +31,26 @@ import { finish, putOff, questionOf } from './writes';
 
 /** What there is to do, a handful at a time. One tap on a box is enough to say that it is done. */
 export function JobsCard() {
-  const { agenda, today, records, names, ticks } = useDay();
+  const { agenda, today, records, names, ticks, askAfter } = useDay();
   const [isAll, setIsAll] = useState(false);
   const [open, setOpen] = useState<Job | null>(null);
+  /** Crops that stood where another has just gone in. */
+  const [replaced, setReplaced] = useState<readonly Task[]>([]);
+  /** No crop is asked after twice, also when the next tick comes before the answer shows. */
+  const asked = useRef(new Map<string, Job['id']>());
+  /** Jobs that were ticked, until they are saved or the tick is taken back. */
+  const saving = useRef(new Set<string>());
+  // Several can be ticked before the first is answered.
+  const alsoAsk = ({ id }: Job, tasks: readonly Task[]) => {
+    const news = tasks.filter(({ key }) => !asked.current.has(key));
+    for (const { key } of news) asked.current.set(key, id);
+    if (news.length > 0) setReplaced((all) => [...all, ...news]);
+  };
+  /** It was not done after all, so what it asked can be asked again. */
+  const forget = ({ id }: Job) => {
+    saving.current.delete(id);
+    for (const [key, by] of asked.current) if (by === id) asked.current.delete(key);
+  };
   const [isAdding, setIsAdding] = useState(false);
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const short = shortList(agenda);
@@ -43,12 +61,27 @@ export function JobsCard() {
     // A few have to be asked something first.
     if (job.tasks.some((task) => questionOf(task) || isAskingAfter(task) || isAskingIf(task)))
       return setOpen(job);
-    const saving = save(
+    const saved = save(
       doneWords(jobTitle(job, names)),
       (label) => finish(label, job.tasks, today, records),
-      { detail: () => whereWords(job, today, names), onUndone: ticks.letGo },
+      {
+        detail: () => whereWords(job, today, names),
+        onUndone: () => {
+          forget(job);
+          ticks.letGo();
+        },
+      },
     );
-    ticks.tick([job.id], saving);
+    ticks.tick([job.id], saved);
+    saving.current.add(job.id);
+    const before = askAfter(job.tasks, today);
+    const settle = () => saving.current.delete(job.id);
+    // What went wrong is said by the ticks.
+    void saved.then(() => settle() && alsoAsk(job, before), settle);
+  };
+  const onUntick = (job: Job) => {
+    forget(job);
+    ticks.untick(job.id);
   };
   const onLater = (job: Job) => {
     const [soonest] = laterDays(today, job.window, job.tasks[0].lastChance);
@@ -66,7 +99,7 @@ export function JobsCard() {
       job={job}
       isAlone={isAlone}
       isTicked={ticks.isTicked(job.id)}
-      onTick={(on) => (on ? onDone(job) : ticks.untick(job.id))}
+      onTick={(on) => (on ? onDone(job) : onUntick(job))}
       onLater={() => onLater(job)}
       onOpen={() => setOpen(job)}
     />
@@ -122,8 +155,21 @@ export function JobsCard() {
         ) : open.tasks[0].kind === 'harvest' ? (
           <HarvestDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
         ) : (
-          <JobDialog key={open.id} job={open} onClose={() => setOpen(null)} />
+          <JobDialog
+            key={open.id}
+            job={open}
+            onClose={() => setOpen(null)}
+            onDone={(tasks, on) => alsoAsk(open, askAfter(tasks, on))}
+          />
         ))}
+      {!open && replaced[0] && (
+        <OverDialog
+          key={replaced[0].key}
+          task={replaced[0]}
+          isReplaced
+          onClose={() => setReplaced((all) => all.slice(1))}
+        />
+      )}
       {isAdding && <CustomJobDialog onClose={() => setIsAdding(false)} />}
     </>
   );

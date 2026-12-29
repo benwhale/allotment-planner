@@ -473,11 +473,12 @@ test('trees grow in a bed as much as crops do', async ({ page }) => {
   await goToDate(page, '2027-02-20');
   await openBed(page, 'Fruit bed');
   await expect(sheet(page).getByText('Growing apples and plums.')).toBeVisible();
-  const plum = 'Plum/gage treeReady to pick about early Aug to early Sep.';
+  const plum = (where: string) =>
+    `Plum/gage tree ${where}Ready to pick about early Aug to early Sep.`;
   await expect(growing(page)).toHaveText([
     'Apple treeReady to pick about mid Aug to early Oct.',
-    plum,
-    plum,
+    plum('to the west'),
+    plum('to the east'),
   ]);
   await growing(page).first().click();
   await expect(sheet(page).getByRole('heading', { name: 'Apple tree' })).toBeVisible();

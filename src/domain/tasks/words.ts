@@ -15,7 +15,7 @@ import type { Agenda, Job } from './agenda';
 import { ANY_TIME_DAYS } from './custom';
 import type { FrostShift } from './frost-shift';
 import type { FrostWatch, PlantAtRisk } from './frost-watch';
-import { joined, nameList, type PlotNames, titleWith } from './names';
+import { joined, nameList, type PlotNames, titleWith, treeWords } from './names';
 
 /** More beds than this are counted and not named. */
 const NAMED_BEDS = 6;
@@ -95,10 +95,17 @@ function fromWords({ kind, window: { to } }: Task, from: ISODate, today: ISODate
   return `from ${kind === 'harvest' && days > 1 ? 'about ' : ''}${dayAhead(from, today)}`;
 }
 
+/** One tree is told from another of its name. Several of a name are counted. */
+const treeList = (ids: readonly string[], names: PlotNames): string => {
+  const [first, ...others] = ids;
+  if (first && others.length === 0) return treeWords(first, names) ?? '';
+  return nameList(known(ids.map(names.tree)));
+};
+
 function whereWords({ tasks }: Job, names: PlotNames): string {
   const [first] = tasks;
   const trees = unique(tasks.map((task) => task.treeId)).filter((id) => id !== undefined);
-  if (trees.length > 0) return nameList(known(trees.map(names.tree)));
+  if (trees.length > 0) return treeList(trees, names);
 
   const beds = unique(tasks.map((task) => task.bedId)).filter((id) => id !== undefined);
   const bedNames = known(beds.map(names.bed));
@@ -127,8 +134,8 @@ export interface PlaceJobs {
 const placeOf = ({ tasks }: Job, names: PlotNames): string => {
   // What is sown on a windowsill is not in its bed yet.
   if (tasks[0].kind === 'sow-indoors') return 'Indoors';
-  const trees = known(unique(tasks.map(({ treeId }) => treeId && names.tree(treeId))));
-  if (trees.length > 0) return nameList(trees);
+  const trees = known(unique(tasks.map(({ treeId }) => treeId)));
+  if (trees.length > 0) return treeList(trees, names);
   const beds = known(unique(tasks.map(({ bedId }) => bedId && names.bed(bedId))));
   if (beds.length === 0) return 'Elsewhere';
   return beds.length > NAMED_BEDS ? plural(beds.length, 'bed') : nameList(beds);
@@ -179,7 +186,7 @@ function whyWords({ tasks: [first], window: { from } }: Job, today: ISODate): st
 
 /** Which of several alike a job is: its bed, or its tree. */
 export function placeWords(task: Task, names: PlotNames): string {
-  const name = task.treeId ? names.tree(task.treeId) : task.bedId && names.bed(task.bedId);
+  const name = task.treeId ? treeWords(task.treeId, names) : task.bedId && names.bed(task.bedId);
   return name || task.title;
 }
 

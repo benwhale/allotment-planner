@@ -105,7 +105,7 @@ const daysBetweenPickings = (crop: Crop): number =>
 const againKey = (id: string, picked: ISODate): string => `${id}:pick:${picked}`;
 
 /** Asks after a crop that nobody has said anything about by the end of its season. */
-const overKey = (id: string): string => `${id}:over`;
+export const overKey = (id: string): string => `${id}:over`;
 export const isAskingAfter = ({ key }: Pick<Task, 'key'>): boolean => key.endsWith(':over');
 
 /** The day of the last picking, for a job to pick again. Undefined for any other job. */

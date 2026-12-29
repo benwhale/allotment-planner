@@ -4,6 +4,7 @@ import { useToday } from '@/app/shell';
 import type { Catalogue } from '@/data/crops';
 import { useCatalogue, useLayout, useRows } from '@/db';
 import { yearOf } from '@/domain/dates';
+import { toldApart } from '@/domain/geometry';
 import { type CropResult, resultsUntil } from '@/domain/results';
 import { seasonAfter } from '@/domain/rotation';
 import { type Packet, packetsIn } from '@/domain/seeds';
@@ -61,7 +62,8 @@ export function usePlanLookup(
   const layout = useLayout();
   return useMemo(() => {
     if (!rows || !layout) return undefined;
-    const { beds, trees } = layout;
+    const { beds, plot } = layout;
+    const trees = toldApart(layout.trees, plot.northBearingDeg);
     return planLookup({ ...rows, beds, trees }, catalogue.crop, today);
   }, [rows, layout, catalogue, today]);
 }

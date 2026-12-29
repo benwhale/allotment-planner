@@ -12,7 +12,7 @@ import {
   midSentence,
   placeWords,
 } from '@/domain/tasks';
-import type { Mulch, Task } from '@/domain/types';
+import type { ISODate, Mulch, Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/Chip';
 import { Dialog } from '@/ui/Dialog';
@@ -46,7 +46,16 @@ const MULCHES: readonly { value: Exclude<Mulch, 'none'>; label: string }[] = [
 ];
 
 /** All there is to a job: why, where, when it was done, or when to hear of it again. */
-export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
+export function JobDialog({
+  job,
+  onClose,
+  onDone,
+}: {
+  job: Job;
+  onClose: () => void;
+  /** Hears which of the places were done, and when. */
+  onDone?: (tasks: readonly Task[], on: ISODate) => void;
+}) {
   const { today, records, names, reasonNames } = useDay();
   const navigate = useNavigate();
   const { tasks } = job;
@@ -80,6 +89,7 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
     words: (title: string) => string,
     write: (label: string) => Promise<number | null>,
     otherAction?: ReturnType<typeof seeSpace>,
+    after?: () => void,
   ) => {
     const part = { ...job, tasks: chosen as Job['tasks'] };
     saveOnce(async () => {
@@ -89,6 +99,7 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
         ...(otherAction && { otherAction }),
       });
       onClose();
+      after?.();
     });
   };
 
@@ -103,7 +114,12 @@ export function JobDialog({ job, onClose }: { job: Job; onClose: () => void }) {
             disabled={isSaving || chosen.length === 0 || Boolean(problem)}
             variant={isWaiting ? 'secondary' : 'primary'}
             onClick={() =>
-              act(doneWords, (label) => finish(label, chosen, doneOn, records, answers))
+              act(
+                doneWords,
+                (label) => finish(label, chosen, doneOn, records, answers),
+                undefined,
+                () => onDone?.(chosen, doneOn),
+              )
             }
           >
             {isWaiting ? 'I did it anyway' : 'Done'}

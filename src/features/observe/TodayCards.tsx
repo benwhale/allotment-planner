@@ -1,7 +1,8 @@
 import { saved, useSaving, useToday } from '@/app/shell';
-import { useRow, useRows } from '@/db';
+import { useLayout, useRow, useRows } from '@/db';
 import { addDays } from '@/domain/dates';
 import { cropOf } from '@/domain/forecast';
+import { whichOf } from '@/domain/geometry';
 import { describeReasons } from '@/domain/reasons';
 import type { MilestoneKey, Observation, Task } from '@/domain/types';
 import { useObservationPrompts, usePlanAdjustments } from '@/services/forecast';
@@ -63,8 +64,11 @@ function Question({ task, onReady }: { task: Task; onReady: (one: Watched) => vo
   const one = useWatched(task.plantingId ?? task.treeId ?? '');
   const bed = useRow('beds', task.bedId);
   const states = useRows('taskStates');
+  const layout = useLayout();
   const [isSaving, saveOnce, letAgain] = useSaving();
-  if (!one || !states) return null;
+  if (!one || !states || !layout) return null;
+  const which = whichOf(layout.trees, layout.plot.northBearingDeg).get(task.treeId ?? '');
+  const place = 'tree' in one ? which && `${one.tree.name} ${which}` : bed?.name;
   const answers = answersTo(task, one, today, (said) => {
     const until = addDays(today, REST_DAYS);
     return skip(said, task.key, { today, until }, states);
@@ -76,10 +80,10 @@ function Question({ task, onReady }: { task: Task; onReady: (one: Watched) => vo
     });
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset needs a legend, and this has a heading
-    <div role="group" aria-label={task.title}>
+    <div role="group" aria-label={which ? `${task.title} ${place}` : task.title}>
       <h3 className="font-semibold">{task.title}</h3>
       <p>
-        {bed && `${bed.name}. `}
+        {place && `${place}. `}
         {describeReasons(task.reasons, names)}
       </p>
       <div className="mt-3 flex flex-wrap gap-3">

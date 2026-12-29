@@ -1,8 +1,9 @@
 import { useNavigate } from 'react-router';
 import { useSaving } from '@/app/shell';
+import { formatDay } from '@/domain/reasons';
 import { withHarvests } from '@/domain/schedule';
 import { doneAnswers, failedAnswers } from '@/domain/tasks';
-import type { Task } from '@/domain/types';
+import type { ISODate, Task } from '@/domain/types';
 import { causesFor, fail, whyOf } from '@/services/ending';
 import { FailedDialog } from '@/ui/FailedDialog';
 import { useDay } from './day';
@@ -14,11 +15,14 @@ import { useDateProblem } from './use-date-problem';
 export function NothingDialog({
   task,
   isLongAgo = false,
+  on,
   onClose,
 }: {
   task: Task;
   /** Its season is over, so it did not fail in the last weeks. */
   isLongAgo?: boolean;
+  /** The day on which it must have gone, when that is known. Today unless told otherwise. */
+  on?: ISODate;
   onClose: () => void;
 }) {
   const { today, records, names } = useDay();
@@ -29,7 +33,9 @@ export function NothingDialog({
   const row = records.plantings.find(({ id }) => id === task.plantingId);
   if (!crop || !row) return null;
   const planting = withHarvests(row, records.harvests);
-  const recent = failedAnswers(today, planting);
+  const known =
+    on && on !== today ? [{ id: 'then', label: formatDay(on), date: on, isRough: false }] : [];
+  const recent = [...known, ...failedAnswers(today, planting)];
   const causes = causesFor(crop, row, isLongAgo ? task.window.from : today);
   return (
     <FailedDialog

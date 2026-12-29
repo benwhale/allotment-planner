@@ -5,10 +5,13 @@ import { AIR_FROST_C, frostOutlook } from '../frost';
 import { area, overlapFraction } from '../geometry';
 import {
   cropNoun,
+  expectationOf,
   frostUnderCover,
   harvestWords,
   isAskingAfter,
   isLifted,
+  isPerennial,
+  overKey,
   type TaskContext,
   tasksForPlanting,
   tasksForTree,
@@ -16,6 +19,7 @@ import {
   withVariety,
 } from '../schedule';
 import { later } from '../schedule/anchors';
+import { isInBed } from '../schedule/reflow';
 import { companyOf, fitOf, hostOf, type Standing, standing } from '../sharing';
 import { growTogether, supportJobs, supportNeeds, supportOf, supportPieces } from '../spacing';
 import type {
@@ -119,9 +123,7 @@ function nextThere(
     .filter(({ planting: next }) => {
       if (next === planting || next.bedId !== planting.bedId || next.failed) return false;
       if (next.actual.plantOut || next.actual.sowDirect || next.actual.clear) return false;
-      if (growTogether(next, planting)) return false;
-      const [mine, theirs] = [planting.region, next.region];
-      return !mine || !theirs || overlapFraction(mine, theirs) > 0.1;
+      return isInTheWay(next, planting);
     })
     .flatMap(({ planting: { plan, cropId } }) => {
       const date = (plan.plantOut ?? plan.sowDirect)?.from;
@@ -130,6 +132,57 @@ function nextThere(
     .filter(({ date }) => date > addDays(ctx.today, -MISSED_DAYS))
     .sort((a, b) => a.date.localeCompare(b.date))
     .at(0);
+}
+
+/** Whether two plantings of one bed cannot both have the ground they are given. */
+function isInTheWay(one: Planting, other: Planting): boolean {
+  if (growTogether(one, other)) return false;
+  const [mine, theirs] = [one.region, other.region];
+  return !mine || !theirs || overlapFraction(mine, theirs) > 0.1;
+}
+
+/**
+ * Asks what became of the crops that stand, by the records, where something has just gone in. Only of
+ * those that were ready to be picked: what is still young may well share the ground on purpose. More
+ * of the same crop is a row beside it.
+ */
+export function askWhatMadeWay(
+  started: readonly string[],
+  placed: readonly Placed[],
+  /** The day on which it went in. */
+  on: ISODate,
+): Task[] {
+  const went = placed.filter(({ planting }) => started.includes(planting.id));
+  return placed.flatMap(({ planting, ctx }): Task[] => {
+    const { crop } = ctx;
+    const { id, bedId, actual, failed, cropId } = planting;
+    if (!bedId || failed || actual.clear || isPerennial(crop)) return [];
+    if (actual.lastHarvest && isLifted(crop)) return [];
+    const isReplaced = went.some(
+      ({ planting: next }) =>
+        next.id !== id &&
+        next.bedId === bedId &&
+        next.cropId !== cropId &&
+        isInTheWay(next, planting),
+    );
+    if (!isReplaced) return [];
+    const e = expectationOf(planting, ctx);
+    const ready = e.get('firstHarvest')?.expected.from;
+    // One that was over long ago is not asked after any more.
+    if (!isInBed(e) || e.gone || !ready || ready > on) return [];
+    return [
+      {
+        key: overKey(id),
+        kind: isLifted(crop) ? 'harvest' : 'clear',
+        plantingId: id,
+        bedId,
+        title: `What became of the ${cropNoun(crop)}?`,
+        window: { from: ready, to: on },
+        reasons: [],
+        action: { stage: isLifted(crop) ? 'lastHarvest' : 'clear' },
+      },
+    ];
+  });
 }
 
 /** What goes up to hold a planting, by where its plants stand. */

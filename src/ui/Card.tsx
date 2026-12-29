@@ -23,8 +23,8 @@ export function Card({
   return (
     <section className={cn('border-t-(length:--stroke) border-rule pt-3', className)}>
       {(title || aside) && (
-        <header className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="text-heading">{title}</h2>
+        <header className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 className="flex-[1_1_8rem] text-heading">{title}</h2>
           {aside}
         </header>
       )}

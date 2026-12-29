@@ -924,6 +924,115 @@ describe('coming back after a while', () => {
     expect(await screen.findByText('Ready to harvest')).toBeTruthy();
   });
 
+  describe('that makes way', () => {
+    const parsnips = 'What became of the parsnips?';
+    const boxOf = (job: string) =>
+      screen.getByRole('checkbox', { name: new RegExp(`^Done: ${job}`) });
+    const stateOf = async (id: string) => (await db.plantings.get(id))?.actual;
+    const due = { from: '2027-03-10', to: '2027-04-10' };
+    const beans = { cropId: 'broad-bean', methodId: 'direct-sow', actual: {} } as const;
+
+    /** Parsnips that nobody has said anything about since they were sown. */
+    async function stand() {
+      comeOn('2027-03-20');
+      const bed = await aBedOfOurs();
+      const actual = { sowDirect: '2026-04-15' };
+      return { bed, old: await grow(bed, { cropId: 'parsnip', methodId: 'direct-sow', actual }) };
+    }
+
+    it('is asked after once, though something else goes in there right after', async () => {
+      const { bed, old } = await stand();
+      await grow(bed, { ...beans, plan: { sowDirect: due } });
+      await grow(bed, {
+        cropId: 'pea',
+        methodId: 'direct-sow',
+        actual: {},
+        plan: { sowDirect: due },
+      });
+      await open();
+      await pressOn(() => boxOf('Sow broad beans'));
+      await screen.findByRole('dialog', { name: parsnips });
+      await press('Some is still there');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: parsnips })).toBeNull());
+      await pressOn(() => boxOf('Sow peas'));
+      await waitFor(async () =>
+        expect((await db.plantings.toArray()).filter((p) => p.actual.sowDirect)).toHaveLength(3),
+      );
+      expect(screen.queryByRole('dialog', { name: parsnips })).toBeNull();
+      expect(await stateOf(old.id)).toEqual({ sowDirect: '2026-04-15' });
+      expect(await db.taskStates.toArray()).toMatchObject([
+        { taskKey: `${old.id}:over`, state: 'snoozed', until: '2027-04-03' },
+      ]);
+    });
+
+    it('is not asked after when the tick is taken back at once', async () => {
+      const { bed } = await stand();
+      const sown = await grow(bed, { ...beans, plan: { sowDirect: due } });
+      await open();
+      await pressOn(() => boxOf('Sow broad beans'), 2);
+      const steps = () => db.editHistory.toArray();
+      await waitFor(async () => expect((await steps()).at(-1)?.undoneSeq).toBeTruthy());
+      expect(await stateOf(sown.id)).toEqual({});
+      expect(screen.queryByRole('dialog', { name: parsnips })).toBeNull();
+    });
+
+    it('went on the day that is given for the sowing, whatever became of it', async () => {
+      const { bed, old } = await stand();
+      await grow(bed, { ...beans, plan: { sowDirect: due } });
+      await open();
+      await press(/^Sow broad beans/);
+      await press('It was on another day');
+      await write('Done on', '2027-03-15');
+      await press('Done');
+      const dialog = await screen.findByRole('dialog', { name: parsnips });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'It came to nothing' }));
+      await screen.findByRole('button', { name: /^(Mon )?15 Mar/, pressed: true });
+      await press('Something else');
+      await press('Save');
+      await waitFor(async () => expect((await stateOf(old.id))?.clear).toBe('2027-03-15'));
+    });
+
+    it('is asked after again when the sowing was undone', async () => {
+      const { bed } = await stand();
+      await grow(bed, { ...beans, plan: { sowDirect: due } });
+      await open();
+      await pressOn(() => boxOf('Sow broad beans'));
+      await screen.findByRole('dialog', { name: parsnips });
+      await press('Close');
+      await press('Undo');
+      await waitFor(() => expect(boxOf('Sow broad beans')).toHaveProperty('checked', false));
+      await pressOn(() => boxOf('Sow broad beans'));
+      await screen.findByRole('dialog', { name: parsnips });
+    });
+
+    it('did not come to nothing once some of it was picked', async () => {
+      const { bed, old } = await stand();
+      await repo.add('harvests', {
+        plantingId: old.id,
+        bedId: bed.id,
+        date: '2026-12-01',
+        quantity: { kind: 'count', n: 3 },
+      });
+      await grow(bed, { ...beans, plan: { sowDirect: due } });
+      await open();
+      await pressOn(() => boxOf('Sow broad beans'));
+      const dialog = await screen.findByRole('dialog', { name: parsnips });
+      expect(within(dialog).queryByRole('button', { name: 'It came to nothing' })).toBeNull();
+      expect(within(dialog).getByRole('button', { name: 'Picked and used' })).toBeTruthy();
+    });
+
+    it('is not asked after for a seedbed, whose plants move on', async () => {
+      const { bed } = await stand();
+      const plan = { sowDirect: due, plantOut: { from: '2027-06-10', to: '2027-07-10' } };
+      const leeks = { cropId: 'leek', methodId: 'direct-sow', actual: {}, plan } as const;
+      const sown = await grow(bed, leeks);
+      await open();
+      await pressOn(() => boxOf('Sow leeks'));
+      await waitFor(async () => expect((await stateOf(sown.id))?.sowDirect).toBe('2027-03-20'));
+      expect(screen.queryByRole('dialog', { name: parsnips })).toBeNull();
+    });
+  });
+
   it('asks whether a crop that nobody sowed went in, and leaves it out if not', async () => {
     comeOn('2026-07-10');
     await grow(await aBedOfOurs(), {

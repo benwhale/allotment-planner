@@ -200,11 +200,16 @@ export function barsOf({ crop, method, sowings, harvest }: Placement): YearBar[]
   ];
 }
 
-/** For what is in a bed whatever the draft says: 'Growing now, until about late Mar.' */
+/**
+ * For what is in a bed whatever the draft says: 'Growing now. The plan counts on its ground from about
+ * mid Mar.' That is sooner than the last parsnip can be lifted, which My year shows.
+ */
 export function standingWords({ from, until }: Pick<Standing, 'from' | 'until'>, today: ISODate) {
   const isForGood = until === FOR_GOOD;
   if (from <= today) {
-    return `Growing now, ${isForGood ? 'for years' : `until about ${formatAbout(until)}`}.`;
+    return isForGood
+      ? 'Growing now, for years.'
+      : `Growing now. The plan counts on its ground from about ${formatAbout(until)}.`;
   }
   const when = isForGood
     ? `from about ${formatAbout(from)}, for years`
