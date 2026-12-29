@@ -154,7 +154,7 @@ describe('photos', () => {
   });
 
   it('that get stuck do not keep the others waiting', async () => {
-    const { line, phone, pc, note } = await paired();
+    const { env, line, phone, pc, note } = await paired();
     await note(pc, 'theirs');
     await pc.bring();
     await note(phone, '1', '2');
@@ -166,6 +166,14 @@ describe('photos', () => {
     await phone.bring();
     expect(await phone.bring()).toEqual({ waiting: 1, problem: 'unreachable' });
     expect(await phone.has()).toEqual(['1', '2', 'theirs']);
+    // Another one gets stuck once, and does not wait for the first for ever.
+    await note(phone, '3');
+    const isStuck = line.fail;
+    line.fail = (method, path) => method === 'PUT' || isStuck(method, path);
+    await phone.bring();
+    line.fail = isStuck;
+    for (let i = 0; i < 2; i++) await phone.bring();
+    expect(env.PHOTOS.files.size).toBe(3);
   });
 
   it('are not asked about while everything is in step', async () => {

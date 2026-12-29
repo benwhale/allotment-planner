@@ -150,10 +150,11 @@ export function createPhotoSync({ db, repo, url, request, now = Date.now }: Phot
         if (photo.id !== id) throw new Error('This is another photo');
         if (await isStillPaired()) await restorePhotos(db, [photo]);
       };
+      const order = [...stuck];
       const work = [
         ...toSend.map((id) => ({ id, isOurs: true })),
         ...toFetch.map((id) => ({ id, isOurs: false })),
-      ].sort((a, b) => Number(stuck.has(a.id)) - Number(stuck.has(b.id)));
+      ].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
       for (const { id, isOurs } of work) {
         if (!(await isStillPaired())) return;
         if (isOurs && now() - fullAt < HOUR_MS) {
@@ -166,6 +167,8 @@ export function createPhotoSync({ db, repo, url, request, now = Date.now }: Phot
           waiting -= 1;
         } catch (e) {
           if (isGeneral(e)) {
+            // The latest to get stuck goes last.
+            stuck.delete(id);
             stuck.add(id);
             throw e;
           }
