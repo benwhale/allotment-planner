@@ -8,7 +8,7 @@ import { showToast, Toaster } from '../ui/Toast';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { Home } from './Home';
 import { collectRoutes, extensions } from './registry';
-import { useScrollPlace, useSteadyPage } from './scroll';
+import { pageOf, useScrollPlace, useSteadyPage } from './scroll';
 import { SheetLift } from './sheet/height';
 import { ObjectSheet } from './sheet/ObjectSheet';
 import { QuickActions } from './sheet/QuickActions';
@@ -78,8 +78,7 @@ function Shell() {
   const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
   const section = pathname.split('/')[1] ?? '';
 
-  // A sheet over the plot has an address of its own, but it is not another page.
-  useScrollPlace(section === 'plot' ? section : pathname);
+  useScrollPlace(pageOf(pathname));
 
   return (
     <div

@@ -8,6 +8,12 @@ import { useLocation, useNavigationType } from 'react-router';
 const places = new Map<string, number>();
 const NO_KEY = 'default';
 
+/** What counts as one page. A sheet over the plot has an address of its own, but it is not another. */
+export const pageOf = (pathname: string): string => {
+  const section = pathname.split('/')[1] ?? '';
+  return section === 'plot' ? section : pathname;
+};
+
 /** Long enough for a list to be read from the database. */
 const WAIT_MS = 2000;
 

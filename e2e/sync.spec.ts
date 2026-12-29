@@ -1,48 +1,7 @@
-import {
-  type Browser,
-  type BrowserContext,
-  expect,
-  type Page,
-  type TestInfo,
-  test,
-} from '@playwright/test';
-import { handle } from '../server/service';
-import { memoryBucket, memoryDatabase } from '../server/sqlite';
+import { expect, type Page, test } from '@playwright/test';
+import { aSecondDevice } from './devices';
 import { misfits, tab } from './helpers';
 import { shoot } from './pictures';
-
-const SERVICE = 'https://allotment-planner-sync.pages.dev';
-const APP = 'http://localhost';
-
-/** The real service, with its database in memory, for devices that can lose their signal. */
-function aService() {
-  const env = { DB: memoryDatabase(), PHOTOS: memoryBucket(), ORIGINS: '' };
-  const connect = async (context: BrowserContext) => {
-    const line = { isUp: true, takesPhotos: true };
-    await context.route(`${SERVICE}/**`, async (route) => {
-      const request = route.request();
-      if (!line.isUp) return route.abort();
-      if (!line.takesPhotos && request.url().includes('/photos')) return route.abort();
-      const cors = { ...env, ORIGINS: new URL(request.headers().origin ?? APP).origin };
-      const body = request.postDataBuffer();
-      const response = await handle(
-        new Request(request.url(), {
-          method: request.method(),
-          headers: request.headers(),
-          ...(body ? { body: new Uint8Array(body) } : {}),
-        }),
-        cors,
-      );
-      return route.fulfill({
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: Buffer.from(await response.arrayBuffer()),
-      });
-    });
-    return line;
-  };
-  return { connect };
-}
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
@@ -73,18 +32,6 @@ async function writeNote(page: Page, text: string, photo?: string): Promise<void
 
 // What a service worker passes on does not come by the stand-in for the service in WebKit.
 test.use({ serviceWorkers: 'block' });
-
-async function aSecondDevice(context: BrowserContext, browser: Browser, info: TestInfo) {
-  const service = aService();
-  const other = await browser.newContext({
-    ...info.project.use,
-    serviceWorkers: 'block',
-    baseURL: info.project.use.baseURL ?? '',
-  });
-  const [phoneLine, pcLine] = [await service.connect(context), await service.connect(other)];
-  const pc = await other.newPage();
-  return { pc, phoneLine, pcLine, other };
-}
 
 test('two devices stay in step, also after both changed things without signal', async ({
   page: phone,

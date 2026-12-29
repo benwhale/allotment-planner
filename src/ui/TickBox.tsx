@@ -35,7 +35,7 @@ export function TickBox({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="peer absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
+        className="peer absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
       />
       <span
         className={cn(
