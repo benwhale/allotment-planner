@@ -633,6 +633,7 @@ The opposite failure is as common, so it is refused too: thick black borders on 
 - Two taps within 400 ms in one place are one, made twice by a wet thumb. The shell keeps the second from whatever has come under the finger since the first (`src/app/taps.ts`), and tells the map of it, where two taps bring a bed close. A second tap on the same button is for that button to judge. One that writes something down is off while it does (`useSaving` from the shell).
 - Every drag and multi-finger gesture has a single-tap alternative.
 - Each bed on the map is focusable with a spoken label ("Bed 4, onions, water soon"), and every map view has an equivalent list ("Beds by dryness").
+- A page that comes takes the focus to its title, unless something else still has it, such as a tab. Without that a screen reader says nothing of the new page. What has the focus is never behind the tabs, the strip or a sheet (`scroll-padding-bottom` in `src/ui/index.css`).
 - Optional "Keep screen on" switch using the Wake Lock API.
 - Safe-area insets respected; no reliance on hover; no pull-to-refresh on the map.
 

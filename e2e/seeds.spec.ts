@@ -128,9 +128,12 @@ test('what runs out is bought again with a tick, and the list can be copied', as
   await tick.check();
   await expect(page.getByText('Parsnip seed ‘Gladiator’ added to the box')).toBeVisible();
   await expect(part(page, new RegExp(`^Replace ${before - 1}$`))).toBeChecked();
+  // On the iPhone it lies over the middle of the box that was ticked.
+  await putAway(page, 'Parsnip seed ‘Gladiator’ added to the box');
   await tick.uncheck();
   await expect(part(page, new RegExp(`^Replace ${before}$`))).toBeChecked();
   await tick.check();
+  await putAway(page, 'Parsnip seed ‘Gladiator’ added to the box');
   // From its line it leads to the packet, for the year or the supplier.
   await press(page, 'Parsnip seed ‘Gladiator’ Bought, and in the box.');
   await expect(heading(page, 'Change packet')).toBeVisible();

@@ -64,7 +64,7 @@ export function SegmentedControl<T extends string>({
           >
             <input
               type="radio"
-              className="absolute inset-0 cursor-pointer opacity-0"
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
               name={name}
               value={o.value}
               checked={o.value === value}

@@ -44,7 +44,7 @@ export function MonthField({
             >
               <input
                 type="radio"
-                className="absolute inset-0 cursor-pointer opacity-0"
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
                 name={name}
                 aria-label={isUsual ? `${month}, ${usualLabel}` : month}
                 checked={isChosen}

@@ -133,7 +133,14 @@ export function Screen({
             <div className={levelBlock}>
               {/* On one line where a panel can take some of its width, or the map would lose height.
                   What is cut off at the end is not cut off at the foot, where a p or a y goes. */}
-              <h1 className={cn('text-title', fill && 'beside:-mb-1 beside:truncate beside:pb-1')}>
+              <h1
+                // For `useTitleFocus`.
+                tabIndex={-1}
+                className={cn(
+                  'text-title outline-none',
+                  fill && 'beside:-mb-1 beside:truncate beside:pb-1',
+                )}
+              >
                 {title}
               </h1>
               {subtitle && <p className="text-small text-ink-muted">{subtitle}</p>}
@@ -192,7 +199,11 @@ function Foot({ children }: { children: ReactNode }) {
   return (
     <div
       ref={foot}
-      className="sticky bottom-(--chrome-bottom) z-10 -mx-4 mt-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3"
+      className={cn(
+        'sticky bottom-(--chrome-bottom) z-10 -mx-4 mt-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3',
+        // It is in sight already, although the page keeps what has the focus clear of it.
+        '[&_*]:scroll-mb-[calc(var(--strip)*-1-0.5rem)]',
+      )}
     >
       <div className="max-w-2xl">{children}</div>
     </div>

@@ -125,6 +125,8 @@
   --chrome-bottom: var(--tab-bar);
   --strip: 0px;
   --sheet-lift: 0px;
+  /* What the Tab key or a screen reader brings into view stops above all of it, not behind it. */
+  scroll-padding-bottom: calc(max(var(--chrome-bottom) + var(--strip), var(--sheet-lift)) + 0.5rem);
 }
 
 :root:has([data-tabs="hidden"]) {
