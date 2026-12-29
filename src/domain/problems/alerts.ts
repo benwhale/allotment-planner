@@ -116,12 +116,13 @@ const isTurnedDown = (
 function isMeshTicked(
   { placed, season }: CoverAdvice,
   problems: readonly Problem[],
-  today: ISODate,
   decisions: Decisions,
 ): boolean {
   const on = meshPutOn(decisions, placed.planting.id);
   if (on === null) return false;
-  const next = coverSeasons(placed.ctx.crop, problems, yearOf(today))
+  // Counted from the day of the tick, because a crop that stands over winter meets the pest again.
+  const next = [yearOf(on), yearOf(on) + 1]
+    .flatMap((year) => coverSeasons(placed.ctx.crop, problems, year))
     .filter(({ to }) => to >= on)
     .sort((a, b) => a.from.localeCompare(b.from))
     .at(0);
@@ -141,13 +142,13 @@ function coverAlerts(
     const { what, season } = advice;
     if (what === 'cover') {
       if (placed.cover !== 'open' || isTurnedDown(advice, problems, today, decisions)) continue;
-      if (isMeshTicked(advice, problems, today, decisions)) continue;
+      if (isMeshTicked(advice, problems, decisions)) continue;
     } else if (isMeshed(placed)) {
       // One mesh is over the whole bed, and another crop in it may still need it.
       if (bedMates(placed, plantings).some((mate) => needsCover(mate, problems, today))) continue;
     } else {
       const answer = decisions.get(decisionKey(coverKey(season), placed.planting.id));
-      const isOn = answer?.state === 'done' || isMeshTicked(advice, problems, today, decisions);
+      const isOn = answer?.state === 'done' || isMeshTicked(advice, problems, decisions);
       if (!isOn) continue;
     }
     const key = `${what}:${seasonKey(season)}`;

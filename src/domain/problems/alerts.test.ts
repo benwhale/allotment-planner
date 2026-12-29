@@ -297,6 +297,31 @@ describe('covers', () => {
     expect(titles('2027-07-28')).toEqual(['Cover against carrot fly']);
   });
 
+  it('warns again in the new year, whatever was ticked the year before', () => {
+    const garlic = row('garlic', {
+      cropId: 'garlic',
+      methodId: 'autumn-sets',
+      actual: { plantOut: '2026-10-20' },
+    });
+    const broccoli = row('broccoli', {
+      cropId: 'purple-sprouting-broccoli',
+      methodId: 'indoor-sow',
+      actual: { sowIndoors: '2027-04-20', plantOut: '2027-06-20' },
+    });
+    const titles = (planting: Planting, doneAt: string, today: string) => {
+      const [warned] = look([carrots], { today: '2027-05-03' }).found;
+      const taskKey = `${planting.id}:protect:mesh`;
+      const states = decided(warned, { doneAt }).map((state) => ({ ...state, taskKey }));
+      return look([planting], { today, states }).found.map((alert) => alert.title);
+    };
+    expect(titles(garlic, '2026-10-22', '2026-11-10')).toEqual([]);
+    expect(titles(garlic, '2026-10-22', '2027-03-25')).toHaveLength(1);
+    expect(titles(broccoli, '2027-06-22', '2027-08-01')).toEqual([]);
+    expect(titles(broccoli, '2027-06-22', '2028-04-15')).toHaveLength(1);
+    // Put on after the last pest of the year, it is there for the first one of the next.
+    expect(titles(garlic, '2026-12-10', '2027-03-25')).toEqual([]);
+  });
+
   it('keeps the cover on no longer than the crop is there, and leaves fleece alone', () => {
     const garlic = row('garlic', {
       cropId: 'garlic',
