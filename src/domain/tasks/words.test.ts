@@ -182,6 +182,9 @@ describe('the line under a job', () => {
     expect(where({ plantingId: 'leek', bedId: 'b1', title: 'Net the leeks' })).toBe('Bed 1');
     expect(where({ plantingId: 'strawberry', bedId: 's' })).toBe('Strawberry bed');
     expect(where({ kind: 'tree-care', treeId: 'apple' })).toBe('Apple tree');
+    const which = { ...names, whichTree: () => 'to the north' };
+    const plum = task({ kind: 'tree-care', treeId: 'plum-1' });
+    expect(placeWords(plum, which)).toBe('Plum tree to the north');
     expect(where({ kind: 'custom', bedId: 'b2' })).toBe('Bed 2');
     expect(where({ kind: 'custom' })).toBe('');
     const indoors = {

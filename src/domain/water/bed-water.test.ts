@@ -6,6 +6,7 @@ import { influencesOnBed } from '../influences';
 import { tasksForPlanting } from '../schedule';
 import type {
   Crop,
+  Harvest,
   ISODate,
   Observation,
   Planting,
@@ -682,6 +683,36 @@ describe('what grows there', () => {
         plantings: [{ leaveDry: 'ripening' }],
       });
     }
+  });
+
+  it('a crop whose season is over asks for none while it waits to be cleared', () => {
+    const courgettes = makePlanting({
+      cropId: 'courgette',
+      methodId: 'indoor-sow',
+      actual: { sowIndoors: '2026-04-20', plantOut: '2026-06-01' },
+    });
+    const on = (today: ISODate, over: Partial<BedWaterInput> = {}) =>
+      run({
+        plantings: [courgettes],
+        cropOf: builtInCatalogue.crop,
+        weather: steady({ from: addDays(today, -40), to: addDays(today, 14), today }),
+        today,
+        ...over,
+      });
+    expect(on('2026-08-20')).toMatchObject({ state: 'today', plantings: [{ leaveDry: null }] });
+    expect(on('2026-11-05')).toMatchObject({
+      state: 'fine',
+      needLitres: 0,
+      plantings: [{ leaveDry: 'over' }],
+    });
+    // Whoever picked some this week has a crop.
+    const picked = { ...courgettes.actual, firstHarvest: '2026-07-20' };
+    const harvests = [{ plantingId: courgettes.id, date: '2026-11-03' } as Harvest];
+    const late = on('2026-11-05', {
+      plantings: [{ ...courgettes, actual: picked }],
+      harvests,
+    });
+    expect(late.plantings[0]?.leaveDry).toBeNull();
   });
 
   it('a plan nobody has carried out is not a crop yet', () => {

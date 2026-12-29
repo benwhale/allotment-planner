@@ -247,10 +247,16 @@ export function Stepper({
         entry.current = 'back';
       }}
       className={
-        stacked ? 'flex min-w-0 flex-col gap-1' : 'flex min-h-12 items-center justify-between gap-3'
+        stacked
+          ? 'flex min-w-0 flex-col gap-1'
+          : 'flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1'
       }
     >
-      <label htmlFor={id} className={cn('font-semibold', stacked && 'text-small')}>
+      {/* Side by side for as long as the label has room for a few words, and then one over the other. */}
+      <label
+        htmlFor={id}
+        className={cn('font-semibold', stacked ? 'text-small' : 'flex-[1_1_8rem]')}
+      >
         {label}
         {unit && <span className="font-normal text-ink-muted"> ({unit})</span>}
       </label>

@@ -11,6 +11,7 @@ import {
   shortList,
   shortWords,
 } from '@/domain/tasks';
+import type { Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
@@ -30,9 +31,14 @@ import { finish, putOff, questionOf } from './writes';
 
 /** What there is to do, a handful at a time. One tap on a box is enough to say that it is done. */
 export function JobsCard() {
-  const { agenda, today, records, names, ticks } = useDay();
+  const { agenda, today, records, names, ticks, askAfter } = useDay();
   const [isAll, setIsAll] = useState(false);
   const [open, setOpen] = useState<Job | null>(null);
+  /** Crops that stood where another has just gone in. */
+  const [replaced, setReplaced] = useState<readonly Task[]>([]);
+  // Several can be ticked before the first is answered.
+  const alsoAsk = (tasks: readonly Task[]) =>
+    setReplaced((all) => [...all, ...tasks.filter(({ key }) => all.every((t) => t.key !== key))]);
   const [isAdding, setIsAdding] = useState(false);
   const [isCatchingUp, setIsCatchingUp] = useState(false);
   const short = shortList(agenda);
@@ -49,6 +55,8 @@ export function JobsCard() {
       { detail: () => whereWords(job, today, names), onUndone: ticks.letGo },
     );
     ticks.tick([job.id], saving);
+    const before = askAfter(job.tasks);
+    void saving.then(() => alsoAsk(before));
   };
   const onLater = (job: Job) => {
     const [soonest] = laterDays(today, job.window, job.tasks[0].lastChance);
@@ -122,8 +130,21 @@ export function JobsCard() {
         ) : open.tasks[0].kind === 'harvest' ? (
           <HarvestDialog key={open.id} task={open.tasks[0]} onClose={() => setOpen(null)} />
         ) : (
-          <JobDialog key={open.id} job={open} onClose={() => setOpen(null)} />
+          <JobDialog
+            key={open.id}
+            job={open}
+            onClose={() => setOpen(null)}
+            onDone={(tasks) => alsoAsk(askAfter(tasks))}
+          />
         ))}
+      {!open && replaced[0] && (
+        <OverDialog
+          key={replaced[0].key}
+          task={replaced[0]}
+          isReplaced
+          onClose={() => setReplaced((all) => all.slice(1))}
+        />
+      )}
       {isAdding && <CustomJobDialog onClose={() => setIsAdding(false)} />}
     </>
   );

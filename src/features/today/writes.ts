@@ -81,6 +81,12 @@ export const startsCrop = ({ action, plantingId }: Pick<Task, 'action' | 'planti
   'stage' in action &&
   ['sowIndoors', 'sowDirect', 'plantOut'].includes(action.stage);
 
+/** Whether a job puts a crop in its bed. */
+export const isIntoGround = ({ action }: Pick<Task, 'action'>): boolean =>
+  action !== undefined &&
+  'stage' in action &&
+  (action.stage === 'sowDirect' || action.stage === 'plantOut');
+
 /** Leaves out crops this year that nobody started, or gives up plants that never went into a bed. */
 export async function leaveOut(
   label: string,

@@ -259,6 +259,7 @@ export function forWhom(
 const leaveDry: Record<LeaveDry, string> = {
   sprouting: 'Best left dry until the shoots are up',
   ripening: 'Best left dry now, to ripen and store well',
+  over: 'Its season is over, so it needs no more water',
 };
 
 /** Why a planting asks for no water, however dry it is. */

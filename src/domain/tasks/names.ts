@@ -5,6 +5,8 @@ import type { Crop, Task } from '../types';
 export interface PlotNames {
   bed: (id: string) => string | undefined;
   tree: (id: string) => string | undefined;
+  /** 'to the north', for a tree that shares its name with another. */
+  whichTree?: ((id: string) => string | undefined) | undefined;
   /** The crop that a job is for. Undefined for a job that is for none. */
   crop: (owner: Pick<Task, 'plantingId' | 'treeId'>) => Crop | undefined;
 }
@@ -21,6 +23,12 @@ export function nameList(names: readonly string[]): string {
     return `${word}s ${list.format(numbered.map((parts) => parts?.[2] ?? ''))}`;
   }
   return list.format([...counts].map(([name, n]) => (n === 1 ? name : plural(n, name))));
+}
+
+/** One tree by its name, and which one that is if there are more of that name. */
+export function treeWords(id: string, { tree, whichTree }: PlotNames): string | undefined {
+  const name = tree(id);
+  return name && [name, whichTree?.(id)].filter(Boolean).join(' ');
 }
 
 /** Several facts or things in one sentence: 'a, b and c'. */

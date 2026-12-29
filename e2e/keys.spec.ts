@@ -68,3 +68,20 @@ test('a new page starts at its title, also from a sheet and going back', async (
   await expect(page).toHaveURL(/#\/planting\//);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
+
+test('text at twice its size is not cut off at the side', async ({ page }) => {
+  // Each with a part that comes late.
+  for (const [path, part] of [
+    ['today', 'Needs water'],
+    ['settings', 'Who you grow for'],
+    ['plan', 'Your plan for 2027'],
+  ] as const) {
+    await page.goto(`./#/${path}`);
+    await expect(page.getByRole('heading', { name: part })).toBeVisible();
+    await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(over, path).toBeLessThanOrEqual(0);
+  }
+});

@@ -5,7 +5,7 @@ import { aPlanting, apple, leek, strawberry, tomato } from '../schedule/test-cro
 import type { Bed, Crop, ISODate, Planting } from '../types';
 import { groundSpell } from '../water/crop-demand';
 import { likelyDay } from './agenda';
-import { latestPicking, placePlantings, plotTasks } from './gather';
+import { askWhatMadeWay, latestPicking, placePlantings, plotTasks } from './gather';
 import { aBed, aHarvest, aRow, aTree, forecast, library, outlook, records } from './test-plot';
 
 const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
@@ -318,6 +318,32 @@ describe('parsnips that nobody has noted as lifted', () => {
     const asked = harvest('2027-05-01', [parsnips]);
     expect(asked?.title).toBe('What became of the parsnips?');
     expect(asked?.window.to).toBe('2027-04-30');
+  });
+
+  it('are asked after once something else has gone in where they stand', () => {
+    const asked = (today: ISODate, over: Partial<Planting> = {}, mine: Partial<Planting> = {}) =>
+      askWhatMadeWay(
+        ['beans'],
+        placePlantings(
+          records({ plantings: [{ ...parsnips, ...mine }, next(over)] }),
+          outlook({ today, library: builtInCatalogue }),
+        ),
+      );
+    expect(asked('2027-03-20')).toMatchObject([
+      {
+        key: 'parsnips:over',
+        title: 'What became of the parsnips?',
+        action: { stage: 'lastHarvest' },
+      },
+    ]);
+    // Not those that are young yet, that are gone, or that stand elsewhere.
+    expect(asked('2026-06-20')).toEqual([]);
+    const gone = { actual: { ...parsnips.actual, lastHarvest: '2027-03-01' } };
+    expect(asked('2027-03-20', {}, gone)).toEqual([]);
+    expect(asked('2027-03-20', { bedId: '2' })).toEqual([]);
+    const half = (x: number) => ({ region: { type: 'rect' as const, x, y: 0, w: 150, h: 120 } });
+    expect(asked('2027-03-20', half(150), half(0))).toEqual([]);
+    expect(asked('2027-03-20', half(0), half(0))).toHaveLength(1);
   });
 
   it('are to make way for what is sown there next, and not for what stands beside them', () => {

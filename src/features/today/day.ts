@@ -2,11 +2,13 @@
 import { createContext, use, useMemo } from 'react';
 import { useSetting } from '@/db';
 import { yearOf } from '@/domain/dates';
+import { whichOf } from '@/domain/geometry';
 import type { ReasonNames } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import {
   type Agenda,
   agenda,
+  askWhatMadeWay,
   type FrostLook,
   type FrostWatch,
   frostRisks,
@@ -20,13 +22,14 @@ import {
   placePlantings,
   plotTasks,
 } from '@/domain/tasks';
-import type { FrostSeen, ISODate, Plot, WateringEvent } from '@/domain/types';
+import type { FrostSeen, ISODate, Plot, Task, WateringEvent } from '@/domain/types';
 import { type AdvisedBedWater, byDryness, isUrgentServed } from '@/domain/water';
 import { useForecasts } from '@/services/forecast';
 import { usePlotWater } from '@/services/water';
 import { useFrostDates, useIsWeatherAwaited, usePlotTime, useWeather } from '@/services/weather';
 import { type Records, useRecords } from './records';
 import type { Ticks } from './use-held';
+import { isIntoGround } from './writes';
 
 export interface Day {
   today: ISODate;
@@ -38,6 +41,8 @@ export interface Day {
   /** The same names, for the sentences that give reasons. */
   reasonNames: ReasonNames;
   agenda: Agenda;
+  /** What to ask about the crops that stood where these jobs have just put another. */
+  askAfter: (done: readonly Task[]) => Task[];
   /** The general jobs of the month. */
   month: MonthJobs;
   /** The frost to speak of, unless it has been dealt with. */
@@ -91,7 +96,7 @@ export function useWorkedOutDay(): Day | undefined {
       weather: weather.days.length > 0 ? weather.days : undefined,
       forecasts,
     };
-    const names = namesIn(records);
+    const names = namesIn(records, plot);
     const plantings = placePlantings(records, outlook);
     const risks = frostRisks(plantings, outlook);
     const look = {
@@ -109,6 +114,11 @@ export function useWorkedOutDay(): Day | undefined {
       records,
       names,
       reasonNames: { ...reasonNamesIn(records, names), today },
+      askAfter: (done: readonly Task[]) =>
+        askWhatMadeWay(
+          done.filter(isIntoGround).flatMap((task) => task.plantingId ?? []),
+          plantings,
+        ),
       agenda: agenda(plotTasks(records, outlook), taskStates, today, names),
       month: monthJobs({ ...records, plot }, outlook),
       frost: frostWatch(risks, (key) => dealtWith.has(key)),
@@ -138,13 +148,18 @@ export function useWorkedOutDay(): Day | undefined {
   return useMemo(() => (day && !isEarly ? { ...day, ...beds } : undefined), [day, isEarly, beds]);
 }
 
-function namesIn({ beds, trees, plantings, library }: Records): PlotNames {
+function namesIn(
+  { beds, trees, plantings, library }: Records,
+  { northBearingDeg }: Pick<Plot, 'northBearingDeg'>,
+): PlotNames {
   const bedNames = new Map(beds.map((bed) => [bed.id, bed.name]));
   const treeOf = new Map(trees.map((tree) => [tree.id, tree]));
+  const which = whichOf(trees, northBearingDeg);
   const cropIds = new Map(plantings.map((planting) => [planting.id, planting.cropId]));
   return {
     bed: (id) => bedNames.get(id),
     tree: (id) => treeOf.get(id)?.name,
+    whichTree: (id) => which.get(id),
     crop: ({ plantingId, treeId }) => {
       const cropId = plantingId ? cropIds.get(plantingId) : treeOf.get(treeId ?? '')?.cropId;
       return cropId ? library.crop(cropId) : undefined;
