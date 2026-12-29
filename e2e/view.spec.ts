@@ -57,7 +57,7 @@ test('what is chosen in View shows at once, with the whole plot in sight above i
   await expect(north).toHaveAccessibleName(before ?? '');
 
   await expect(grid(page)).toBeVisible();
-  await sheet(page).getByRole('radio', { name: 'Off' }).check();
+  await sheet(page).getByText('Grid and rulers').click();
   await expect(grid(page)).toBeHidden();
 
   await sheet(page).getByRole('button', { name: 'Close' }).click();
@@ -69,27 +69,37 @@ test('what is chosen in View shows at once, with the whole plot in sight above i
   await expect(bed(page, 'Bed 5')).toBeVisible();
   await expect(grid(page)).toBeHidden();
   await openView(page);
-  await sheet(page).getByRole('radio', { name: '1 m' }).check();
+  await sheet(page).getByText('Grid and rulers').click();
   await expect(grid(page)).toBeVisible();
 });
 
-test('names are there for whoever asks for them, and the grid is as fine as it is wanted', async ({
-  page,
-}) => {
+test('names are there for whoever asks for them, and stay', async ({ page }) => {
   const names = page.locator('.map-label', { hasText: /\d/ });
   await mapAtRest(page);
   await expect(names).toHaveCount(0);
   await openView(page);
   await sheet(page).getByText('Names').click();
   await expect(names).not.toHaveCount(0);
-  const fine = page.locator('.map-grid-fine');
-  await expect(fine).toHaveCount(0);
-  await sheet(page).getByRole('radio', { name: '50 cm' }).check();
-  await expect(fine).toHaveCount(1);
-
   await page.reload();
   await expect(names).not.toHaveCount(0);
-  await expect(fine).toHaveCount(1);
+});
+
+test('coming closer brings finer lines and rulers, and they follow the map', async ({ page }) => {
+  const fine = page.locator('.map-grid-fine');
+  const words = page.getByTestId('map-ruler').locator('text');
+  // From afar there is only the metre grid.
+  while ((await mapAtRest(page)) > 0.45)
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(fine).toHaveCount(0);
+  await expect(words).toHaveCount(0);
+  while ((await mapAtRest(page)) < 1) await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(fine).toHaveCount(2);
+  await expect(words.first()).toHaveText(/^[\d.]+ m$/);
+
+  const before = await words.allTextContents();
+  await page.locator('.map-surface').focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await expect.poll(() => words.allTextContents()).not.toEqual(before);
 });
 
 test('the plot swings round from exactly how it lay, also when it is close', async ({ page }) => {
@@ -206,7 +216,7 @@ test('View leads to the list, and the list back to the map', async ({ page }) =>
 
 test('the grid is always there while the layout is edited, and View is not', async ({ page }) => {
   await openView(page);
-  await sheet(page).getByRole('radio', { name: 'Off' }).check();
+  await sheet(page).getByText('Grid and rulers').click();
   await expect(grid(page)).toBeHidden();
   await page.getByRole('button', { name: 'Edit layout' }).click();
   await expect(grid(page)).toBeVisible();

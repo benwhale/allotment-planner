@@ -20,7 +20,6 @@ import { plotShape, spokenWords } from './scene';
 import {
   type Band,
   bands,
-  type GridStep,
   type LabelNode,
   type MapLayout,
   type MapState,
@@ -48,7 +47,7 @@ interface SceneViewProps {
   zoom: number;
   turn: MapTurn;
   mode: MapState['mode'];
-  gridCm: GridStep | null;
+  hasGrid: boolean;
   hasNames: boolean;
   selection: MapTarget | null;
   /** A key or a screen reader has pressed something. */
@@ -110,16 +109,7 @@ export const SceneView = memo(function SceneView(props: SceneViewProps) {
         <g ref={props.ref}>
           <g transform={matrix} {...drawing}>
             {drawn(groundBands)}
-            {(props.gridCm || isEditing) && (
-              <Grid
-                plot={layout.plot}
-                turn={turn}
-                zoom={zoom}
-                finestCm={props.gridCm ?? 100}
-                isEditing={isEditing}
-                clip={plotClip}
-              />
-            )}
+            {props.hasGrid && <Grid plot={layout.plot} turn={turn} zoom={zoom} clip={plotClip} />}
             {drawn(standingBands)}
             {selected && <StringLine shape={selected} zoom={zoom} hasPegs={!isEditing} />}
           </g>

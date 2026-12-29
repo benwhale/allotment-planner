@@ -59,6 +59,8 @@ export interface SurfaceHandlers {
    * map yet, so that they are right in the first picture.
    */
   rest(zoom: number, isNew: boolean): boolean;
+  /** The picture is at another place now, in every frame of a movement. */
+  moved(camera: Camera): void;
 }
 
 /** How far the picture extends past each edge of the screen. */
@@ -155,6 +157,7 @@ export function createSurface(
 
   /** Moves the painted picture to where the camera is now. */
   function slide() {
+    handlers.moved(live);
     if (isSameCamera(painted, live)) {
       paper.style.transform = 'none';
       return;

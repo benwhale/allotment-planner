@@ -217,6 +217,7 @@ function PlotMapView({
             isAtEdge
             isBesidePanel={isBesidePanel}
             hasTextures={hasTextures}
+            unit={unit}
           >
             <MapControls
               northBearingDeg={plot.northBearingDeg}

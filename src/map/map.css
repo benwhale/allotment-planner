@@ -211,6 +211,26 @@
     pointer-events: none;
   }
 
+  .map-ruler {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .map-ruler-plate {
+    fill: var(--map-furniture);
+    stroke: var(--map-key);
+    stroke-width: calc(var(--stroke) * 0.6);
+  }
+
+  .map-ruler-ticks {
+    fill: none;
+    stroke: var(--map-key);
+    stroke-width: calc(var(--stroke) * 0.6);
+  }
+
   /* The north point and the scale bar are plates, like the names, and not part of the app's own
      controls: they stay light with dark ink in every theme. In the light one they match the page. */
   .map-north,

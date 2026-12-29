@@ -237,9 +237,6 @@ export interface ArtNode extends NodeBase {
   opacity?: number;
 }
 
-/** The steps that the grid can be read to. */
-export type GridStep = 100 | 50 | 10;
-
 /**
  * A name on a plate. It keeps its size on screen and stays inside its shape: across it, else up it,
  * else shortened, else left out (docs/02-design.md §5.2).
@@ -346,11 +343,8 @@ export interface MapState {
   selection: MapTarget | null;
   /** The layer chosen in View; null = Natural. `shownLayerId` tells what is on the map with it. */
   layerId: string | null;
-  /**
-   * How far apart the closest lines of the grid are in View mode, or null without a grid. Edit mode
-   * always has one, which gets finer as the map comes closer.
-   */
-  gridCm: GridStep | null;
+  /** Lines to measure by, and rulers from close by. Edit mode always has them. */
+  hasGrid: boolean;
   /** Names on the plates. What a layer writes there and the marks for water are always drawn. */
   hasNames: boolean;
   /** The tool a feature has switched on, for tools that test it in `isActive`. */
@@ -373,7 +367,7 @@ export interface MapActions {
   select(target: MapTarget | null): void;
   setMode(mode: MapState['mode']): void;
   setLayer(id: string | null): void;
-  setGrid(gridCm: GridStep | null): void;
+  setGrid(isOn: boolean): void;
   setNames(isOn: boolean): void;
   setTool(id: string | null): void;
   setDate(date: ISODate | null): void;

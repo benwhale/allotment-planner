@@ -15,9 +15,11 @@ import {
 import { useShallow } from 'zustand/shallow';
 import { centroid, type Vec } from '../domain/geometry';
 import type { ISODate } from '../domain/types';
+import type { LengthUnit } from '../ui/format';
 import { isDeepEqual } from './equal';
 import { HoverName } from './HoverName';
 import { hitTest, nextSelection, selectable, shapeById, shapeOf } from './hit-test';
+import { type DrawAt, Ruler } from './Ruler';
 import { SceneView } from './SceneView';
 import { createSceneBuilder, mergeLooks, spokenWords, withDrafts, withExtraNodes } from './scene';
 import { type MapStore, shownLayerId, useMapStore } from './store';
@@ -62,6 +64,8 @@ export interface PlotMapProps {
   isBesidePanel?: boolean;
   /** False draws the ground in flat colours, without printed marks that say nothing. */
   hasTextures?: boolean;
+  /** What the rulers count in. */
+  unit?: LengthUnit;
   /** Controls drawn over the map. */
   children?: ReactNode;
   className?: string;
@@ -94,6 +98,7 @@ export function PlotMap({
   isAtEdge = false,
   isBesidePanel = false,
   hasTextures = true,
+  unit = 'm',
   children,
   className = '',
   store = useMapStore,
@@ -104,7 +109,7 @@ export function PlotMap({
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
   const date = useFollowing(store((s) => s.date) ?? today, mode === 'date');
-  const gridCm = store((s) => s.gridCm);
+  const hasGrid = store((s) => s.hasGrid) || mode === 'edit';
   const hasNames = store((s) => s.hasNames);
   const turn = store((s) => s.turn);
   const viewport = store((s) => s.viewport);
@@ -220,6 +225,7 @@ export function PlotMap({
   const paper = useRef<HTMLDivElement>(null);
   const group = useRef<SVGGElement>(null);
   const surface = useRef<Surface>(null);
+  const drawRulerAt = useRef<DrawAt>(null);
   const measureNow = useRef<() => void>(null);
 
   useLayoutEffect(() => {
@@ -331,6 +337,7 @@ export function PlotMap({
         else startTransition(() => setZoom(zoom));
         return zoom !== latest.current.zoom;
       },
+      moved: (camera) => drawRulerAt.current?.(camera),
     });
     surface.current = made;
     setZoom(store.getState().camera.zoom); // at once, before the first picture is seen
@@ -484,7 +491,7 @@ export function PlotMap({
               zoom={zoom}
               turn={turn}
               mode={mode}
-              gridCm={gridCm}
+              hasGrid={hasGrid}
               hasNames={hasNames || mode === 'edit'}
               selection={selection}
               onPress={onPress}
@@ -495,6 +502,7 @@ export function PlotMap({
           </div>
         </div>
       </div>
+      {hasGrid && <Ruler store={store} unit={unit} drawAt={drawRulerAt} />}
       {activeTools.map(
         ({ id, ScreenOverlay }) =>
           ScreenOverlay && (
