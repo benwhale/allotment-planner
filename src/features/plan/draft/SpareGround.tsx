@@ -1,15 +1,15 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CropTile } from '@/art';
-import { capital, formatAbout, formatPart } from '@/domain/reasons';
+import { formatAbout } from '@/domain/reasons';
 import { titleOf } from '@/domain/schedule';
-import { type BedSuggestion, type FilledGap, type Gap, PARTS, spareIn } from '@/domain/suggest';
+import { type BedSuggestion, type FilledGap, type Gap, spareIn } from '@/domain/suggest';
 import { BedReasons } from '@/ui/BedReasons';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import type { Drafted } from './data';
 import type { Tweaks } from './tweaks';
-import { reasonsFor } from './words';
+import { gapWords, reasonsFor } from './words';
 
 const keyOf = ({ bed, from }: Pick<Gap, 'bed' | 'from'>) => `${bed.id} ${from}`;
 
@@ -72,41 +72,39 @@ export function SpareGround({
       <p>
         {found
           ? 'None of these are on your list. Add puts one on it, and in this draft.'
-          : 'The draft leaves some ground free. There may be other crops for it.'}
+          : 'The draft leaves some ground free, which the calendar shows. There may be other crops for it.'}
       </p>
-      <ul aria-label="Space left" className="my-3 flex flex-col gap-4">
-        {spare.map((gap) => {
-          const some = ideas.get(keyOf(gap)) ?? [];
-          return (
-            <li key={keyOf(gap)}>
-              <p className="font-semibold">{gapWords(gap, today)}</p>
-              {some.length > 0 && (
-                <List label={`For ${gap.bed.name}, ${gapWords(gap, today)}`}>
-                  {some.map((one) => row(one, gap.bed.name))}
-                </List>
-              )}
-              {found && some.length === 0 && (
-                <p className="text-small">Nothing in the library fits in that time.</p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {found && (
+        <ul aria-label="Space left" className="my-3 flex flex-col gap-4">
+          {spare.map((gap) => {
+            const some = ideas.get(keyOf(gap)) ?? [];
+            return (
+              <li key={keyOf(gap)}>
+                <p className="font-semibold">{gapWords(gap, today)}</p>
+                {some.length > 0 && (
+                  <List label={`For ${gap.bed.name}, ${gapWords(gap, today)}`}>
+                    {some.map((one) => row(one, gap.bed.name))}
+                  </List>
+                )}
+                {some.length === 0 && (
+                  <p className="text-small">Nothing in the library fits in that time.</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {!found && (
-        <Button block variant="secondary" disabled={isAsked} onClick={() => setAsked(true)}>
+        <Button
+          block
+          variant="secondary"
+          className="mt-3"
+          disabled={isAsked}
+          onClick={() => setAsked(true)}
+        >
           {isAsked ? 'Looking for crops' : 'Suggest crops for it'}
         </Button>
       )}
     </Card>
   );
-}
-
-/** 'Half of Bed 4 from about late Jul', 'All of Bed 2 until about late May' */
-function gapWords({ bed, share, from, until }: Gap, today: string): string {
-  const parts = Math.max(1, Math.min(PARTS, Math.round(share * PARTS)));
-  const when = [
-    from > today ? `from about ${formatAbout(from)}` : '',
-    until ? `until about ${formatAbout(until)}` : '',
-  ].filter(Boolean);
-  return [capital(formatPart(parts, bed.name)), ...when].join(' ');
 }

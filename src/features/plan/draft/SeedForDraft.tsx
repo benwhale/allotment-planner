@@ -6,11 +6,19 @@ import { lineKey, wantedTitle, whyWords } from '@/domain/seeds';
 import { seedFor } from '@/domain/suggest';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
+import { plural } from '@/ui/format';
+import { More } from '@/ui/More';
 import type { Drafted } from './data';
 import { SEEDS, SEEDS_TO_GET } from './paths';
 
 /** Which crops of the plan and the draft the seed box has seed for, and what there is to get. */
-export function SeedForDraft({ drafted }: { drafted: Drafted }) {
+export function SeedForDraft({
+  drafted,
+  isShort = false,
+}: {
+  drafted: Drafted;
+  isShort?: boolean;
+}) {
   const navigate = useNavigate();
   const { draft, input, taskStates } = drafted;
   const { packets, frost, today, records, season } = input;
@@ -33,17 +41,21 @@ export function SeedForDraft({ drafted }: { drafted: Drafted }) {
       {names.length > 0 && <p>You have what you need for {listOf(names, 'and')}.</p>}
       {toGet.length > 0 ? (
         <>
-          <p className="mt-2 font-semibold">To get</p>
-          <List label="Seed to get">
-            {toGet.map((line) => (
-              <ListRow
-                key={lineKey(line)}
-                picture={<CropTile crop={line.crop} />}
-                title={wantedTitle(line)}
-                detail={whyWords(line.reasons, { crops, today })}
-              />
-            ))}
-          </List>
+          <p className="mt-2 font-semibold">
+            {isShort ? `There is seed to get for ${plural(toGet.length, 'crop')}.` : 'To get'}
+          </p>
+          <More label="Show what to get" isOpen={!isShort}>
+            <List label="Seed to get">
+              {toGet.map((line) => (
+                <ListRow
+                  key={lineKey(line)}
+                  picture={<CropTile crop={line.crop} />}
+                  title={wantedTitle(line)}
+                  detail={whyWords(line.reasons, { crops, today })}
+                />
+              ))}
+            </List>
+          </More>
           <Button
             block
             variant="secondary"

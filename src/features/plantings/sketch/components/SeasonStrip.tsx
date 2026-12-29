@@ -1,19 +1,19 @@
 import { useLayoutEffect, useRef } from 'react';
-import {
-  dayOf,
-  partOf,
-  SEASON_NAMES,
-  SEASON_PARTS,
-  type SeasonPart,
-} from '@/domain/grow-list/season-days';
+import { useToday } from '@/app/shell';
+import { onYear, yearOf } from '@/domain/dates';
+import { dayOf } from '@/domain/grow-list/season-days';
+import { formatRange } from '@/domain/reasons';
+import type { ISODate, MonthDay } from '@/domain/types';
 import { useMapStore } from '@/map';
-import { SegmentedControl } from '@/ui/SegmentedControl';
+import { MonthStrip } from '@/ui/MonthStrip';
 import { SIGNS, type Sign, signWords } from '../signs';
 import { SignPicture } from './SignPicture';
 
+const dayWords = (day: ISODate) => formatRange({ from: day, to: day });
+
 /**
- * Over the plot: what grows in which part of the season. While a crop is in hand it is the key to
- * the signs on the beds instead, as high as before, so that nothing moves.
+ * Over the plot: the year, with a flag on the day that the plot is drawn on. While a crop is in hand
+ * it is the key to the signs on the beds instead, as high as before, so that nothing moves.
  */
 export function SeasonStrip({
   season,
@@ -25,6 +25,9 @@ export function SeasonStrip({
 }) {
   const strip = useRef<HTMLDivElement>(null);
   const date = useMapStore((s) => s.date);
+  const today = useToday();
+  const day = date ?? dayOf('summer', season);
+  const isElsewhen = yearOf(day) !== season;
   const { setDate, setInsets } = useMapStore.getState();
   useLayoutEffect(() => {
     const el = strip.current;
@@ -56,11 +59,17 @@ export function SeasonStrip({
         </ul>
       ) : (
         <div className="min-w-0 flex-1">
-          <SegmentedControl<SeasonPart | ''>
-            label="What grows in"
-            value={(date && partOf(date, season)) || ''}
-            options={SEASON_PARTS.map((part) => ({ value: part, label: SEASON_NAMES[part] }))}
-            onChange={(part) => part && setDate(dayOf(part, season))}
+          <MonthStrip
+            label="Day shown on the plot"
+            date={day}
+            today={today}
+            flagOn={(on) => (isElsewhen ? `${dayWords(on)} ${yearOf(on)}` : dayWords(on))}
+            spoken={`${dayWords(day)} ${yearOf(day)}`}
+            // The flag follows a finger by itself. The plot is slower to draw, and comes after it.
+            // A plan that was too late can have turned the plot to the year after, and this leads back.
+            onChange={(to, isMoving) =>
+              !isMoving && setDate(onYear(to.slice(5) as MonthDay, season))
+            }
           />
         </div>
       )}

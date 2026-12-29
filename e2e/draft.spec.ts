@@ -3,11 +3,16 @@ import { heading, listForNextYear, misfits, putAway, sheet, sheetAtRest } from '
 
 const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true }).click();
+/** The row on the calendar of the bed that the draft has a crop in. */
 const placed = (page: Page, crop: string) =>
-  page.getByRole('button', { name: new RegExp(`^${crop} \\w.* of the bed`) });
-/** The list of the bed that the draft has a crop in. */
-const bedOf = (page: Page, crop: string) =>
-  page.getByRole('list', { name: /^Bed/ }).filter({ has: placed(page, crop) });
+  page
+    .getByRole('list', { name: /^Beds in/ })
+    .getByRole('button', { name: new RegExp(`\\b${crop}, only in the draft`) });
+const bedOf = (page: Page, crop: string) => placed(page, crop).locator('[data-bed]').textContent();
+const openBed = async (page: Page, crop: string) => {
+  await placed(page, crop).click();
+  await sheetAtRest(page);
+};
 
 /** Puts crops on the grow list and opens the draft. */
 async function draft(page: Page, ...crops: string[]) {
@@ -18,7 +23,13 @@ async function draft(page: Page, ...crops: string[]) {
 }
 
 const openCrop = async (page: Page, crop: string) => {
-  await placed(page, crop).click();
+  await openBed(page, crop);
+  await sheet(page)
+    .getByRole('button', { name: new RegExp(`^${crop} \\w.* of the bed`) })
+    .click();
+  await expect(sheet(page).getByRole('button', { name: 'Move it' })).toBeVisible();
+  // The sheet of the bed is still on its way out while that of the crop comes in.
+  await expect(sheet(page)).toHaveCount(1);
   await sheetAtRest(page);
 };
 
@@ -28,14 +39,16 @@ test('a grow list becomes a draft, which becomes plans when it is used', async (
   for (const crop of ['Leek', 'Carrot', 'Garlic']) await expect(placed(page, crop)).toBeVisible();
 
   // Nobody has noted what grew in some of the beds, and there is a way to do that.
-  await expect(page.getByText(/Nobody has noted what grew here before/).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add what grew here' }).first()).toBeVisible();
+  await openBed(page, 'Garlic');
+  await expect(sheet(page).getByText(/Nobody has noted what grew here before/)).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Add what grew here' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // It is the same draft later on.
-  const where = await bedOf(page, 'Leek').getAttribute('aria-label');
+  const where = await bedOf(page, 'Leek');
   await page.goto('./#/plan/list');
   await press(page, 'Open my draft');
-  await expect(bedOf(page, 'Leek')).toHaveAttribute('aria-label', where ?? '');
+  expect(await bedOf(page, 'Leek')).toBe(where);
 
   await press(page, 'Use this plan');
   await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
@@ -50,8 +63,8 @@ test('a grow list becomes a draft, which becomes plans when it is used', async (
 
 test('using it can be undone, for all of it and for a bed', async ({ page }) => {
   await draft(page, 'Leek', 'Sweetcorn');
-  const where = await bedOf(page, 'Leek').getAttribute('aria-label');
-  await press(page, `Use this bed: ${where}`);
+  await openBed(page, 'Leek');
+  await press(page, 'Use this bed');
   await expect(placed(page, 'Leek')).toHaveCount(0);
   await press(page, 'Undo');
   await expect(placed(page, 'Leek')).toBeVisible();
@@ -95,7 +108,7 @@ test('what its owner put or kept somewhere stays there through another draft', a
   await keep.click();
   await expect(keep).toBeChecked();
   await page.keyboard.press('Escape');
-  const beds = () => Promise.all(crops.map((crop) => bedOf(page, crop).getAttribute('aria-label')));
+  const beds = () => Promise.all(crops.map((crop) => bedOf(page, crop)));
   const before = await beds();
   await press(page, 'Try other beds');
   await expect.poll(beds).not.toEqual(before);
@@ -108,9 +121,7 @@ test('what its owner put or kept somewhere stays there through another draft', a
 test('another draft can be tried, and undone', async ({ page }) => {
   await draft(page, 'Leek', 'Carrot', 'Runner bean');
   const beds = () =>
-    Promise.all(
-      ['Leek', 'Carrot', 'Runner bean'].map((crop) => bedOf(page, crop).getAttribute('aria-label')),
-    );
+    Promise.all(['Leek', 'Carrot', 'Runner bean'].map((crop) => bedOf(page, crop)));
   const before = await beds();
   await press(page, 'Try other beds');
   await expect.poll(beds).not.toEqual(before);
@@ -122,7 +133,7 @@ test('a crop that comes onto the list later gets a place beside the others', asy
   await draft(page, 'Leek', 'Tomato, greenhouse');
   const waiting = page.getByRole('list', { name: 'No place yet' });
   await expect(waiting).toHaveText(/no bed is in one/);
-  const where = await bedOf(page, 'Leek').getAttribute('aria-label');
+  const where = await bedOf(page, 'Leek');
   await page.goto('./#/crops/carrot');
   await press(page, 'Add to grow list');
   await putAway(page, /grow list/);
@@ -130,7 +141,7 @@ test('a crop that comes onto the list later gets a place beside the others', asy
   await expect(waiting).toHaveText(/There is room for it/);
   await press(page, 'Find a place for it');
   await expect(placed(page, 'Carrot')).toBeVisible();
-  await expect(bedOf(page, 'Leek')).toHaveAttribute('aria-label', where ?? '');
+  expect(await bedOf(page, 'Leek')).toBe(where);
 });
 
 test('the draft fits a phone', async ({ page }) => {
@@ -145,6 +156,33 @@ test('the draft fits a phone', async ({ page }) => {
   await isRoomy();
   await press(page, 'Move it');
   await isRoomy();
+});
+
+test('a bed opens from the plot as well, and a crop of the draft from My year', async ({
+  page,
+}) => {
+  await draft(page, 'Leek', 'Carrot');
+  await page.getByRole('radio', { name: 'On the plot' }).click();
+  const strip = page.getByRole('slider', { name: 'Day shown on the plot' });
+  await expect(strip).toBeVisible();
+  const box = await strip.boundingBox();
+  if (!box) throw new Error('It is there');
+  // On the picture over the strip, in the second bed of the lowest row.
+  const bed = page.getByRole('dialog').getByRole('heading', { name: /^Bed \d in 2027$/ });
+  await expect(async () => {
+    await page.mouse.click(box.x + box.width / 2, box.y - 45);
+    await expect(bed).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press('Escape');
+  await expect(bed).toHaveCount(0);
+
+  await page.goto('./#/plan');
+  await openBed(page, 'Leek');
+  await sheet(page)
+    .getByRole('button', { name: /^Leek \w.* of the bed/ })
+    .click();
+  await expect(page).toHaveURL(/plan\/draft/);
+  await expect(sheet(page).getByRole('button', { name: 'Move it' })).toBeVisible();
 });
 
 test('ground that is left gets ideas, and a plan that is not started can be drafted again', async ({
@@ -187,6 +225,6 @@ test('Plan opens on the year with the one button that comes next', async ({ page
     page.getByText(/crops are in your beds for 2027\. \d beds have no plan yet\./),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Plan the empty beds' })).toBeVisible();
-  await press(page, 'Move crops on the plot');
+  await page.getByRole('button', { name: /^Move crops on the plot/ }).click();
   await expect(heading(page, 'Sketch 2027')).toBeVisible();
 });

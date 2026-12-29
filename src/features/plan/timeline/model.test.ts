@@ -4,7 +4,7 @@ import { forecastInShort, plotForecasts } from '@/domain/forecast';
 import type { Harvest, ISODate, Observation, Planting, Tree } from '@/domain/types';
 import { aTree, crop, frost, grew, planned, plot } from '@/test/drafting';
 import { byCrop, type TimelineInput, timelineOf, yearsOf } from './model';
-import { emptyWords, spokenWords } from './words';
+import { spokenWords } from './words';
 
 const WINTER = '2026-12-26';
 
@@ -178,7 +178,7 @@ describe('a harvest', () => {
       const input = inputOn('2027-10-01', [gone]);
       expect(rowsIn(input, 2027)).toHaveLength(1);
       expect(looks(input, 2027)).not.toContain('planned harvest');
-      expect(timelineOf(input, 2028).empty.map(({ name }) => name)).toContain('Bed 1');
+      expect(timelineOf(input, 2028).groups).toEqual([]);
     }
   });
 
@@ -222,12 +222,11 @@ describe('the bars', () => {
 describe('a tree', () => {
   const inBed = aTree(100, 60);
 
-  it('is in the bed that it stands in, which is then not empty', () => {
-    const { groups, empty } = timelineOf(inputOn(WINTER, [], { trees: [inBed] }), 2027);
+  it('is in the bed that it stands in', () => {
+    const { groups } = timelineOf(inputOn(WINTER, [], { trees: [inBed] }), 2027);
     expect(groups.map(({ bed }) => bed?.name)).toEqual(['Bed 1']);
     expect(groups[0]?.rows[0]).toMatchObject({ kind: 'tree', title: 'Apple tree' });
     expect(groups[0]?.rows[0]?.words).not.toBe('');
-    expect(empty.map(({ name }) => name)).toEqual(['Bed 2']);
   });
 
   it('stands apart when it is in no bed, and says nothing of the past', () => {
@@ -250,29 +249,16 @@ describe('the whole of a year', () => {
       planned('kale', 'Bed 1', '2027-05-10'),
       planned('broad-bean', 'Bed 1', '2027-03-01'),
     ]);
-    const { groups, empty } = timelineOf(input, 2027);
+    const { groups } = timelineOf(input, 2027);
     expect(groups.map(({ bed, rows }) => [bed?.name, ...rows.map((r) => r.crop.id)])).toEqual([
       ['Bed 1', 'broad-bean', 'kale'],
       ['Bed 2', 'leek'],
     ]);
-    expect(empty).toEqual([]);
     expect(byCrop(timelineOf(input, 2027)).map((r) => [r.crop.id, r.bed?.name])).toEqual([
       ['broad-bean', 'Bed 1'],
       ['kale', 'Bed 1'],
       ['leek', 'Bed 2'],
     ]);
-  });
-
-  it('does not ask for crops where none are to go', () => {
-    const [one, two] = plot().beds;
-    if (!one || !two) throw new Error('There are two');
-    const over = { beds: [one, { ...two, use: 'fallow' as const }] };
-    const { empty } = timelineOf(inputOn(WINTER, [], { over }), 2027);
-    expect(empty.map(({ name }) => name)).toEqual(['Bed 1']);
-    expect(emptyWords(empty, 2027, false)).toBe('Bed 1 has nothing planned for 2027.');
-    expect(emptyWords(plot().beds, 2025, true)).toBe(
-      'Bed 1 and Bed 2 have nothing on record for 2025.',
-    );
   });
 
   it('can be any year from the first on record to the next one', () => {

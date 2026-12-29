@@ -397,7 +397,11 @@ const screens: Picture[] = [
     path: './#/plan/list',
     steps: async (page) => {
       await draft(page);
-      await page.getByRole('button', { name: /^Leek .* of the bed/ }).click();
+      await page.getByRole('button', { name: /Leek, only in the draft/ }).click();
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /^Leek .* of the bed/ })
+        .click();
       await rest(page);
     },
   },

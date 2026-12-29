@@ -66,6 +66,7 @@ test('a season, from choosing the crops to choosing them again', async ({
 
   await test.step('in July, blight takes the tomatoes, and every screen knows', async () => {
     await onDay(page, '2027-07-10', 'plan', { minC: 13, maxC: 21, humidityPct: 96, rainMm: 3 });
+    await page.getByRole('radio', { name: 'By crop' }).click();
     await page
       .getByRole('button', { name: /^Tomato, outdoor/ })
       .first()

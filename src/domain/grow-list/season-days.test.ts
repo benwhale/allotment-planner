@@ -1,32 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { dayFor, dayOf, partOf, SEASON_PARTS } from './season-days';
+import { dayFor, dayOf, SEASON_PARTS } from './season-days';
 
 describe('the four days of a season', () => {
-  it('are in its spring, its summer, its autumn and the winter after it', () => {
+  it('are in its spring, its summer, its autumn and its winter', () => {
     expect(SEASON_PARTS.map((part) => dayOf(part, 2027))).toEqual([
       '2027-04-20',
       '2027-07-10',
       '2027-10-05',
-      '2028-01-10',
+      '2027-12-10',
     ]);
-  });
-
-  it('belong to their own part', () => {
-    for (const part of SEASON_PARTS) expect(partOf(dayOf(part, 2027), 2027)).toBe(part);
-  });
-
-  it('go by the month, with December in the winter that has begun', () => {
-    expect(partOf('2027-03-01', 2027)).toBe('spring');
-    expect(partOf('2027-08-31', 2027)).toBe('summer');
-    expect(partOf('2027-11-30', 2027)).toBe('autumn');
-    expect(partOf('2027-12-01', 2027)).toBe('winter');
-    expect(partOf('2028-02-29', 2027)).toBe('winter');
-  });
-
-  it('leaves out what is before the season or after it', () => {
-    expect(partOf('2027-02-28', 2027)).toBeNull();
-    expect(partOf('2028-03-01', 2027)).toBeNull();
-    expect(partOf('2026-12-24', 2027)).toBeNull();
   });
 });
 
@@ -53,6 +35,12 @@ describe('the day to show a crop on', () => {
   it('is in the middle of the time of a crop that none of the four sees', () => {
     expect(dayFor({ from: '2027-05-01', until: '2027-06-10' }, 2027, '2027-04-20')).toBe(
       '2027-05-21',
+    );
+  });
+
+  it('stays in that year for a crop from the autumn before', () => {
+    expect(dayFor({ from: '2026-09-01', until: '2027-03-01' }, 2027, '2027-07-10')).toBe(
+      '2027-01-30',
     );
   });
 });

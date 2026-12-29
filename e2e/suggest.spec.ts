@@ -143,8 +143,8 @@ test('a bed, Free ground and the planting form suggest the same', async ({ page 
 test('a bed says what a draft has for it, and leaves room for that', async ({ page }) => {
   await listForNextYear(page, 'Leek', 'Sweetcorn');
   await button(page, 'Draft my plan').press('Enter');
-  const beds = page.getByRole('list', { name: /^Bed/ }).filter({ hasText: 'Leek' });
-  const name = (await beds.first().getAttribute('aria-label')) ?? '';
+  const bed = page.getByRole('button', { name: /Leek, only in the draft/ });
+  const name = (await bed.locator('[data-bed]').textContent()) ?? '';
   await page.goto('./#/plot');
   await page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).press('Enter');
   const paper = sheet(page);

@@ -60,3 +60,14 @@ export function weekOfYear(date: ISODate, from: ISODate): { first: ISODate; week
   const first = nearestWeek(`${yearOf(date)}-01-01`, from);
   return { first, week: Math.round(daysBetween(first, date) / 7) };
 }
+
+/** The Mondays of a year. */
+export function weekStartsIn(year: number): ISODate[] {
+  // 5 January 1970 was a Monday.
+  const first = `${year}-01-01`;
+  const sinceMonday = ((daysBetween('1970-01-05', first) % 7) + 7) % 7;
+  const monday = addDays(first, (7 - sinceMonday) % 7);
+  return Array.from({ length: 53 }, (_, i) => addDays(monday, i * 7)).filter(
+    (day) => yearOf(day) === year,
+  );
+}
