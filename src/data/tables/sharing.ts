@@ -55,10 +55,17 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     source: 'https://www.growveg.co.uk/guides/intercropping-vegetables-to-increase-your-harvest',
   },
   {
+    // The page names cabbages, broccoli and sprouts. Cauliflowers stand as far apart.
     hosts: ['summer-cabbage', 'red-cabbage', 'winter-cabbage', 'cauliflower', 'brussels-sprouts'],
-    guests: ['spring-onion', ...LETTUCE],
+    guests: ['spring-onion'],
     how: 'quick',
-    source: 'https://www.bhaf.org.uk/content/advice/gardening-advice-a-z/gardening-terminology',
+    source: 'https://gardenuk.co.uk/growing/how-to-grow-spring-onions-uk/',
+  },
+  {
+    hosts: ['summer-cabbage', 'red-cabbage', 'winter-cabbage', 'cauliflower', 'brussels-sprouts'],
+    guests: LETTUCE,
+    how: 'quick',
+    source: 'https://www.firsttunnels.co.uk/blog/companion-plants-for-brassicas/',
   },
   {
     hosts: ['tomato', 'runner-bean'],
