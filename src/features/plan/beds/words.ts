@@ -15,10 +15,14 @@ export function spokenYear({ lanes }: Pick<BedYear, 'lanes'>, year: number): str
   const bars = lanes
     .flat()
     .filter(isInYear)
-    .sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''));
+    .sort(
+      (a, b) =>
+        Number(!!a.isNote) - Number(!!b.isNote) || (a.from ?? '').localeCompare(b.from ?? ''),
+    );
   if (bars.length === 0) return 'Nothing.';
   return bars
-    .map(({ title, from, to, picks, isDraft, hasCaution }) => {
+    .map(({ title, from, to, picks, isDraft, hasCaution, isNote }) => {
+      if (isNote) return `${title}.`;
       const ready = picks.filter(isInYear).map((pick) => within(pick.from, pick.to));
       return `${[
         `${title}${isDraft ? ', only in the draft' : ''}`,

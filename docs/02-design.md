@@ -246,7 +246,7 @@ The owner found the first version "a lot of scrolling down and reading" and aske
 - **The words come with a tap.** A row is one target, and opens a sheet with what is in the bed, how it is doing, what the draft has for it and why, and which ground stays free. From there a crop leads to its own page or sheet.
 - **One way through time.** The strip of the year is the same as on the plot: its flag stops at any week, by finger or by key. "Year", "3 months" and "Month" say how much the rows show. The line under the flag runs through the rows, so closer in they show the time around that day, with the Mondays named. Pulling the rows to the side moves the flag as well. The picture of the plot shows the same day.
 - **By crop** is one list by name, each row with its bed, how it is doing in the same sentence as in the sheet of its bed, and a year track (§5.3) with its time in pots. Here the harvest that was planned stays round the one that is forecast now, so that drift shows.
-- Years before this one have what was noted then. A crop without dates, such as one of which only the year is known, is named under the bars of its bed.
+- Years before this one have what was noted then. A crop without dates, such as one of which only the year is known, is named under the bars of its bed, and so is one that is still in pots when the year ends.
 
 ### 4.7c The sowing calendar
 

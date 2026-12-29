@@ -24,6 +24,8 @@ export interface BedBar {
   isGrowing: boolean;
   hasCaution: boolean;
   picks: DateWindow[];
+  /** It only names crops that have no time in the bed to draw. */
+  isNote?: true;
 }
 
 export interface BedYear {
@@ -65,8 +67,6 @@ export function bedYears({ timeline, beds, placements, gaps, today }: BedYearsIn
       ...rows.flatMap((row) => barOf(row, today) ?? []),
       ...drafted.map(draftBar),
     ]);
-    // Such as one that failed, or of which only the year is known. The sheet says which.
-    const barless = rows.filter(({ kind, spans }) => kind === 'planting' && spans.length === 0);
     return {
       id: bed?.id ?? ELSEWHERE,
       name: bed?.name ?? 'Not in a bed',
@@ -74,11 +74,10 @@ export function bedYears({ timeline, beds, placements, gaps, today }: BedYearsIn
       rows,
       placements: drafted,
       gaps: free,
-      lanes: lanesOf([
-        ...bars,
-        ...free.map(freeBar),
-        ...(barless.length > 0 ? [barlessBar(barless, bars.length > 0)] : []),
-      ]),
+      lanes: [
+        ...lanesOf([...bars, ...free.map(freeBar)]),
+        ...notesOf(rows, bars.length > 0).map((note) => [note]),
+      ],
     };
   };
   const elsewhere = yearOfBed(null);
@@ -147,10 +146,29 @@ const words = (id: string, name: string, from: ISODate | null, to: ISODate | nul
 const freeBar = (gap: Gap): BedBar =>
   words(`free ${gap.from}`, freeWords(gap.share), gap.from, gap.until);
 
-const barlessBar = (rows: readonly TimelineRow[], isAlso: boolean): BedBar => {
-  const names = listOf([...new Set(rows.map(({ crop }) => cropNoun(crop)))], 'and');
-  return words('barless', isAlso ? `Also ${names}` : capital(names), null, null);
-};
+/**
+ * The crops without a bar: those still in pots at the end of the year, and those without dates, such
+ * as one that failed or of which only the year is known. The sheet says which.
+ */
+function notesOf(rows: readonly TimelineRow[], isAlso: boolean): BedBar[] {
+  const barless = rows.filter(
+    ({ kind, spans }) => kind === 'planting' && !spans.some(({ look }) => look === 'ground'),
+  );
+  const isInPots = ({ spans }: TimelineRow) => spans.some(({ look }) => look === 'raised');
+  const note = (id: string, some: readonly TimelineRow[], say: (names: string) => string) => {
+    if (some.length === 0) return [];
+    const names = listOf([...new Set(some.map(({ crop }) => cropNoun(crop)))], 'and');
+    return [{ ...words(id, say(names), null, null), isNote: true as const }];
+  };
+  return [
+    ...note('in pots', barless.filter(isInPots), (names) => `${capital(names)} in pots`),
+    ...note(
+      'no dates',
+      barless.filter((row) => !isInPots(row)),
+      (names) => (isAlso ? `Also ${names}` : capital(names)),
+    ),
+  ];
+}
 
 const FRACTIONS: readonly [least: number, sign: string][] = [
   [0.7, '¾'],

@@ -123,7 +123,8 @@ describe('a bed on the calendar', () => {
       spans: [{ look: 'raised', from: '2027-10-01', to: '2028-03-01', isPlanned: true }],
     };
     const [first] = years([inPots], { gaps: [gap(1, 1, TODAY, null)] });
-    expect(drawn(first?.lanes)).toEqual([[`Free ${TODAY} `]]);
+    expect(drawn(first?.lanes)).toEqual([[`Free ${TODAY} `], ['Onions in pots  ']]);
+    expect(first && spokenYear(first, 2027)).toMatch(/^Free, .*\. Onions in pots\.$/);
   });
 
   it('is there when nothing is in it, and names a crop without a bar', () => {
@@ -133,7 +134,11 @@ describe('a bed on the calendar', () => {
     ]);
     const undated = { ...row('kale', '2025-05-01', '2025-12-01'), spans: [] };
     expect(years([undated])[0]?.lanes).toMatchObject([[{ name: 'Kale' }]]);
+    const [alone] = years([undated]);
+    expect(alone && spokenYear(alone, 2025)).toBe('Kale.');
     const leeks = row('leek', '2025-05-01', '2025-12-01');
+    const [both] = years([leeks, undated]);
+    expect(both && spokenYear(both, 2025)).toBe('Leek, early May to early Dec. Also kale.');
     expect(drawn(years([leeks, undated])[0]?.lanes)).toEqual([
       ['Leeks 2025-05-01 2025-12-01'],
       ['Also kale  '],
