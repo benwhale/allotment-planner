@@ -3,19 +3,27 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useExtensions, useIsComputer, useToday } from '@/app/shell';
 import { seasonAfter } from '@/domain/rotation';
-import { spareGround } from '@/domain/suggest';
+import { type Gap, spareGround } from '@/domain/suggest';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Split } from '@/ui/Split';
-import { BedMonths, useDayIn, useZoom, ZoomChoice } from './beds/BedMonths';
+import { BedMonths, OpenBed, useDayIn, useZoom, ZoomChoice } from './beds/BedMonths';
 import { DraftPicture } from './draft/DraftPicture';
 import { type Drafted, useDraft } from './draft/data';
-import { PLOT, pathToChoose, pathToDraft, pathToSketch } from './draft/paths';
+import { PLOT, pathToChoose, pathToDraft, pathToDrafted, pathToSketch } from './draft/paths';
 import { type TimelineInput, timelineOf, yearsOf } from './timeline/model';
 import { CropsOfYear, useTimelineInput } from './timeline/TimelineView';
 import { nextWords, stageOf, type YearStage, yearWords } from './year';
+
+const NOTHING: readonly Gap[] = [];
+
+/** A bed whose sheet is open, and the year that it is about. */
+interface OpenedBed {
+  bedId: string;
+  year: number;
+}
 
 type Show = 'bed' | 'crop' | 'plot';
 
@@ -30,9 +38,15 @@ export function YearView() {
   const drafted = useDraft(season);
   const input = useTimelineInput();
   const [date, setDate] = useDayIn(season, today);
-  const [bedId, setBedId] = useState<string | null>(null);
+  // The picture is of the season to plan for, whatever year the calendar shows.
+  const [open, setOpen] = useState<OpenedBed | null>(null);
   const picture = drafted && hasPlan(drafted, season) && (
-    <DraftPicture drafted={drafted} date={date} onDate={setDate} onPickBed={setBedId} />
+    <DraftPicture
+      drafted={drafted}
+      date={date}
+      onDate={setDate}
+      onPickBed={(bedId) => setOpen({ bedId, year: season })}
+    />
   );
   const links = <Links season={season} />;
   return (
@@ -55,8 +69,8 @@ export function YearView() {
               picture={!isComputer && picture}
               date={date}
               onDate={setDate}
-              bedId={bedId}
-              onBed={setBedId}
+              open={open}
+              onOpen={setOpen}
             />
           ) : (
             <Loading label="Drawing the year" />
@@ -103,8 +117,8 @@ function Years({
   picture,
   date,
   onDate,
-  bedId,
-  onBed,
+  open,
+  onOpen,
 }: {
   input: TimelineInput;
   season: number;
@@ -113,8 +127,8 @@ function Years({
   picture: ReactNode;
   date: string;
   onDate: (date: string) => void;
-  bedId: string | null;
-  onBed: (bedId: string | null) => void;
+  open: OpenedBed | null;
+  onOpen: (bed: OpenedBed | null) => void;
 }) {
   const { today } = input;
   const navigate = useNavigate();
@@ -128,11 +142,16 @@ function Years({
   const show: Show = by === 'crop' || (by === 'plot' && isSeason && picture) ? by : 'bed';
   const [otherDate, setOtherDate] = useDayIn(year, today);
   const timeline = useMemo(() => timelineOf(input, year), [input, year]);
-  const now = isSeason ? drafted : undefined;
-  const spare = useMemo(
-    () => (now ? spareGround(now.input, now.draft, season) : []),
-    [now, season],
+  const free = useMemo(
+    () => (drafted ? spareGround(drafted.input, drafted.draft, season) : NOTHING),
+    [drafted, season],
   );
+  /** What there is to know of a year besides its timeline. */
+  const about = (some: number) =>
+    some === season ? { drafted, spare: free } : { drafted: undefined, spare: NOTHING };
+  // While the sheet slides away it is still about that year.
+  const [sheetYear, setSheetYear] = useState(year);
+  if (open && open.year !== sheetYear) setSheetYear(open.year);
   const choose = (key: string, value: string) => {
     params.set(key, value);
     setParams(params, { replace: true });
@@ -178,21 +197,26 @@ function Years({
             What grows in the year shows here, with when it is ready.
           </EmptyState>
         ))}
-      {show === 'bed' && input.beds.length > 0 && (
+      {show === 'bed' && (input.beds.length > 0 || timeline.groups.length > 0) && (
         <BedMonths
           input={input}
           timeline={timeline}
           year={year}
-          drafted={now}
-          spare={spare}
+          {...about(year)}
           zoom={zoom}
           date={isSeason ? date : otherDate}
           onDate={isSeason ? onDate : setOtherDate}
-          bedId={bedId}
-          onBed={onBed}
-          onCrop={() => navigate(pathToDraft(season))}
+          onBed={(bedId) => onOpen({ bedId, year })}
         />
       )}
+      <OpenBed
+        input={input}
+        year={sheetYear}
+        {...about(sheetYear)}
+        bedId={open?.bedId ?? null}
+        onClose={() => onOpen(null)}
+        onCrop={(itemId) => navigate(pathToDrafted(season, itemId))}
+      />
     </div>
   );
 }

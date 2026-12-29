@@ -107,13 +107,37 @@ describe('a bed on the calendar', () => {
     expect(drawn(first?.lanes)).toEqual([['Parsnips 2026-04-01 2027-04-05', 'Free 2027-04-05 ']]);
   });
 
-  it('is there when nothing is in it, and says when only the year is known', () => {
+  it('stays free beside a short crop that comes later', () => {
+    const [first] = years([row('radish', '2027-04-20', '2027-05-25')], {
+      gaps: [gap(1, 0.5, '2027-04-15', '2027-10-01')],
+    });
+    expect(drawn(first?.lanes)).toEqual([
+      ['Radishes 2027-04-20 2027-05-25'],
+      ['½ free 2027-04-15 2027-10-01'],
+    ]);
+  });
+
+  it('says that it is free while its crop is still in pots', () => {
+    const inPots: TimelineRow = {
+      ...row('onion', '2028-03-01', '2028-08-01'),
+      spans: [{ look: 'raised', from: '2027-10-01', to: '2028-03-01', isPlanned: true }],
+    };
+    const [first] = years([inPots], { gaps: [gap(1, 1, TODAY, null)] });
+    expect(drawn(first?.lanes)).toEqual([[`Free ${TODAY} `]]);
+  });
+
+  it('is there when nothing is in it, and names a crop without a bar', () => {
     expect(years([]).map(({ name, lanes }) => [name, lanes.length])).toEqual([
       ['Bed 1', 0],
       ['Bed 2', 0],
     ]);
     const undated = { ...row('kale', '2025-05-01', '2025-12-01'), spans: [] };
-    expect(years([undated])[0]?.lanes).toMatchObject([[{ name: 'No dates noted' }]]);
+    expect(years([undated])[0]?.lanes).toMatchObject([[{ name: 'Kale' }]]);
+    const leeks = row('leek', '2025-05-01', '2025-12-01');
+    expect(drawn(years([leeks, undated])[0]?.lanes)).toEqual([
+      ['Leeks 2025-05-01 2025-12-01'],
+      ['Also kale  '],
+    ]);
   });
 
   it('has the harvest that is forecast, and not the one that was planned', () => {

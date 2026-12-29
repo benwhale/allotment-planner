@@ -156,6 +156,33 @@ test('the draft fits a phone', async ({ page }) => {
   await isRoomy();
 });
 
+test('a bed opens from the plot as well, and a crop of the draft from My year', async ({
+  page,
+}) => {
+  await draft(page, 'Leek', 'Carrot');
+  await page.getByRole('radio', { name: 'On the plot' }).click();
+  const strip = page.getByRole('slider', { name: 'Day shown on the plot' });
+  await expect(strip).toBeVisible();
+  const box = await strip.boundingBox();
+  if (!box) throw new Error('It is there');
+  // On the picture over the strip, in the second bed of the lowest row.
+  const bed = page.getByRole('dialog').getByRole('heading', { name: /^Bed \d in 2027$/ });
+  await expect(async () => {
+    await page.mouse.click(box.x + box.width / 2, box.y - 45);
+    await expect(bed).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press('Escape');
+  await expect(bed).toHaveCount(0);
+
+  await page.goto('./#/plan');
+  await openBed(page, 'Leek');
+  await sheet(page)
+    .getByRole('button', { name: /^Leek \w.* of the bed/ })
+    .click();
+  await expect(page).toHaveURL(/plan\/draft/);
+  await expect(sheet(page).getByRole('button', { name: 'Move it' })).toBeVisible();
+});
+
 test('ground that is left gets ideas, and a plan that is not started can be drafted again', async ({
   page,
 }) => {

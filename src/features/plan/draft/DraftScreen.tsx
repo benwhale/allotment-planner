@@ -14,7 +14,7 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { More } from '@/ui/More';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Split } from '@/ui/Split';
-import { BedMonths, useDayIn, useZoom, ZoomChoice } from '../beds/BedMonths';
+import { BedMonths, OpenBed, useDayIn, useZoom, ZoomChoice } from '../beds/BedMonths';
 import { useTimelineInput } from '../timeline/TimelineView';
 import { CropSheet } from './CropSheet';
 import { DraftPicture } from './DraftPicture';
@@ -108,7 +108,9 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
   const [date, setDate] = useDayIn(season, input.today);
   const [isOnPlot, setOnPlot] = useState(false);
   const [bedId, setBedId] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // My year leads to a crop of the draft.
+  const [params, setParams] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(params.get('crop'));
   const [isSaving, saveOnce, letAgain] = useSaving();
 
   const all = beds.flatMap(({ placements }) => placements);
@@ -142,13 +144,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
       zoom={zoom}
       date={date}
       onDate={setDate}
-      bedId={bedId}
       onBed={setBedId}
-      onCrop={setOpenId}
-      onUse={(placements, name) =>
-        again(() => tweaks.use(placements, `${name}: planned for ${season}`))
-      }
-      isSaving={isSaving}
     />
   ) : (
     <Loading label="Drawing the year" />
@@ -351,8 +347,28 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
         drafted={drafted}
         tweaks={tweaks}
         itemId={openId}
-        onClose={() => setOpenId(null)}
+        onClose={() => {
+          setOpenId(null);
+          if (!params.has('crop')) return;
+          params.delete('crop');
+          setParams(params, { replace: true });
+        }}
       />
+      {timeline && (
+        <OpenBed
+          input={timeline}
+          year={season}
+          drafted={drafted}
+          spare={spare}
+          bedId={bedId}
+          onClose={() => setBedId(null)}
+          onCrop={setOpenId}
+          onUse={(placements, name) =>
+            again(() => tweaks.use(placements, `${name}: planned for ${season}`))
+          }
+          isSaving={isSaving}
+        />
+      )}
     </>
   );
 }

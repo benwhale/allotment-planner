@@ -237,12 +237,12 @@ function Bar({
   if (!picture) {
     return (
       <span
-        className="absolute inset-y-0 flex flex-wrap overflow-hidden pl-1 text-label leading-7"
+        className="absolute inset-y-0 flex flex-wrap overflow-hidden pl-0.5 text-label leading-7"
         style={style}
       >
         {/* Words that are wider than the ground go to a second line, which is out of sight. */}
         <span className="h-7" />
-        <span className="whitespace-nowrap bg-ground px-0.5">{name}</span>
+        <span className="whitespace-nowrap bg-ground pl-0.5">{name}</span>
       </span>
     );
   }
@@ -260,8 +260,9 @@ function Bar({
     >
       {/* What finds no room beside the tile goes to a second line, which is out of sight. */}
       <span className="flex h-[19px] flex-wrap items-center gap-x-1 overflow-hidden">
-        <span className="h-[19px]">{picture}</span>
+        {/* First, so that it is in sight on the shortest bar. */}
         {hasCaution && <TriangleAlert className="size-[18px] shrink-0 text-alert" />}
+        <span className="h-[19px]">{picture}</span>
         <span className="h-[19px] min-w-0 flex-[1_1_3rem] truncate text-label font-semibold leading-[19px]">
           {name}
         </span>

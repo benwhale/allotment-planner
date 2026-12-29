@@ -1,7 +1,7 @@
 /** The year of each bed as lanes of bars: what is there at the same time stands under each other. */
 import { addDays } from '@/domain/dates';
 import { varietyNameOf } from '@/domain/grow-list/words';
-import { capital } from '@/domain/reasons';
+import { capital, listOf } from '@/domain/reasons';
 import { cropNoun, titleOf } from '@/domain/schedule';
 import { FOR_GOOD, type Gap, type Placement } from '@/domain/suggest';
 import type { Bed, Crop, DateWindow, ISODate } from '@/domain/types';
@@ -65,7 +65,8 @@ export function bedYears({ timeline, beds, placements, gaps, today }: BedYearsIn
       ...rows.flatMap((row) => barOf(row, today) ?? []),
       ...drafted.map(draftBar),
     ]);
-    const undated = rows.length > 0 && bars.length === 0 && drafted.length === 0;
+    // Such as one that failed, or of which only the year is known. The sheet says which.
+    const barless = rows.filter(({ kind, spans }) => kind === 'planting' && spans.length === 0);
     return {
       id: bed?.id ?? ELSEWHERE,
       name: bed?.name ?? 'Not in a bed',
@@ -73,7 +74,11 @@ export function bedYears({ timeline, beds, placements, gaps, today }: BedYearsIn
       rows,
       placements: drafted,
       gaps: free,
-      lanes: lanesOf([...bars, ...(undated ? [undatedBar(rows)] : free.map(freeBar))]),
+      lanes: lanesOf([
+        ...bars,
+        ...free.map(freeBar),
+        ...(barless.length > 0 ? [barlessBar(barless, bars.length > 0)] : []),
+      ]),
     };
   };
   const elsewhere = yearOfBed(null);
@@ -142,13 +147,10 @@ const words = (id: string, name: string, from: ISODate | null, to: ISODate | nul
 const freeBar = (gap: Gap): BedBar =>
   words(`free ${gap.from}`, freeWords(gap.share), gap.from, gap.until);
 
-const undatedBar = (rows: readonly TimelineRow[]): BedBar =>
-  words(
-    'undated',
-    rows.length === 1 ? 'No dates noted' : `${rows.length} crops, no dates`,
-    null,
-    null,
-  );
+const barlessBar = (rows: readonly TimelineRow[], isAlso: boolean): BedBar => {
+  const names = listOf([...new Set(rows.map(({ crop }) => cropNoun(crop)))], 'and');
+  return words('barless', isAlso ? `Also ${names}` : capital(names), null, null);
+};
 
 const FRACTIONS: readonly [least: number, sign: string][] = [
   [0.7, '¾'],
@@ -192,10 +194,11 @@ export function lanesOf(bars: readonly BedBar[]): BedBar[][] {
     (a, b) => Number(!a.crop) - Number(!b.crop) || startOf(a).localeCompare(startOf(b)),
   );
   for (const bar of inOrder) {
-    const slack = bar.crop ? TURNOVER_DAYS : LINGER_DAYS;
     const lane = lanes.find((some) =>
       some.every(
-        (other) => startOf(bar) >= less(endOf(other), slack) || endOf(bar) <= startOf(other),
+        (other) =>
+          startOf(bar) >= less(endOf(other), slackAfter(other, bar)) ||
+          endOf(bar) <= startOf(other),
       ),
     );
     if (lane) lane.push(bar);
@@ -214,6 +217,12 @@ export function lanesOf(bars: readonly BedBar[]): BedBar[][] {
     return made;
   });
 }
+
+/** What came into free ground after it was free takes that ground, and does not put it off. */
+const slackAfter = (other: BedBar, bar: BedBar): number => {
+  if (bar.crop) return TURNOVER_DAYS;
+  return startOf(other) < startOf(bar) ? LINGER_DAYS : 0;
+};
 
 const less = (day: ISODate, days: number) =>
   day === FOR_GOOD || days === 0 ? day : addDays(day, -days);

@@ -11,7 +11,7 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Drafted } from '../draft/data';
 import { type Timeline, type TimelineInput, timelineOf } from '../timeline/model';
 import { BedSheet, type BedSheetProps } from './BedSheet';
-import { bedYears } from './model';
+import { type BedYear, bedYears } from './model';
 import { spokenYear } from './words';
 
 const TILE_PX = 19;
@@ -50,20 +50,7 @@ export const ZoomChoice = ({ zoom, onChange }: { zoom: Zoom; onChange: (zoom: Zo
   />
 );
 
-/** A year bed by bed on one calendar. A tap on a bed says it in words, with what can be done. */
-export function BedMonths({
-  input,
-  timeline: known,
-  year,
-  drafted,
-  spare,
-  zoom,
-  date,
-  onDate,
-  bedId,
-  onBed,
-  ...actions
-}: {
+interface YearInput {
   input: TimelineInput;
   timeline?: Timeline;
   year: number;
@@ -71,20 +58,33 @@ export function BedMonths({
   drafted: Drafted | undefined;
   /** What stays free in it. */
   spare: readonly Gap[];
+}
+
+function useBedYears({ input, timeline: known, year, drafted, spare }: YearInput): BedYear[] {
+  return useMemo(() => {
+    const timeline = known ?? timelineOf(input, year);
+    const placements = drafted?.draft.beds.flatMap((bed) => bed.placements) ?? [];
+    const { beds, today } = input;
+    return bedYears({ timeline, beds, placements, gaps: spare, today });
+  }, [known, input, year, drafted, spare]);
+}
+
+/** A year bed by bed on one calendar. */
+export function BedMonths({
+  zoom,
+  date,
+  onDate,
+  onBed,
+  ...about
+}: YearInput & {
   zoom: Zoom;
   date: ISODate;
   onDate: (date: ISODate) => void;
-  /** The bed that is open. */
-  bedId: string | null;
-  onBed: (bedId: string | null) => void;
-} & Pick<BedSheetProps, 'onCrop' | 'onUse' | 'isSaving'>) {
-  const { today, beds } = input;
+  onBed: (bedId: string) => void;
+}) {
+  const { year, input } = about;
   const frost = useFrostBands(year);
-  const years = useMemo(() => {
-    const timeline = known ?? timelineOf(input, year);
-    const placements = drafted?.draft.beds.flatMap((bed) => bed.placements) ?? [];
-    return bedYears({ timeline, beds, placements, gaps: spare, today });
-  }, [known, input, year, drafted, spare, beds, today]);
+  const years = useBedYears(about);
   const rows = useMemo(
     () =>
       years.map(
@@ -107,7 +107,7 @@ export function BedMonths({
       <BedCalendar
         year={year}
         date={date}
-        today={today}
+        today={input.today}
         zoom={zoom}
         frost={frost}
         rows={rows}
@@ -115,14 +115,37 @@ export function BedMonths({
         onSelect={onBed}
       />
       <BedCalendarKey rows={rows} />
-      <BedSheet
-        bed={years.find(({ id }) => id === bedId)}
-        year={year}
-        today={today}
-        drafted={drafted}
-        onClose={() => onBed(null)}
-        {...actions}
-      />
     </div>
+  );
+}
+
+/**
+ * What a tap on a bed says, on the calendar or on the picture of the plot. It stands beside both, so
+ * that it opens whichever of them is there.
+ */
+export function OpenBed({
+  bedId,
+  onClose,
+  onCrop,
+  onUse,
+  isSaving,
+  ...about
+}: YearInput & { bedId: string | null } & Pick<
+    BedSheetProps,
+    'onClose' | 'onCrop' | 'onUse' | 'isSaving'
+  >) {
+  const years = useBedYears(about);
+  const { year, input, drafted } = about;
+  return (
+    <BedSheet
+      bed={years.find(({ id }) => id === bedId)}
+      year={year}
+      today={input.today}
+      drafted={drafted}
+      onClose={onClose}
+      onCrop={onCrop}
+      onUse={onUse}
+      isSaving={isSaving ?? false}
+    />
   );
 }

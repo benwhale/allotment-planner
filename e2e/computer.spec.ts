@@ -219,6 +219,17 @@ test('the year is planned with the plot at one side and the beds at the other', 
   const open = page.getByRole('button', { name: 'Open my draft' });
   const year = page.getByRole('radio', { name: '2027' });
   expect((await placeOf(open)).right).toBeLessThan((await placeOf(year)).x);
+  // The picture is of the season to come, also beside another year.
+  await page.getByRole('radio', { name: '2026' }).click();
+  const strip = await placeOf(page.getByRole('slider', { name: 'Day shown on the plot' }));
+  const bed = page.getByRole('heading', { name: /^Bed \d in 2027$/ });
+  await expect(async () => {
+    await page.mouse.click((strip.x + strip.right) / 2, strip.y - 45);
+    await expect(bed).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press('Escape');
+  await expect(bed).toHaveCount(0);
+  await page.getByRole('radio', { name: '2027' }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await placeOf(open)).bottom).toBeLessThan((await placeOf(year)).y);
