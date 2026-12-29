@@ -1,28 +1,26 @@
 import { useLayoutEffect } from 'react';
-import { type GridStep, useMapStore } from '@/map';
+import { useMapStore } from '@/map';
 import { keep, readKept } from './kept';
 
 const GRID = 'map-grid';
 const NAMES = 'map-names';
 
-const steps: Record<string, GridStep | null> = { off: null, '50': 50, '10': 10 };
-
 /**
- * The grid has a line every metre until someone changes it, and names are not there until someone
- * wants them. Either stays that way on that device.
+ * The grid is there until someone takes it off, and names are not until someone wants them. Either
+ * stays that way on that device. An older version kept how fine the grid was, which it now sees to
+ * by itself, so all but "off" means on.
  */
 export function useKeptMarks(): void {
   useLayoutEffect(() => {
     const { setGrid, setNames } = useMapStore.getState();
-    const step = steps[readKept(GRID) ?? ''];
-    setGrid(step === undefined ? 100 : step);
+    setGrid(readKept(GRID) !== 'off');
     setNames(readKept(NAMES) === 'on');
   }, []);
 }
 
-export function chooseGrid(step: GridStep | null): void {
-  useMapStore.getState().setGrid(step);
-  keep(GRID, step === 100 ? null : String(step ?? 'off'));
+export function switchGrid(isOn: boolean): void {
+  useMapStore.getState().setGrid(isOn);
+  keep(GRID, isOn ? null : 'off');
 }
 
 export function switchNames(isOn: boolean): void {

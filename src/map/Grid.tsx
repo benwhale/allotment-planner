@@ -1,6 +1,6 @@
 /** Squares to measure by, printed over the ground and the soil and under whatever grows there. */
 import { memo } from 'react';
-import type { GridStep, MapTurn } from './types';
+import type { MapTurn } from './types';
 import { fromTurned, type PlotSize, turnedBox } from './view';
 
 const METRE_CM = 100;
@@ -8,12 +8,11 @@ const METRE_CM = 100;
 const STRONG_CM = METRE_CM * 5;
 /** Metres closer together than this on the screen are a tint, not a grid. */
 const MIN_GAP_PX = 12;
-/** The same for the closer lines that somebody has asked for. */
-const MIN_FINE_GAP_PX = 8;
-/** Steps in between. While the plot is edited they come unasked, from this many pixels to the cm. */
+/** Steps in between, for whoever comes closer: each from this many pixels to the centimetre. */
 const fine = [
   { stepCm: 50, fromZoom: 0.5 },
-  { stepCm: 10, fromZoom: 1.2 },
+  { stepCm: 10, fromZoom: 1 },
+  { stepCm: 5, fromZoom: 2.4 },
 ];
 
 /**
@@ -43,22 +42,18 @@ export function gridPath(plot: PlotSize, turn: MapTurn, stepCm: number, widerCm?
 const BESIDE_PX = 0.8;
 
 /**
- * A line every metre, and closer ones down to `finestCm`, or to 10 cm in Edit mode, as soon as
- * there is room for them on the screen. Each is a dark line and a light one side by side, because grass hides the one and dark soil the other.
+ * A line every metre, and closer ones as the map comes closer. Each is a dark line and a light one
+ * side by side, because grass hides the one and dark soil the other.
  */
 export const Grid = memo(function Grid({
   plot,
   turn,
   zoom,
-  finestCm,
-  isEditing,
   clip,
 }: {
   plot: PlotSize;
   turn: MapTurn;
   zoom: number;
-  finestCm: GridStep;
-  isEditing: boolean;
   /** The id of the clip that ends it where the plot does. */
   clip: string;
 }) {
@@ -76,9 +71,7 @@ export const Grid = memo(function Grid({
     <g className="map-grid" clipPath={`url(#${clip})`} data-testid="map-grid">
       {fine.map(
         ({ stepCm, fromZoom }, i) =>
-          ((stepCm >= finestCm && stepCm * zoom >= MIN_FINE_GAP_PX) ||
-            (isEditing && zoom >= fromZoom)) &&
-          lines('fine', stepCm, fine[i - 1]?.stepCm ?? METRE_CM),
+          zoom >= fromZoom && lines('fine', stepCm, fine[i - 1]?.stepCm ?? METRE_CM),
       )}
       {METRE_CM * zoom >= MIN_GAP_PX && lines('metre', METRE_CM, STRONG_CM)}
       {lines('strong', STRONG_CM)}

@@ -212,14 +212,12 @@ describe('ViewSheet', () => {
     expect(screen.queryByRole('group', { name: 'Show on the map' })).toBeNull();
   });
 
-  it('chooses the grid, shows names, turns the plot either way and leads to the list', () => {
+  it('switches the grid, shows names, turns the plot either way and leads to the list', () => {
     const onShowList = vi.fn();
     render(sheet({ onShowList }));
-    expect(screen.getByRole('radio', { name: '1 m' })).toHaveProperty('checked', true);
-    fireEvent.click(screen.getByRole('radio', { name: '10 cm' }));
-    expect(store().gridCm).toBe(10);
-    fireEvent.click(screen.getByRole('radio', { name: 'Off' }));
-    expect(store().gridCm).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Grid and rulers', checked: true })).toBeDefined();
+    fireEvent.click(screen.getByText('Grid and rulers'));
+    expect(store().hasGrid).toBe(false);
     expect(screen.getByRole('switch', { name: 'Names', checked: false })).toBeDefined();
     fireEvent.click(screen.getByText('Names'));
     expect(store().hasNames).toBe(true);
