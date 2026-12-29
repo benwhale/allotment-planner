@@ -43,6 +43,20 @@ const ids = (lists: JobLists) => ({
   week: lists.week.map((job) => job.id),
 });
 
+describe('a cover against pests', () => {
+  const mesh = task('leek-1:protect:mesh', '2027-05-01', '2027-05-20', { plantingId: 'leek-1' });
+  const listed = (states: TaskState[]) => day([mesh], states).today.length;
+
+  it('is not asked for as a job once the warning about it has been answered', () => {
+    const warning = 'alert:cover:2027-05-01:leek-moth';
+    expect(listed([])).toBe(1);
+    expect(listed([decided(`${warning}:leek-1`, {})])).toBe(0);
+    expect(listed([decided(`${warning}:leek-1`, { state: 'dismissed' })])).toBe(0);
+    expect(listed([decided(`${warning}:leek-1`, { state: 'snoozed' })])).toBe(1);
+    expect(listed([decided(`${warning}:leek-2`, {})])).toBe(1);
+  });
+});
+
 describe('which list a job is in', () => {
   it('goes by its window', () => {
     const jobs = [

@@ -301,7 +301,7 @@ function BedRow({
         // On a narrow phone the figure and the stamp go under the name, which keeps its words whole.
         <span className="flex flex-wrap items-center gap-x-3">
           <span className="min-w-24 flex-1">{name}</span>
-          <span className="flex shrink-0 items-center gap-3">
+          <span className="flex max-w-full flex-wrap items-center gap-x-3">
             <span>
               <span className="font-display text-heading">{figure}</span>{' '}
               <span className="text-small">{unit}</span>

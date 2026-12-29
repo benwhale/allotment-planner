@@ -45,6 +45,19 @@ export interface CropResult {
 
 const STARTS = ['sowIndoors', 'sowDirect', 'plantOut'] as const;
 
+/**
+ * One that was planned and never went in is marked as failed too, but the crop did nothing wrong. At
+ * most it has the day on which it was given up. So has one that was in the ground before the app knew
+ * of it, but that one has no start in its plan.
+ */
+export const wasStarted = ({ actual, plan }: Pick<Planting, 'actual' | 'plan'>): boolean =>
+  Object.keys(actual).some((stage) => stage !== 'clear') ||
+  (actual.clear !== undefined && !STARTS.some((stage) => plan[stage]));
+
+/** It has a day to start on, and nobody has noted that it was started. */
+export const isOnlyPlanned = (row: Pick<Planting, 'actual' | 'plan'>): boolean =>
+  !wasStarted(row) && STARTS.some((stage) => row.plan[stage]);
+
 /** In a season up to this one, by the id of the crop. */
 export function resultsUntil(
   season: number,
@@ -54,14 +67,9 @@ export function resultsUntil(
     groupBy(rows, (row) => row.plantingId);
   const harvests = byPlanting(records.harvests);
   const problems = byPlanting(records.problemLogs);
-  // One that was planned and never went in is marked as failed too, but the crop did nothing wrong.
-  // At most it has the day on which it was given up. So has one that was in the ground before the app
-  // knew of it, but that one has no start in its plan.
-  const isStarted = ({ id, actual, plan }: Planting) =>
-    harvests.has(id) ||
-    Object.keys(actual).some((stage) => stage !== 'clear') ||
-    (actual.clear !== undefined && !STARTS.some((stage) => plan[stage]));
-  const grown = records.plantings.filter((row) => row.seasonYear <= season && isStarted(row));
+  const grown = records.plantings.filter(
+    (row) => row.seasonYear <= season && (harvests.has(row.id) || wasStarted(row)),
+  );
 
   const results = new Map<string, CropResult>();
   for (const [cropId, rows] of groupBy(grown, (row) => row.cropId)) {

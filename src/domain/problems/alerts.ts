@@ -1,6 +1,6 @@
 /** What to look out for on the plot now, and what to do about it. Frost has its own warning. */
 import { addDays, yearOf } from '../dates';
-import type { Placed, PlotOutlook } from '../tasks';
+import { COVER_WARNING, meshPutOn, type Placed, type PlotOutlook } from '../tasks';
 import type { Alert, ISODate, Problem, RainReading, TaskState } from '../types';
 import { buildTimeline } from '../water';
 import { type CoverAdvice, type CoverSeason, coverAdvice, coverSeasons, needsCover } from './pests';
@@ -97,7 +97,7 @@ const affected = (plants: readonly Placed[]): Alert['affects'] =>
 const pestIds = ({ pests }: CoverSeason) => [...new Set(pests.map(({ problem }) => problem.id))];
 /** What a season of cover is known by: when it starts, and against what. */
 const seasonKey = (season: CoverSeason) => [season.from, ...pestIds(season)].join(':');
-const coverKey = (season: CoverSeason) => `alert:cover:${seasonKey(season)}`;
+const coverKey = (season: CoverSeason) => `${COVER_WARNING}${seasonKey(season)}`;
 
 /** Whether "Not this year" was said of a cover against the same pests, in this season or another. */
 const isTurnedDown = (
@@ -112,6 +112,23 @@ const isTurnedDown = (
       pestIds(season).every((id) => pestIds(other).includes(id)),
   );
 
+/** Whether the job of the mesh was ticked off for this season: during it, or before it began. */
+function isMeshTicked(
+  { placed, season }: CoverAdvice,
+  problems: readonly Problem[],
+  decisions: Decisions,
+): boolean {
+  const on = meshPutOn(decisions, placed.planting.id);
+  if (on === null) return false;
+  // Counted from the day of the tick, because a crop that stands over winter meets the pest again.
+  const next = [yearOf(on), yearOf(on) + 1]
+    .flatMap((year) => coverSeasons(placed.ctx.crop, problems, year))
+    .filter(({ to }) => to >= on)
+    .sort((a, b) => a.from.localeCompare(b.from))
+    .at(0);
+  return next !== undefined && seasonKey(next) === seasonKey(season);
+}
+
 function coverAlerts(
   plantings: readonly Placed[],
   problems: readonly Problem[],
@@ -125,11 +142,14 @@ function coverAlerts(
     const { what, season } = advice;
     if (what === 'cover') {
       if (placed.cover !== 'open' || isTurnedDown(advice, problems, today, decisions)) continue;
+      if (isMeshTicked(advice, problems, decisions)) continue;
     } else if (isMeshed(placed)) {
       // One mesh is over the whole bed, and another crop in it may still need it.
       if (bedMates(placed, plantings).some((mate) => needsCover(mate, problems, today))) continue;
-    } else if (decisions.get(decisionKey(coverKey(season), placed.planting.id))?.state !== 'done') {
-      continue;
+    } else {
+      const answer = decisions.get(decisionKey(coverKey(season), placed.planting.id));
+      const isOn = answer?.state === 'done' || isMeshTicked(advice, problems, decisions);
+      if (!isOn) continue;
     }
     const key = `${what}:${seasonKey(season)}`;
     groups.set(key, [...(groups.get(key) ?? []), advice]);

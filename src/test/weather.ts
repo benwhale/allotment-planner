@@ -17,6 +17,8 @@ export interface MadeUpDay {
   windKmh: number;
   /** All day long. Blight likes it from 90 on. */
   humidityPct: number;
+  /** At 6 cm, where seeds and roots are. */
+  soilC: number;
 }
 
 const plainDay: MadeUpDay = {
@@ -29,6 +31,7 @@ const plainDay: MadeUpDay = {
   cloudPct: 60,
   windKmh: 12,
   humidityPct: 75,
+  soilC: 9,
 };
 
 /** Coldest at five in the morning and warmest at five in the afternoon. */
@@ -74,7 +77,7 @@ export function forecastReply(
       wind_speed_10m: hours.map((h) => h.windKmh),
       // Each value is the rain of the hour before its time.
       precipitation: hours.map((h) => (h.hour === 15 || h.hour === 16 ? h.rainMm / 2 : 0)),
-      soil_temperature_6cm: hours.map(() => 9),
+      soil_temperature_6cm: hours.map((h) => h.soilC),
     },
   };
 }

@@ -4,7 +4,7 @@ import { outlookFor, plantedItems } from '@/domain/grow-list';
 import { type HowMuch, plantsEach, tooFewWords } from '@/domain/grow-list/numbers';
 import { currentPlan } from '@/domain/grow-list/season';
 import { amountWords, usualWords } from '@/domain/grow-list/words';
-import { type CropResult, resultsUntil } from '@/domain/results';
+import { type CropResult, isOnlyPlanned, resultsUntil } from '@/domain/results';
 import { isPerennial, titleOf } from '@/domain/schedule';
 import { isUsable, type Packet, usualPacket, varietyOn } from '@/domain/seeds';
 import { isForBeds } from '@/domain/spacing';
@@ -112,10 +112,10 @@ export function offersFor(
     );
   const box = group('box', 'From your seed box', inBox);
   for (const { crop } of known) seen.add(crop.id);
-  const lastYear = records.plantings.flatMap(({ cropId, seasonYear }): Offer[] => {
-    const crop = records.crop(cropId);
+  const lastYear = records.plantings.flatMap((row): Offer[] => {
+    const crop = records.crop(row.cropId);
     const isAgain = crop && !isPerennial(crop) && crop.category !== 'green-manure';
-    return isAgain && seasonYear === season - 1 ? [{ crop }] : [];
+    return isAgain && row.seasonYear === season - 1 && !isOnlyPlanned(row) ? [{ crop }] : [];
   });
   const isInTime = (crop: Crop) =>
     outlookFor({ crop, variety: undefined }, { seasonYear: season }, frost, today).seasonYear <=

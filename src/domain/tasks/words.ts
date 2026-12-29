@@ -197,10 +197,16 @@ export function harvestWords(task: Task, today: ISODate, names: PlotNames): RowW
   const since = days > NEAR_DAYS ? formatAbout(from) : `about ${formatDay(from)}`;
   const ready = days < JUST_READY_DAYS ? 'ready about now' : `ready since ${since}`;
   const endsSoon = daysBetween(today, to) <= ENDS_SOON_DAYS;
+  const next = task.reasons.find((reason) => reason.kind === 'follow-on');
+  const wanted =
+    next &&
+    (next.date > today
+      ? `The next crop needs the ground from ${formatDay(next.date)}.`
+      : 'The next crop is waiting for the ground.');
   return {
     where: whereWords({ id: task.key, tasks: [task], window: task.window }, names),
     when: lastPicked ? `last picked ${formatRelative(lastPicked, today)}` : ready,
-    why: endsSoon ? `The season ends about ${formatDay(to)}.` : '',
+    why: wanted || (endsSoon ? `The season ends about ${formatDay(to)}.` : ''),
   };
 }
 

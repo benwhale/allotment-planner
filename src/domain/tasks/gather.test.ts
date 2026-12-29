@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '../../data/crops';
 import { expectationOf, groundPeriod } from '../schedule';
 import { aPlanting, apple, leek, strawberry, tomato } from '../schedule/test-crops';
-import type { Bed, Crop, Planting } from '../types';
+import type { Bed, Crop, ISODate, Planting } from '../types';
 import { groundSpell } from '../water/crop-demand';
 import { likelyDay } from './agenda';
 import { latestPicking, placePlantings, plotTasks } from './gather';
@@ -273,6 +273,61 @@ describe('garlic that is still in the ground when it should have been lifted', (
     expect(jobs(true)).toMatchObject([
       { key: 'garlic:firstHarvest', title: 'Lift garlic', window },
     ]);
+  });
+});
+
+describe('parsnips that nobody has noted as lifted', () => {
+  const parsnip = builtInCatalogue.crop('parsnip') as Crop;
+  const beans = builtInCatalogue.crop('broad-bean') as Crop;
+  const parsnips: Planting = {
+    ...aRow(
+      aPlanting(parsnip, {
+        bedId: '1',
+        methodId: 'direct-sow',
+        actual: { sowDirect: '2026-04-15' },
+      }),
+    ),
+    id: 'parsnips',
+  };
+  const next = (over: Partial<Planting> = {}): Planting => ({
+    ...aRow(
+      aPlanting(beans, {
+        bedId: '1',
+        methodId: 'direct-sow',
+        seasonYear: 2027,
+        actual: {},
+        plan: { sowDirect: { from: '2027-03-19', to: '2027-04-02' } },
+        ...over,
+      }),
+    ),
+    id: 'beans',
+  });
+  const harvest = (today: ISODate, plantings: Planting[]) => {
+    const window = { from: '2026-10-25', to: '2027-04-30' };
+    const [job] = plotTasks(records({ plantings }), {
+      ...outlook({ today, library: builtInCatalogue }),
+      forecasts: new Map([
+        ['parsnips', { firstHarvest: window, lastHarvest: window, driftDays: 0 }],
+      ]),
+    }).filter(({ kind, plantingId }) => kind === 'harvest' && plantingId === 'parsnips');
+    return job;
+  };
+
+  it('are asked after from the day on which their harvest was said to end', () => {
+    expect(harvest('2027-04-30', [parsnips])?.title).toBe('Lift parsnips');
+    const asked = harvest('2027-05-01', [parsnips]);
+    expect(asked?.title).toBe('What became of the parsnips?');
+    expect(asked?.window.to).toBe('2027-04-30');
+  });
+
+  it('are to make way for what is sown there next, and not for what stands beside them', () => {
+    const wanted = (today: ISODate, over?: Partial<Planting>) =>
+      harvest(today, [parsnips, next(over)])?.reasons.find(({ kind }) => kind === 'follow-on');
+    const said = { kind: 'follow-on', cropId: 'broad-bean', date: '2027-03-19' };
+    expect(wanted('2027-02-10')).toBeUndefined();
+    expect(wanted('2027-03-10')).toEqual(said);
+    expect(wanted('2027-03-25')).toEqual(said);
+    expect(wanted('2027-03-10', { bedId: '2' })).toBeUndefined();
   });
 });
 

@@ -262,8 +262,19 @@ export function pointsEvery(shape: Shape, cm: number): Vec[] {
   return points.length < enough ? samplePoints(shape, enough * 2) : points;
 }
 
-/** The share of `shape` that lies under `other`, from 0 to 1, by sampling. */
+const isUpright = (shape: Shape): shape is Extract<Shape, { type: 'rect' }> =>
+  shape.type === 'rect' && normaliseDeg(rotationOf(shape)) === 0;
+
+/**
+ * The share of `shape` that lies under `other`, from 0 to 1. Most ground in a bed is an upright
+ * rectangle, and of those it is worked out. For all else it goes by sampling.
+ */
 export function overlapFraction(shape: Shape, other: Shape, cells = 24): number {
+  if (isUpright(shape) && isUpright(other) && shape.w > 0 && shape.h > 0) {
+    const shared = (at: number, size: number, from: number, length: number) =>
+      Math.max(0, Math.min(at + size, from + length) - Math.max(at, from)) / size;
+    return shared(shape.x, shape.w, other.x, other.w) * shared(shape.y, shape.h, other.y, other.h);
+  }
   const points = samplePoints(shape, cells);
   if (points.length === 0) return 0;
   return points.filter((p) => contains(other, p)).length / points.length;

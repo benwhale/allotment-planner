@@ -73,6 +73,24 @@ export function askedShare(wanted: Wanted, { bedM2, household }: Scale, amount?:
 /** Nobody misses one plant in ten, and a size that nearly does leaves room for another crop. */
 const NEARLY_ALL = 0.9;
 
+/**
+ * The beds of a plot are much alike, and every crop is tried in each of them for two seasons. Trying
+ * out where the plants would stand is most of that work, so what came of it is kept, by all that it
+ * depends on. Where on the plot the ground lies makes no difference.
+ */
+const tried = new Map<string, number | null>();
+const MOST_TRIED = 5000;
+
+function once<T extends number | null>(asked: readonly unknown[], tryOut: () => T): T {
+  const key = JSON.stringify(asked);
+  const known = tried.get(key);
+  if (known !== undefined) return known as T;
+  if (tried.size >= MOST_TRIED) tried.clear();
+  const found = tryOut();
+  tried.set(key, found);
+  return found;
+}
+
 /** How many twelfths of a bed a crop gets there, or null when not even a few plants fit in. */
 export function sizeIn(
   wanted: Wanted,
@@ -92,12 +110,14 @@ export function sizeIn(
 function sizeFor(wanted: Wanted, ground: Rect, plants: number): number {
   const crop = withVariety(wanted.crop, wanted.variety);
   const count = Math.ceil(plants * NEARLY_ALL);
-  const each = regionForCount(ground, spacingOf(crop), usualLayout(crop), count)?.region;
-  if (!each) return PARTS;
-  const isLong = ground.w >= ground.h;
-  const [length, whole] = isLong ? [each.w, ground.w] : [each.h, ground.h];
-  const times = timesOf(wanted);
-  return SIZES.find((size) => Math.floor((whole * size) / PARTS / times) >= length) ?? PARTS;
+  const [spacing, layout, times] = [spacingOf(crop), usualLayout(crop), timesOf(wanted)];
+  return once(['for', ground.w, ground.h, spacing, layout, count, times], () => {
+    const each = regionForCount(ground, spacing, layout, count)?.region;
+    if (!each) return PARTS;
+    const isLong = ground.w >= ground.h;
+    const [length, whole] = isLong ? [each.w, ground.w] : [each.h, ground.h];
+    return SIZES.find((size) => Math.floor((whole * size) / PARTS / times) >= length) ?? PARTS;
+  });
 }
 
 /**
@@ -127,17 +147,15 @@ function leastIn({ item, crop: plain, variety }: Wanted, ground: Rect): number |
   const crop = withVariety(plain, variety);
   const layout = usualLayout(crop);
   const times = timesOf({ item, crop });
+  const spacing = spacingOf(crop);
   const least = layout === 'block' ? LEAST_IN_BLOCK : 1;
-  return (
-    SIZES.find((size) => {
-      const { tight, capacity } = fitPlants(
-        cut(ground, { from: 0, to: size }),
-        spacingOf(crop),
-        layout,
-      );
+  return once(['least', ground.w, ground.h, spacing, layout, least * times], () => {
+    const isEnough = (size: number) => {
+      const { tight, capacity } = fitPlants(cut(ground, { from: 0, to: size }), spacing, layout);
       return !tight && capacity >= least * times;
-    }) ?? null
-  );
+    };
+    return SIZES.find(isEnough) ?? null;
+  });
 }
 
 /** The ground of one sowing. */

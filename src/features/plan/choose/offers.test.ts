@@ -71,6 +71,17 @@ describe('the crops to choose from', () => {
     expect(ids(found, 'usual')).not.toContain('tomato');
   });
 
+  it('do not say of a crop that it was grown when it was only planned', () => {
+    const date = `${SEASON - 1}-07-10`;
+    const spinach = {
+      ...grew('perpetual-spinach', 'Bed 1'),
+      actual: {},
+      plan: { sowDirect: { from: date, to: date } },
+    };
+    const found = offers({ records: { plantings: [spinach, grew('beetroot', 'Bed 2')] } });
+    expect(ids(found, 'last')).toEqual(['beetroot']);
+  });
+
   it('are each in the first group that they belong to', () => {
     const found = offers({
       packets: [packet('leek')],
