@@ -28,6 +28,8 @@ const openCrop = async (page: Page, crop: string) => {
     .getByRole('button', { name: new RegExp(`^${crop} \\w.* of the bed`) })
     .click();
   await expect(sheet(page).getByRole('button', { name: 'Move it' })).toBeVisible();
+  // The sheet of the bed is still on its way out while that of the crop comes in.
+  await expect(sheet(page)).toHaveCount(1);
   await sheetAtRest(page);
 };
 
