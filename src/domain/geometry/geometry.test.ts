@@ -131,6 +131,27 @@ describe('shapes', () => {
     expect(intersectionArea(rect(0, 0, 10, 10), rect(50, 50, 10, 10))).toBe(0);
   });
 
+  it('finds the same overlap of upright rectangles as of the same ones drawn as polygons', () => {
+    const drawn = ({ x, y, w, h }: ReturnType<typeof rect>): Shape => ({
+      type: 'polygon',
+      points: [
+        [x, y],
+        [x + w, y],
+        [x + w, y + h],
+        [x, y + h],
+      ],
+    });
+    const bed = rect(0, 0, 300, 120);
+    for (const other of [rect(150, 0, 150, 120), rect(40, 30, 90, 200), rect(300, 0, 50, 50)]) {
+      const near = (a: Shape, b: Shape) =>
+        expect(Math.abs(overlapFraction(a, b) - overlapFraction(drawn(bed), b))).toBeLessThan(0.05);
+      near(bed, other);
+      near(bed, drawn(other));
+    }
+    expect(overlapFraction(bed, bed)).toBe(1);
+    expect(overlapFraction({ ...bed, rotationDeg: 90 }, bed)).toBeCloseTo(0.4, 1);
+  });
+
   it('keeps whole centimetres when moving and turning', () => {
     expect(translate(rect(1, 2, 30, 40), 0.6, 1.2)).toEqual(rect(2, 3, 30, 40));
     expect(rotateShape(rect(0, 0, 10, 20, 350), 20)).toEqual(rect(0, 0, 10, 20, 10));

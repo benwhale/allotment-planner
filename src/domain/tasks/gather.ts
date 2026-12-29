@@ -15,6 +15,7 @@ import {
   withHarvests,
   withVariety,
 } from '../schedule';
+import { later } from '../schedule/anchors';
 import { companyOf, fitOf, hostOf, type Standing, standing } from '../sharing';
 import { growTogether, supportJobs, supportNeeds, supportOf, supportPieces } from '../spacing';
 import type {
@@ -101,15 +102,18 @@ export function placePlantings(
     const ctx = { ...one.ctx, company };
     const bed = bedOf.get(one.planting.bedId ?? '');
     const putUp = bed && putUpFor({ ...one, ctx }, bed, placed);
-    return { ...one, ctx: { ...ctx, putUp, wantedFrom: wantedFrom(one, placed) } };
+    return { ...one, ctx: { ...ctx, putUp, wantedFrom: nextThere(one, placed)?.date } };
   });
 }
 
 /** A plan that is later than this is not waiting for its ground any more. */
 const MISSED_DAYS = 28;
 
-/** The first day that something else is to go in where a crop stands now. */
-function wantedFrom({ planting, ctx }: Placed, all: readonly Placed[]): ISODate | undefined {
+/** What is to go in next where a crop stands now, and on which day. */
+function nextThere(
+  { planting, ctx }: Placed,
+  all: readonly Placed[],
+): { cropId: string; date: ISODate } | undefined {
   if (!planting.bedId) return undefined;
   return all
     .filter(({ planting: next }) => {
@@ -119,9 +123,12 @@ function wantedFrom({ planting, ctx }: Placed, all: readonly Placed[]): ISODate 
       const [mine, theirs] = [planting.region, next.region];
       return !mine || !theirs || overlapFraction(mine, theirs) > 0.1;
     })
-    .flatMap(({ planting: { plan } }) => (plan.plantOut ?? plan.sowDirect)?.from ?? [])
-    .filter((date) => date > addDays(ctx.today, -MISSED_DAYS))
-    .sort()
+    .flatMap(({ planting: { plan, cropId } }) => {
+      const date = (plan.plantOut ?? plan.sowDirect)?.from;
+      return date ? [{ cropId, date }] : [];
+    })
+    .filter(({ date }) => date > addDays(ctx.today, -MISSED_DAYS))
+    .sort((a, b) => a.date.localeCompare(b.date))
     .at(0);
 }
 
@@ -145,12 +152,19 @@ const standingOf = ({ planting, ctx }: Placed) => standing(planting, ctx);
 export function plotTasks(records: PlotRecords, outlook: PlotOutlook): Task[] {
   const { beds, plantings, trees, harvests, amendments, customTasks } = records;
   const { library, today } = outlook;
-  const planted = placePlantings(records, outlook).flatMap(({ planting, ctx }) => {
+  const placed = placePlantings(records, outlook);
+  const planted = placed.flatMap((one) => {
+    const { planting, ctx } = one;
     const tasks = tasksForPlanting(planting, ctx);
     const bed = beds.find(({ id }) => id === planting.bedId);
     const forecast = outlook.forecasts?.get(planting.id);
     const isAhead = forecast && forecast.lastHarvest.to >= today;
-    const known = tasks.map((task) => (isAhead ? notLiftedYet(task, planting, ctx) : task));
+    const next = nextThere(one, placed);
+    const known = tasks
+      .map((task) =>
+        isAhead ? notLiftedYet(task, planting, ctx) : askedAfter(task, forecast?.lastHarvest.to),
+      )
+      .map((task) => (next && isLifted(ctx.crop) ? makingWay(task, next, today) : task));
     // A tunnel or a frame stays what it is with a net inside.
     return bed && !isBuilt(bed.cover) && fills(planting, bed) ? known.map(coversBed) : known;
   });
@@ -182,6 +196,21 @@ function notLiftedYet(task: Task, { id, actual }: Planting, { crop }: TaskContex
     reasons: readyWhen ? [{ kind: 'text', text: readyWhen }] : [],
     action: { stage: 'firstHarvest' },
   };
+}
+
+/** Until the last day of the forecast the harvest was on offer, so the question is no older. */
+const askedAfter = (task: Task, last: ISODate | undefined): Task =>
+  isAskingAfter(task) && last
+    ? { ...task, window: { ...task.window, to: later(task.window.to, last) } }
+    : task;
+
+/** From so many days before the next crop goes in, whoever lifts one hears that it is waiting. */
+const MAKES_WAY_DAYS = 28;
+
+/** What is lifted has to be out of the ground before the next crop can go there. */
+function makingWay(task: Task, next: { cropId: string; date: ISODate }, today: ISODate): Task {
+  if (task.kind !== 'harvest' || next.date > addDays(today, MAKES_WAY_DAYS)) return task;
+  return { ...task, reasons: [...task.reasons, { kind: 'follow-on', ...next }] };
 }
 
 const isBuilt = (cover: Bed['cover']) => cover !== 'open' && cover !== 'mesh' && cover !== 'fleece';

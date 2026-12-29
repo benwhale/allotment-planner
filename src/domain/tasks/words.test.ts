@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apple, leek, strawberry, tomato } from '../schedule/test-crops';
-import type { Crop, Task, TaskState, WateringEvent } from '../types';
+import type { Crop, Reason, Task, TaskState, WateringEvent } from '../types';
 import { type Agenda, agenda } from './agenda';
 import { plotTasks } from './gather';
 import { nameList, type PlotNames, titleWith } from './names';
@@ -241,10 +241,11 @@ describe('one row for several alike', () => {
 });
 
 describe('the line under a crop that is ready', () => {
-  const words = (from: string, to: string, key = 'leek:firstHarvest') =>
+  const words = (from: string, to: string, key = 'leek:firstHarvest', reasons: Reason[] = []) =>
     harvestWords(
       task({
         key,
+        reasons,
         kind: 'harvest',
         title: 'Lift leeks',
         plantingId: 'leek',
@@ -283,6 +284,15 @@ describe('the line under a crop that is ready', () => {
 
   it('says when it is nearly over', () => {
     expect(words('2027-04-20', '2027-05-22').why).toBe('The season ends about Sat 22 May.');
+  });
+
+  it('says rather when the ground is needed for the next crop', () => {
+    const why = (date: string) =>
+      words('2027-04-20', '2027-05-22', undefined, [
+        { kind: 'follow-on', cropId: 'broad-bean', date },
+      ]).why;
+    expect(why('2027-05-20')).toBe('The next crop needs the ground from Thu 20 May.');
+    expect(why('2027-05-10')).toBe('The next crop is waiting for the ground.');
   });
 });
 

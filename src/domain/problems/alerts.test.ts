@@ -286,6 +286,17 @@ describe('covers', () => {
     expect(look([carrots], { today, states: covered }).found).toHaveLength(1);
   });
 
+  it('takes a ticked job of covering with mesh for a cover, for the season that comes next', () => {
+    const [warned] = look([carrots], { today: '2027-05-03' }).found;
+    const [state] = decided(warned, { doneAt: '2027-04-17' });
+    const states = state ? [{ ...state, taskKey: 'carrots:protect:mesh' }] : [];
+    const titles = (today: string) =>
+      look([carrots], { today, states }).found.map((alert) => alert.title);
+    expect(titles('2027-05-03')).toEqual([]);
+    expect(titles('2027-07-05')).toEqual(['The mesh can come off']);
+    expect(titles('2027-07-28')).toEqual(['Cover against carrot fly']);
+  });
+
   it('keeps the cover on no longer than the crop is there, and leaves fleece alone', () => {
     const garlic = row('garlic', {
       cropId: 'garlic',

@@ -4,7 +4,7 @@ import type { Scheduled } from '../schedule';
 import { earlier, later } from '../schedule/anchors';
 import { isAskingAfter, isAskingIf, isThinning } from '../schedule/tasks';
 import type { Crop, DateWindow, ISODate, Task, TaskState } from '../types';
-import { latestDecisions } from './decisions';
+import { isSettledByWarning, latestDecisions } from './decisions';
 import { type PlotNames, titleWith } from './names';
 
 /** What starts within this many days is on its way. */
@@ -80,7 +80,7 @@ export function agenda(
   };
   for (const task of tasks) {
     const { state, until = '' } = decided.get(task.key) ?? {};
-    if (state === 'done' || state === 'dismissed') continue;
+    if (state === 'done' || state === 'dismissed' || isSettledByWarning(task, decided)) continue;
     const { from, to } = task.window;
     const dated = { task, from: later(until, from), to };
     const list = listFor(dated, today);
