@@ -12,7 +12,9 @@ const focused = (page: Page) =>
   page.evaluate(async () => {
     // WebKit scrolls to it with the next frame.
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-    const el = document.activeElement?.closest('label') ?? document.activeElement;
+    const has = document.activeElement?.closest('label') ?? document.activeElement;
+    // The slider in a strip of the year lets fingers through to the strip that it is in.
+    const el = has && getComputedStyle(has).pointerEvents === 'none' ? has.parentElement : has;
     if (!el || el === document.body) return { name: null, isCovered: false };
     const { left, width, bottom } = el.getBoundingClientRect();
     const top = document.elementFromPoint(left + width / 2, bottom - 3);

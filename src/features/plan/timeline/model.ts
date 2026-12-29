@@ -1,7 +1,6 @@
 /** Everything that grows on the plot in a year, as rows with bars. */
 import { daysBetween, yearOf } from '@/domain/dates';
 import { type Foreseen, forecastInShort, type PlotForecasts, statusWords } from '@/domain/forecast';
-import { type KeptFor, keptFor } from '@/domain/grow-list/beds';
 import { treesIn } from '@/domain/influences';
 import { formatRange } from '@/domain/reasons/format';
 import { isOnlyAYear } from '@/domain/rotation';
@@ -45,8 +44,6 @@ export interface TimelineInput {
 
 export interface Timeline {
   groups: TimelineGroup[];
-  /** Beds for any crop that have nothing in that year. */
-  empty: Bed[];
 }
 
 const yearWindow = (year: number) => ({ from: `${year}-01-01`, to: `${year}-12-31` });
@@ -205,13 +202,7 @@ export function timelineOf(input: TimelineInput, year: number): Timeline {
       ],
     },
   ];
-  const isForAny = (kept: KeptFor) => kept === 'any';
-  return {
-    groups: all.filter(({ rows }) => rows.length > 0),
-    empty: all.flatMap(({ bed, rows }) =>
-      bed && rows.length === 0 && isForAny(keptFor(bed, trees)) ? [bed] : [],
-    ),
-  };
+  return { groups: all.filter(({ rows }) => rows.length > 0) };
 }
 
 export type CropRow = TimelineRow & { bed: Bed | null };

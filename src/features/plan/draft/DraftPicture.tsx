@@ -1,15 +1,16 @@
 import { useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIsComputer } from '@/app/shell';
 import { bounds, contains, localBedShape, overlapFraction, regionToWorld } from '@/domain/geometry';
-import { dayOf, SEASON_NAMES, SEASON_PARTS, type SeasonPart } from '@/domain/grow-list/season-days';
-import { capital } from '@/domain/reasons';
+import { capital, formatRange } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
-import type { Bed, Shape } from '@/domain/types';
+import type { Bed, ISODate, Shape } from '@/domain/types';
 import { CropMark, fitsIn, marksIn, PlotPicture, type SeenAs, useMapStore } from '@/map';
 import type { LabelNode, Scene, SceneNode } from '@/map/types';
-import { SegmentedControl } from '@/ui/SegmentedControl';
+import { MonthStrip } from '@/ui/MonthStrip';
 import type { Drafted } from './data';
 import { aroundBeds, type Seen, seenOn } from './picture';
+
+const dayWords = (day: ISODate) => formatRange({ from: day, to: day });
 
 /** Not so high that nothing of the draft in words is in sight below it. */
 const MOST_HIGH_PX = 340;
@@ -17,20 +18,24 @@ const MOST_HIGH_PX = 340;
 const MOST_HIGH_BESIDE_PX = 520;
 
 /**
- * The beds as they would look in each part of the season, with a tile for each crop. What is only
+ * The beds as they would look on a day, with a tile for each crop. What is only
  * drafted is dashed. All that it shows is said below it as well.
  */
 export function DraftPicture({
   drafted: { draft, input, layout },
+  date: asked,
+  onDate,
   onPickBed,
 }: {
   drafted: Pick<Drafted, 'draft' | 'input' | 'layout'>;
+  date: ISODate;
+  onDate: (date: ISODate) => void;
   onPickBed: (bedId: string) => void;
 }) {
-  const [part, setPart] = useState<SeasonPart>('summer');
+  // The flag goes with a finger, and the picture follows when it can.
+  const date = useDeferredValue(asked);
   const turn = useMapStore((s) => s.turn);
   const [frame, widthPx] = useWidth();
-  const date = dayOf(part, input.season);
   const seen = useMemo(() => seenOn(draft, input, date), [draft, input, date]);
   const plants = useMemo(() => seen.flatMap(({ looks }) => looks), [seen]);
   const addNodes = useCallback(
@@ -67,11 +72,13 @@ export function DraftPicture({
           />
         )}
       </div>
-      <SegmentedControl<SeasonPart>
-        label="Show the plot in"
-        value={part}
-        options={SEASON_PARTS.map((value) => ({ value, label: SEASON_NAMES[value] }))}
-        onChange={setPart}
+      <MonthStrip
+        label="Day shown on the plot"
+        date={asked}
+        today={input.today}
+        flagOn={dayWords}
+        spoken={`${dayWords(asked)} ${input.season}`}
+        onChange={onDate}
       />
     </div>
   );

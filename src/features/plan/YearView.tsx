@@ -1,44 +1,199 @@
-import { SquareDashed } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { useExtensions, useToday } from '@/app/shell';
+import { CalendarRange, SquareDashed } from 'lucide-react';
+import { type ReactNode, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { useExtensions, useIsComputer, useToday } from '@/app/shell';
 import { seasonAfter } from '@/domain/rotation';
+import { spareGround } from '@/domain/suggest';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 import { Split } from '@/ui/Split';
+import { BedMonths, useDayIn, useZoom, ZoomChoice } from './beds/BedMonths';
 import { DraftPicture } from './draft/DraftPicture';
-import { useDraft } from './draft/data';
+import { type Drafted, useDraft } from './draft/data';
 import { PLOT, pathToChoose, pathToDraft, pathToSketch } from './draft/paths';
-import { TimelineView } from './timeline/TimelineView';
+import { type TimelineInput, timelineOf, yearsOf } from './timeline/model';
+import { CropsOfYear, useTimelineInput } from './timeline/TimelineView';
 import { nextWords, stageOf, type YearStage, yearWords } from './year';
 
-/** The year to plan for: how far it has got with one button to go on, and then month by month. */
+type Show = 'bed' | 'crop' | 'plot';
+
+/**
+ * The year to plan for: how far it has got with one button to go on, and then the whole year bed by
+ * bed. On a computer the plot stands beside that, and elsewhere it takes its place when asked for.
+ */
 export function YearView() {
-  const navigate = useNavigate();
-  const pages = useExtensions('planViews').filter(({ under }) => under === 'year');
+  const isComputer = useIsComputer();
+  const today = useToday();
+  const season = seasonAfter(today);
+  const drafted = useDraft(season);
+  const input = useTimelineInput();
+  const [date, setDate] = useDayIn(season, today);
+  const [bedId, setBedId] = useState<string | null>(null);
+  const picture = drafted && hasPlan(drafted, season) && (
+    <DraftPicture drafted={drafted} date={date} onDate={setDate} onPickBed={setBedId} />
+  );
+  const links = <Links season={season} />;
   return (
     <Split
       share="second"
       stays="first"
       first={
         <>
-          <Season />
-          <Card>
-            <List label="More about the year">
-              {pages.map(({ id, label, detail }) => (
-                <ListRow
-                  key={id}
-                  title={label}
-                  detail={detail}
-                  onSelect={() => navigate(`/plan/${id}`)}
-                />
-              ))}
-            </List>
-          </Card>
+          <Season season={season} drafted={drafted} picture={isComputer && picture} />
+          {isComputer && links}
         </>
       }
-      second={<TimelineView />}
+      second={
+        <>
+          {input ? (
+            <Years
+              input={input}
+              season={season}
+              drafted={drafted}
+              picture={!isComputer && picture}
+              date={date}
+              onDate={setDate}
+              bedId={bedId}
+              onBed={setBedId}
+            />
+          ) : (
+            <Loading label="Drawing the year" />
+          )}
+          {!isComputer && links}
+        </>
+      }
     />
+  );
+}
+
+const hasPlan = (drafted: Drafted, season: number) =>
+  ['drafted', 'planned'].includes(stageOf(drafted, season).stage);
+
+function Links({ season }: { season: number }) {
+  const navigate = useNavigate();
+  const pages = useExtensions('planViews').filter(({ under }) => under === 'year');
+  return (
+    <Card>
+      <List label="More about the year">
+        {pages.map(({ id, label, detail }) => (
+          <ListRow
+            key={id}
+            title={label}
+            detail={detail}
+            onSelect={() => navigate(`/plan/${id}`)}
+          />
+        ))}
+        <ListRow
+          title="Move crops on the plot"
+          detail="Drag them from bed to bed, and add more"
+          onSelect={() => navigate(pathToSketch(season))}
+        />
+      </List>
+    </Card>
+  );
+}
+
+/** Any year on record or planned: bed by bed, crop by crop, or on the plot. */
+function Years({
+  input,
+  season,
+  drafted,
+  picture,
+  date,
+  onDate,
+  bedId,
+  onBed,
+}: {
+  input: TimelineInput;
+  season: number;
+  drafted: Drafted | undefined;
+  /** The plot in the season to plan for, where it has no place beside this. */
+  picture: ReactNode;
+  date: string;
+  onDate: (date: string) => void;
+  bedId: string | null;
+  onBed: (bedId: string | null) => void;
+}) {
+  const { today } = input;
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [zoom, setZoom] = useZoom();
+  const years = yearsOf(input, season);
+  const asked = Number(params.get('year'));
+  const year = years.includes(asked) ? asked : season;
+  const isSeason = year === season;
+  const by = params.get('by');
+  const show: Show = by === 'crop' || (by === 'plot' && isSeason && picture) ? by : 'bed';
+  const [otherDate, setOtherDate] = useDayIn(year, today);
+  const timeline = useMemo(() => timelineOf(input, year), [input, year]);
+  const now = isSeason ? drafted : undefined;
+  const spare = useMemo(
+    () => (now ? spareGround(now.input, now.draft, season) : []),
+    [now, season],
+  );
+  const choose = (key: string, value: string) => {
+    params.set(key, value);
+    setParams(params, { replace: true });
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3 computer:flex-row computer:*:flex-1">
+        <SegmentedControl<Show>
+          label="Show"
+          value={show}
+          options={[
+            { value: 'bed', label: 'By bed' },
+            { value: 'crop', label: 'By crop' },
+            ...(picture && isSeason ? [{ value: 'plot' as const, label: 'On the plot' }] : []),
+          ]}
+          onChange={(value) => choose('by', value)}
+        />
+        <div className="flex gap-3 *:min-w-0">
+          <SegmentedControl
+            label="Year"
+            value={String(year)}
+            options={years.map((one) => ({ value: String(one), label: String(one) }))}
+            onChange={(one) => choose('year', one)}
+          />
+          {show === 'bed' && (
+            <div className="min-w-fit flex-1">
+              <ZoomChoice zoom={zoom} onChange={setZoom} />
+            </div>
+          )}
+        </div>
+      </div>
+      {show === 'plot' && picture}
+      {show === 'crop' &&
+        (timeline.groups.length > 0 ? (
+          <CropsOfYear timeline={timeline} year={year} today={today} />
+        ) : (
+          <EmptyState
+            icon={CalendarRange}
+            title={
+              year < season ? `Nothing on record for ${year}` : `Nothing planned for ${year} yet`
+            }
+          >
+            What grows in the year shows here, with when it is ready.
+          </EmptyState>
+        ))}
+      {show === 'bed' && input.beds.length > 0 && (
+        <BedMonths
+          input={input}
+          timeline={timeline}
+          year={year}
+          drafted={now}
+          spare={spare}
+          zoom={zoom}
+          date={isSeason ? date : otherDate}
+          onDate={isSeason ? onDate : setOtherDate}
+          bedId={bedId}
+          onBed={onBed}
+          onCrop={() => navigate(pathToDraft(season))}
+        />
+      )}
+    </div>
   );
 }
 
@@ -49,10 +204,16 @@ const BUTTONS: Record<Exclude<YearStage, 'planned'>, string> = {
   drafted: 'Open my draft',
 };
 
-/** The plot as it is drafted or planned, and the button for whatever comes next. */
-function Season() {
-  const season = seasonAfter(useToday());
-  const drafted = useDraft(season);
+/** How far the plan has got, and the button for whatever comes next. */
+function Season({
+  season,
+  drafted,
+  picture,
+}: {
+  season: number;
+  drafted: Drafted | undefined;
+  picture: ReactNode;
+}) {
   const navigate = useNavigate();
   if (!drafted) return <Loading />;
   if (drafted.input.records.beds.length === 0) {
@@ -75,20 +236,14 @@ function Season() {
     drafted: pathToDraft(season),
     planned: pathToDraft(season),
   };
-  const isOnPicture = stage === 'drafted' || stage === 'planned';
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-heading">Your plan for {season}</h2>
       <p>{yearWords(soFar, season)}</p>
-      {isOnPicture && <DraftPicture drafted={drafted} onPickBed={() => navigate(paths[stage])} />}
+      {picture}
       <Button block onClick={() => navigate(paths[stage])}>
         {stage === 'planned' ? nextWords(soFar) : BUTTONS[stage]}
       </Button>
-      {stage === 'planned' && (
-        <Button block variant="secondary" onClick={() => navigate(pathToSketch(season))}>
-          Move crops on the plot
-        </Button>
-      )}
     </section>
   );
 }

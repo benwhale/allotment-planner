@@ -84,15 +84,15 @@ test('a crop is taken off again, and that can be undone', async ({ page }) => {
 test('what is added later finds a place beside the others', async ({ page }) => {
   await choose(page, 'Leek');
   await press(page, 'Draft my plan');
-  await expect(page.getByRole('button', { name: /^Leek .* of the bed/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Leek, only in the draft/ })).toBeVisible();
   await press(page, 'More ways to change it');
   await press(page, 'Change what you grow');
   await page.getByRole('searchbox', { name: 'Find a crop or variety' }).fill('celeriac');
   await chip(page, 'Celeriac').click();
   await expect(row(page, 'Celeriac')).toBeVisible();
   await press(page, 'Open my draft');
-  await expect(page.getByRole('button', { name: /^Celeriac .* of the bed/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Leek .* of the bed/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Celeriac, only in the draft/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Leek, only in the draft/ })).toBeVisible();
 });
 
 test('choosing fits a phone', async ({ page }) => {
@@ -148,7 +148,11 @@ test('choosing next year’s crops shows how they did, and why', async ({ page }
   await shoot(page, 'choose-results-list', project.name);
 
   await press(page, 'Draft my plan');
-  await page.getByRole('button', { name: /^Tomato, outdoor .* of the bed/ }).click();
+  await page.getByRole('button', { name: /Tomato, outdoor, only in the draft/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Tomato, outdoor .* of the bed/ })
+    .click();
   const sheet = page.getByRole('dialog', { name: 'Tomato, outdoor' });
   await expect(sheet).toContainText('Failed in 2027. Blight.');
   await shoot(page, 'draft-results', project.name);

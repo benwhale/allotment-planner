@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cropNoun } from '@/domain/schedule';
-import { type Draft, drafting, FOR_GOOD, type Unplaced } from '@/domain/suggest';
+import { type Draft, drafting, type Gap, type Unplaced } from '@/domain/suggest';
 import type { GrowItem } from '@/domain/types';
 import {
   at,
@@ -18,11 +18,11 @@ import { testAmendment, testBed } from '@/test/growing';
 import {
   aboutWords,
   barsOf,
+  gapWords,
   notesOf,
   placeWords,
   reasonsFor,
   reasonsOf,
-  standingWords,
   summaryWords,
   wayOf,
   whyWords,
@@ -129,14 +129,14 @@ it('says where pumpkins are to trail', () => {
   );
 });
 
-it('says what is in a bed whatever the draft does', () => {
-  const words = (from: string, until: string) => standingWords({ from, until }, TODAY);
-  expect(words('', '2027-04-05')).toBe(
-    'Growing now. The plan counts on its ground from about early Apr.',
+it('says which ground stays free, and when', () => {
+  const [bed] = plot().beds;
+  if (!bed) throw new Error('There is one');
+  const gap = { bed, share: 0.5, from: '2027-07-20', until: '2027-10-05' } as Gap;
+  expect(gapWords(gap, TODAY)).toBe('Half of Bed 1 from about mid Jul until about early Oct');
+  expect(gapWords({ ...gap, share: 1, from: TODAY, until: null }, TODAY, true)).toBe(
+    'All of Bed 1 is free',
   );
-  expect(words('2024-03-01', FOR_GOOD)).toBe('Growing now, for years.');
-  expect(words('2027-04-15', '2027-09-25')).toBe('In the plan already, mid Apr to late Sep.');
-  expect(words('2027-03-15', FOR_GOOD)).toBe('In the plan already, from about mid Mar, for years.');
 });
 
 it('says of another bed what would have to make way there', () => {

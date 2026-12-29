@@ -215,7 +215,7 @@ test('a bare bed is given a crop, and the list a few more', async ({ page }) => 
 test('a crop stays in the season that is sketched, however full the bed is', async ({ page }) => {
   const crops = ['Leek', 'Beetroot', 'Carrot'];
   await sketch(page, ...crops);
-  const summer = page.getByRole('radio', { name: 'Summer', exact: true });
+  const day = page.getByRole('slider', { name: 'Day shown on the plot' });
   for (const [crop, words] of [
     ['Leek', '40 leeks planned in Bed 5.'],
     ['Beetroot', '25 beetroot plants planned in Bed 5.'],
@@ -238,7 +238,7 @@ test('a crop stays in the season that is sketched, however full the bed is', asy
     }).toPass();
     await says(page, words);
     await expect(bed(page, 'Bed 5')).toHaveAccessibleName(new RegExp(crop, 'i'));
-    await expect(summer).toBeChecked();
+    await expect(day).toHaveAttribute('aria-valuetext', '10 Jul 2027');
   }
   await expect(page.getByText('Everything on your list for 2027 has a bed.')).toBeVisible();
 });
@@ -258,15 +258,15 @@ test('it says so when a crop is too late for the season, and Undo brings that ba
   await sheet(page).getByLabel('Close').click();
   await waiting(page).tap();
   await says(page, 'Too late for 2027, so for 2028. Tap a bed.');
-  const summer = page.getByRole('radio', { name: 'Summer', exact: true });
+  const day = page.getByRole('slider', { name: 'Day shown on the plot' });
   await tap(page, await tileIn(page, 'Bed 5'));
   await says(page, /planned in Bed 5 for 2028\.$/);
   // The plot turns to a day on which they are there, which is not one of the summer of 2027.
   await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/Broad bean/);
-  await expect(summer).not.toBeChecked();
+  await expect(day).toHaveAttribute('aria-valuetext', / 2028$/);
   await press(page, 'Undo');
   await expect(waiting(page)).toHaveText(['Broad bean']);
-  await expect(summer).toBeChecked();
+  await expect(day).toHaveAttribute('aria-valuetext', '10 Jul 2027');
   await press(page, 'Redo');
   await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/Broad bean/);
 });
@@ -291,17 +291,17 @@ test('a plan that is a few days late keeps its time, and the signs go by it', as
   await says(page, /moved to Bed 5\.$/);
 });
 
-test('the seasons show what is in the ground when', async ({ page }) => {
+test('the strip of the year shows what is in the ground when', async ({ page }) => {
   await sketch(page, 'Kale');
   await waiting(page).tap();
   await tap(page, await tileIn(page, 'Bed 5'));
-  const season = (name: string) => page.getByRole('radio', { name, exact: true });
-  await expect(season('Summer')).toBeChecked();
+  const day = page.getByRole('slider', { name: 'Day shown on the plot' });
+  await expect(day).toHaveAttribute('aria-valuetext', '10 Jul 2027');
   await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/^Bed 5, Kale/);
   // It goes out in May, and stands through the winter.
-  await page.getByText('Spring', { exact: true }).click();
+  await day.fill('14');
   await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/^Bed 5, empty/);
-  await page.getByText('Winter', { exact: true }).click();
+  await day.fill('50');
   await expect(bed(page, 'Bed 5')).toHaveAccessibleName(/^Bed 5, Kale/);
 });
 

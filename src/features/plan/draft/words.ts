@@ -14,7 +14,7 @@ import { cropCount, cropNoun, harvestWords, stageWords } from '@/domain/schedule
 import {
   type Amount,
   type Draft,
-  FOR_GOOD,
+  type Gap,
   isShort,
   type Judgement,
   type Move,
@@ -23,7 +23,6 @@ import {
   type PassedOver,
   type Place,
   type Placement,
-  type Standing,
   type Unplaced,
 } from '@/domain/suggest';
 import type { Bed, Crop, DateWindow, ISODate, StageKey } from '@/domain/types';
@@ -200,21 +199,15 @@ export function barsOf({ crop, method, sowings, harvest }: Placement): YearBar[]
   ];
 }
 
-/**
- * For what is in a bed whatever the draft says: 'Growing now. The plan counts on its ground from about
- * mid Mar.' That is sooner than the last parsnip can be lifted, which My year shows.
- */
-export function standingWords({ from, until }: Pick<Standing, 'from' | 'until'>, today: ISODate) {
-  const isForGood = until === FOR_GOOD;
-  if (from <= today) {
-    return isForGood
-      ? 'Growing now, for years.'
-      : `Growing now. The plan counts on its ground from about ${formatAbout(until)}.`;
-  }
-  const when = isForGood
-    ? `from about ${formatAbout(from)}, for years`
-    : about({ from, to: until });
-  return `In the plan already, ${when}.`;
+/** 'Half of Bed 4 from about late Jul', 'All of Bed 2 is free until about late May' */
+export function gapWords({ bed, share, from, until }: Gap, today: ISODate, isSentence = false) {
+  const parts = Math.max(1, Math.min(PARTS, Math.round(share * PARTS)));
+  const when = [
+    isSentence ? 'is free' : '',
+    from > today ? `from about ${formatAbout(from)}` : '',
+    until ? `until about ${formatAbout(until)}` : '',
+  ].filter(Boolean);
+  return [capital(formatPart(parts, bed.name)), ...when].join(' ');
 }
 
 // ── Another bed ──────────────────────────────────────────────────────────────

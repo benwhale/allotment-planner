@@ -1,7 +1,6 @@
 /** Many things along one year: a head with its months, and under it a row with a track for each. */
 import type { ReactNode } from 'react';
 import type { ISODate } from '../domain/types';
-import { List } from './Card';
 import { cn } from './cn';
 import type { FrostBand } from './MonthStrip';
 import { alongYear, MONTH_LETTERS, percent, yearSpans } from './year';
@@ -23,16 +22,13 @@ export function YearHead({
   year,
   today,
   frost = [],
-  isGrouped = false,
 }: {
   year: number;
   today: ISODate;
   frost?: readonly FrostBand[];
-  /** The rows are in `YearGroup`s. */
-  isGrouped?: boolean;
 }) {
   return (
-    <div aria-hidden className={cn(columns, isGrouped && '@min-[45rem]/year:ml-[7rem]')}>
+    <div aria-hidden className={columns}>
       <span className="self-center text-small font-semibold">{year}</span>
       <div className="relative h-7 border-y-(length:--stroke) border-rule @min-[41rem]/year:ml-[15rem]">
         <div className="grid grid-cols-12 divide-x divide-line text-center text-label font-semibold">
@@ -184,16 +180,6 @@ export function YearRow({
     </li>
   );
 }
-
-/** The rows of one bed. Its name is a heading over them or, with the room for it, stands at their left. */
-export const YearGroup = ({ name, children }: { name: string; children: ReactNode }) => (
-  <section className="border-t-(length:--stroke) border-rule pt-3 @min-[45rem]/year:grid @min-[45rem]/year:grid-cols-[7rem_minmax(0,1fr)] @min-[45rem]/year:pt-0">
-    <h2 className="mb-2 text-heading @min-[45rem]/year:mb-0 @min-[45rem]/year:pt-3 @min-[45rem]/year:pr-3 @min-[45rem]/year:text-body @min-[45rem]/year:font-semibold">
-      {name}
-    </h2>
-    <List label={name}>{children}</List>
-  </section>
-);
 
 /** What each look on a `YearTrack` stands for. */
 export function YearKey({
