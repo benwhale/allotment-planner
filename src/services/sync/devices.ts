@@ -10,7 +10,7 @@ import { type Lock, lockFor } from './lock';
 import { type Change, RemoteError, type RemoteProblem, remoteAt } from './remote';
 
 export type SyncProblem =
-  | RemoteProblem
+  | Exclude<RemoteProblem, 'not-there' | 'full'>
   | 'update-needed'
   /** The device that started it has not sent its plot yet. */
   | 'empty'
@@ -21,7 +21,11 @@ class EmptyError extends Error {
 }
 
 export function problemOf(error: unknown): SyncProblem {
-  if (error instanceof RemoteError) return error.problem;
+  if (error instanceof RemoteError) {
+    // Only photos have these.
+    const { problem } = error;
+    return problem === 'not-there' || problem === 'full' ? 'failed' : problem;
+  }
   if (error instanceof EmptyError) return 'empty';
   return error instanceof NewerVersionError ? 'update-needed' : 'failed';
 }

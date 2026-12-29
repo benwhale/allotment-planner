@@ -8,9 +8,11 @@ import { db, repo } from '@/db';
 import { syncedTables } from '@/db/sync';
 import { isDemoHost, isPreviewBuild } from '@/env';
 import { createDevice, problemOf, type SyncProblem } from './devices';
+import { createPhotoSync, type PhotoState } from './photos';
 
 export { readCode } from './code';
 export { problemOf, type SyncProblem } from './devices';
+export type { PhotoProblem } from './photos';
 
 /** A Pages project, because the address of a plain Worker has the name of the account in it. */
 const SERVICE = 'https://allotment-planner-sync.pages.dev';
@@ -27,10 +29,33 @@ export const useSyncState = create<SyncState>(() => ({ isBusy: false, problem: n
 
 const device = createDevice({ repo, url: SERVICE });
 
+export const usePhotoState = create<PhotoState>(() => ({ waiting: 0, problem: null }));
+const syncPhotos = createPhotoSync({ db, repo, url: SERVICE });
+
+let arePhotosOnTheirWay = false;
+let arePhotosAskedAgain = false;
+
+/** Not waited for, and with a lock of its own, so that the records go on meanwhile. */
+async function bringPhotos(): Promise<void> {
+  arePhotosAskedAgain = true;
+  if (arePhotosOnTheirWay) return;
+  arePhotosOnTheirWay = true;
+  try {
+    while (arePhotosAskedAgain) {
+      arePhotosAskedAgain = false;
+      await inTurn(() => syncPhotos((state) => usePhotoState.setState(state)), 'photos');
+    }
+  } catch (e) {
+    console.error(e);
+  } finally {
+    arePhotosOnTheirWay = false;
+  }
+}
+
 /** One at a time, in all windows of the app together. */
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
+function inTurn<T>(work: () => Promise<T>, what = 'sync'): Promise<T> {
   const locks = globalThis.navigator?.locks;
-  return locks ? (locks.request(`${db.name}-sync`, work) as Promise<T>) : work();
+  return locks ? (locks.request(`${db.name}-${what}`, work) as Promise<T>) : work();
 }
 
 let current: Promise<void> | undefined;
@@ -50,6 +75,7 @@ export function syncNow(): Promise<void> {
         if (!(await repo.getSetting('sync'))) return;
         await inTurn(device.sync);
         useSyncState.setState({ problem: null });
+        void bringPhotos();
       } catch (e) {
         const problem = problemOf(e);
         if (problem === 'failed') console.error(e);
@@ -80,6 +106,7 @@ export async function joinSync(code: string, signal: AbortSignal): Promise<boole
 export async function stopSync(where: 'here' | 'everywhere'): Promise<void> {
   await inTurn(where === 'here' ? device.leave : device.end);
   useSyncState.setState({ problem: null });
+  usePhotoState.setState({ waiting: 0, problem: null });
 }
 
 /** Long enough to take what is done in one go along in one go. */

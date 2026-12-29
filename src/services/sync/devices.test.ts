@@ -5,7 +5,7 @@ import { exportBackup, readBackup } from '@/db/export';
 import { recordTables } from '@/db/schema';
 import { aBed, aPlot, testDb } from '@/test/db';
 import { handle } from '../../../server/service';
-import { memoryDatabase } from '../../../server/sqlite';
+import { memoryBucket, memoryDatabase } from '../../../server/sqlite';
 import { newCode, readCode } from './code';
 import { createDevice, problemOf } from './devices';
 import { lockFor } from './lock';
@@ -13,7 +13,7 @@ import { lockFor } from './lock';
 const URL_ = 'https://sync.example';
 
 function aService() {
-  const env = { DB: memoryDatabase(), ORIGINS: '' };
+  const env = { DB: memoryDatabase(), PHOTOS: memoryBucket(), ORIGINS: '' };
   const sent: string[] = [];
   const line = { isUp: true, losesAnswer: false, beforeSending: async () => {} };
   const request: typeof fetch = async (input, init) => {

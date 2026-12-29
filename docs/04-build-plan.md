@@ -512,7 +512,7 @@ A fresh thread audits the whole app against 02 §6 and §7 (use the `design:acce
 - Nothing that leaves the device can be read without the pairing code, and the service refuses a device that does not have it.
 - The app works as before with no signal, and Settings says when it last synced and what is wrong if it could not.
 - What a merge set aside can be put back from Settings.
-- Photos follow as a step of their own.
+- Photos follow by themselves, and a fault with them never holds up the records.
 
 ## 4. Suggested thread allocation
 

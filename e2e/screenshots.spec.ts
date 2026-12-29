@@ -507,6 +507,8 @@ test.describe('pictures that are looked at here too', () => {
         .map((png) => `<img width="390" src="data:image/png;base64,${png.toString('base64')}">`)
         .join('')}</body>`,
     );
+    // Loaded is not yet decoded. Once, on a busy machine that skips the next line, all came out blank.
+    await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())));
     const path = `screenshots/plot-beside-concept`;
     await snap(page, { path: `${path}-${info.project.name}.png` });
     // On each picture by itself: WebKit draws nothing at all for a filter on so wide a page.

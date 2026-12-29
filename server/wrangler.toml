@@ -14,3 +14,8 @@ ORIGINS = "https://benwhale.github.io"
 binding = "DB"
 database_name = "allotment-planner-sync"
 database_id = "DATABASE_ID"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "allotment-planner-photos"
+jurisdiction = "eu"

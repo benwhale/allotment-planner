@@ -1,22 +1,22 @@
 import { useEffect, useState } from 'react';
-import { pictureOf, readPhoto } from '@/services/photos';
+import { useSetting } from '@/db';
+import { followPhoto, pictureOf } from '@/services/photos';
 import { Dialog } from '@/ui/Dialog';
 
 /** The address of a picture, for as long as it is shown. Null when the device does not have it. */
 function usePicture(source: string | ArrayBuffer): string | null | undefined {
   const [url, setUrl] = useState<string | null>();
   useEffect(() => {
-    let isGone = false;
     let made: string | undefined;
     const show = (blob: Blob | null) => {
-      if (isGone) return;
       made = blob ? URL.createObjectURL(blob) : undefined;
       setUrl(made ?? null);
     };
-    if (typeof source === 'string') void readPhoto(source).then(show, () => show(null));
+    let stop = () => {};
+    if (typeof source === 'string') stop = followPhoto(source, show);
     else show(pictureOf({ jpeg: source }));
     return () => {
-      isGone = true;
+      stop();
       if (made) URL.revokeObjectURL(made);
     };
   }, [source]);
@@ -63,6 +63,10 @@ export function Photos({ ids, about }: { ids: readonly string[]; about: string }
 
 function Large({ id, about }: { id: string; about: string }) {
   const url = usePicture(id);
+  const isPaired = Boolean(useSetting('sync'));
+  if (url === null && isPaired) {
+    return <p>This photo is not here yet. It comes once your other device has sent it.</p>;
+  }
   if (url === null) {
     return <p>This photo is not on this device. Load a file of photos in Settings to see it.</p>;
   }
