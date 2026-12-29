@@ -4,7 +4,6 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ShortSheet, type ShortSheetProps } from '../ui/BottomSheet';
 import { IconButton } from '../ui/Button';
 import { cn } from '../ui/cn';
-import { pageOf } from './scroll';
 import { useReportedHeight, useSheetFloor } from './sheet/height';
 import { noStrip, useShellStore } from './store';
 
@@ -13,27 +12,6 @@ export function useBack(otherwise: string): () => void {
   const navigate = useNavigate();
   const { key } = useLocation();
   return () => void (key === 'default' ? navigate(otherwise, { replace: true }) : navigate(-1));
-}
-
-/**
- * Starts a screen reader, and the Tab key, at the title of a page that has just come. The button that
- * led to it went with the page before, and nothing would tell that there is another. Whatever still
- * has the focus keeps it, such as a tab or a field that the page puts it in. A mode has its own way.
- */
-function useHeadingFocus() {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const { pathname, key } = useLocation();
-  const page = pageOf(pathname);
-  const shown = useRef<string>(undefined);
-  useEffect(() => {
-    // The app has just been opened, and starts at its beginning.
-    const isOpening = shown.current === undefined && key === 'default';
-    const isSame = shown.current === page;
-    shown.current = page;
-    if (isOpening || isSame || document.activeElement !== document.body) return;
-    heading.current?.focus({ preventScroll: true });
-  }, [page, key]);
-  return heading;
 }
 
 const titleBlock = 'min-w-0 flex-1';
@@ -85,7 +63,6 @@ export function Screen({
   useEffect(() => {
     document.title = `${title} · Allotment Planner`;
   }, [title]);
-  const heading = useHeadingFocus();
   return (
     <main
       data-fill={fill || undefined}
@@ -157,7 +134,7 @@ export function Screen({
               {/* On one line where a panel can take some of its width, or the map would lose height.
                   What is cut off at the end is not cut off at the foot, where a p or a y goes. */}
               <h1
-                ref={heading}
+                // For `useTitleFocus`.
                 tabIndex={-1}
                 className={cn(
                   'text-title outline-none',
@@ -222,7 +199,11 @@ function Foot({ children }: { children: ReactNode }) {
   return (
     <div
       ref={foot}
-      className="sticky bottom-(--chrome-bottom) z-10 -mx-4 mt-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3"
+      className={cn(
+        'sticky bottom-(--chrome-bottom) z-10 -mx-4 mt-4 border-t-(length:--stroke) border-rule bg-ground px-4 py-3',
+        // It is in sight already, although the page keeps what has the focus clear of it.
+        '[&_*]:scroll-mb-[calc(var(--strip)*-1-0.5rem)]',
+      )}
     >
       <div className="max-w-2xl">{children}</div>
     </div>

@@ -17,6 +17,7 @@ import { useShellStore } from './store';
 import { TabBar } from './TabBar';
 import { useSingleTaps } from './taps';
 import { useAppearance, useKeepAwake } from './theme';
+import { useTitleFocus } from './title-focus';
 import { useAppUpdates } from './update';
 
 const routes = collectRoutes();
@@ -78,7 +79,9 @@ function Shell() {
   const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
   const section = pathname.split('/')[1] ?? '';
 
-  useScrollPlace(pageOf(pathname));
+  const page = pageOf(pathname);
+  useScrollPlace(page);
+  useTitleFocus(page);
 
   return (
     <div
