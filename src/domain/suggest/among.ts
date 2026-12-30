@@ -3,7 +3,8 @@
  * pairs that are known to do well together, and only where neither is worse off for it.
  */
 import { FILLERS } from '../../data/tables/fillers';
-import { addDays, daysBetween } from '../dates';
+import type { Helping } from '../../data/tables/sharing';
+import { addDays, daysBetween, onYear, yearOf } from '../dates';
 import { planned } from '../grow-list/slot';
 import { usualRepeat } from '../grow-list/stand';
 import { editWindow, frostUnderCover, methodOf } from '../schedule';
@@ -55,6 +56,20 @@ export const isFiller = ({ item, crop }: Pick<Wanted, 'item' | 'crop'>): boolean
 
 export const canShare = (host: { crop: { id: string } }, guest: Pick<Wanted, 'crop'>): boolean =>
   goWellTogether(host.crop.id, guest.crop.id);
+
+/** Flowers that come after the harvest, or once the pest has settled in, are of no help. */
+export function isInTime(
+  { withinDays, flowersBy }: Helping,
+  { from, sowings }: Pick<Chance, 'from' | 'sowings'>,
+  /** Empty for a host that was always there. */
+  hostFrom: ISODate,
+): boolean {
+  const flowers = sowings[0]?.plan.firstHarvest?.from ?? from;
+  return (
+    (withinDays === undefined || hostFrom === '' || daysBetween(hostFrom, from) <= withinDays) &&
+    (flowersBy === undefined || flowers <= onYear(flowersBy, yearOf(from)))
+  );
+}
 
 export interface Ground {
   site: Pick<Site, 'bed' | 'ground' | 'areaM2'>;

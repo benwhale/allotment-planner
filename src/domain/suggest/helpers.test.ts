@@ -97,6 +97,21 @@ describe('flowers that help, as the year goes on', () => {
     expect(on('2027-06-20')).toBe(0);
   });
 
+  it('promise nothing from the list either, when they come too late', () => {
+    const said = (item: string, host: Planting, today: string) => {
+      const draft = drafted(inputFor(list(item), plot({ plantings: [host] }), { today }));
+      const flowers = placements(draft).find(({ crop }) => crop.id === item);
+      return flowers?.pros.some(({ kind }) => kind === 'text');
+    };
+    expect(said('borage', berries, '2027-03-01')).toBe(true);
+    expect(said('borage', berries, '2027-05-10')).toBe(false);
+    expect(said('borage', berries, '2027-06-10')).toBe(false);
+    const actual = { sowIndoors: '2027-03-20', plantOut: '2027-05-15' };
+    const tomatoes = planned('tomato', 'Bed 1', '2027-03-20', { actual });
+    expect(said('french-marigold', tomatoes, '2027-05-16')).toBe(true);
+    expect(said('french-marigold', tomatoes, '2027-06-28')).toBe(false);
+  });
+
   it('are offered again although nobody noted that those of last year are gone', () => {
     const old = planned('french-marigold', 'Bed 1', '2026-03-20', {
       seasonYear: 2026,

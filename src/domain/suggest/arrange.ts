@@ -20,7 +20,7 @@ import {
 import { canLiftAll } from '../schedule';
 import { areGoodNeighbours, guestsFor, neighbourWords } from '../sharing';
 import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
-import { canShare, type Shared } from './among';
+import { canShare, isInTime, type Shared } from './among';
 import { type Con, isAvoided, rotationTerms, sumOf, type Term } from './fits';
 import type { Knowledge } from './knowledge';
 import { cut, INSIDE, isWhole, maskFor, PARTS, type Part, partOf } from './parts';
@@ -183,10 +183,11 @@ export function createArranger(
       if (!shared) continue;
       const { chance } = shared;
       const partner = guestsFor(host.crop.id).find(({ cropId }) => cropId === cropAt(crop).id);
-      const why = partner?.why?.replace(/\.$/, '');
+      const isLate = partner?.helps && !isInTime(partner.helps, chance, host.from);
+      const why = isLate ? undefined : partner?.why?.replace(/\.$/, '');
       const reason: Reason | undefined =
         shared.reason ?? (why ? { kind: 'text', text: why } : undefined);
-      const worth = partner?.helps ? WEIGHTS.helps : WEIGHTS.among;
+      const worth = isLate ? 0 : partner?.helps ? WEIGHTS.helps : WEIGHTS.among;
       const stay = { from: chance.from, until: later(chance.until, restAfter(cropAt(crop))) };
       if (others.some((other) => other !== host && isTogether(other, stay))) continue;
       const terms: Term[] = [

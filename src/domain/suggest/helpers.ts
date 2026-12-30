@@ -2,17 +2,16 @@
  * A few plants that are there for the sake of a crop: French marigolds among the tomatoes, borage by
  * the strawberries. They need not be on the grow list, and nobody gets them without asking.
  */
-import type { Helping } from '../../data/tables/sharing';
-import { daysBetween, onYear, yearOf } from '../dates';
+import { yearOf } from '../dates';
 import { areaM2 } from '../geometry';
 import { plantedItems } from '../grow-list';
 import { setOut } from '../grow-list/plots';
 import { frostUnderCover, seasonYearOf } from '../schedule';
 import { fitOf, guestsFor, helpersFor, isStanding, isThereWith, standing } from '../sharing';
 import { usualLayout } from '../spacing';
-import type { Bed, Crop, GrowItem, ISODate, Planting, Variety } from '../types';
+import type { Bed, Crop, GrowItem, Planting, Variety } from '../types';
 import type { NewPlanting } from './accept';
-import { type Host, type Shared, shareWith } from './among';
+import { type Host, isInTime, type Shared, shareWith } from './among';
 import type { DraftInput } from './board';
 import type { Draft, Placement } from './draft';
 import { groundOf, type Place } from './parts';
@@ -107,7 +106,7 @@ function ideasFor(
         household: records.plot.household,
       },
     );
-    if (!shared || !isInTime(helps, shared.chance, host.from, season)) return [];
+    if (!shared || !isInTime(helps, shared.chance, host.from)) return [];
     const idea = { key: `${cropId} ${bed.id}`, bed, crop, host: host.crop, plants, why };
     if ('sowings' in host) {
       const { kept: _, ...place } = host.place;
@@ -127,20 +126,6 @@ function isWaiting(cropId: string, { items, records, season }: DraftInput): bool
       item.seasonYear === season &&
       !planted.has(item.id) &&
       (item.leftOut === season || item.place?.seasonYear !== season),
-  );
-}
-
-/** Flowers that come after the harvest, or once the pest has settled in, are of no help. */
-function isInTime(
-  { withinDays, flowersBy }: Helping,
-  { from, sowings }: Shared['chance'],
-  hostFrom: ISODate,
-  season: number,
-): boolean {
-  const flowers = sowings[0]?.plan.firstHarvest?.from ?? from;
-  return (
-    (withinDays === undefined || hostFrom === '' || daysBetween(hostFrom, from) <= withinDays) &&
-    (flowersBy === undefined || flowers <= onYear(flowersBy, season))
   );
 }
 
