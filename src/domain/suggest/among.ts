@@ -11,6 +11,8 @@ import {
   companyFor,
   fitOf,
   goWellTogether,
+  guestsFor,
+  helpersFor,
   isThereAmong,
   isWarning,
   type Joining,
@@ -40,6 +42,8 @@ export interface Shared {
   reason: Reason | undefined;
   region: Planting['region'];
   fit: Fit;
+  /** The plants that there should be. Null for what goes by the ground. */
+  asked: number | null;
 }
 
 /** Time to pull a row of radishes, or to cut a few leaves twice. With less, it is not worth sowing. */
@@ -77,7 +81,8 @@ export function shareWith(
   const among = [main] as const;
   const layout = usualLayout(crop);
   const joining: Joining = { growing: { crop, variety }, layout, frost, today };
-  const asked = plantsAsked(guest, household) ?? onItsOwn(guest, site, household);
+  const asked =
+    helping(guest, main, bed) ?? plantsAsked(guest, household) ?? onItsOwn(guest, site, household);
 
   const tryOn = (chance: Chance | null, isLast = false): Shared | null => {
     const [dated] = chance?.sowings ?? [];
@@ -110,6 +115,7 @@ export function shareWith(
       chance,
       reason: company.reasons[0],
       region: there.planting.region,
+      asked,
       fit: plantCount === undefined ? room : fitOf(there, bed, [...among, there]),
     };
   };
@@ -124,6 +130,13 @@ export function shareWith(
     if (found) return found;
   }
   return null;
+}
+
+/** A few, for flowers that are there to help and of which nobody has said how many. */
+function helping({ item, crop }: Wanted, main: Planted, bed: Site['bed']): number | undefined {
+  const partner = guestsFor(main.ctx.crop.id).find(({ cropId }) => cropId === crop.id);
+  if (!partner?.helps || item.plants !== undefined || item.amount !== undefined) return undefined;
+  return helpersFor(partner, main.planting.plantCount ?? fitOf(main, bed, []).count);
 }
 
 /** As many as it would have on ground of its own, for a crop that goes by the ground. */

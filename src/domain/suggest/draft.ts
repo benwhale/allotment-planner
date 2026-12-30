@@ -255,7 +255,7 @@ function placementOf(
     place: { ...wish.item.place, seasonYear: board.season, bedId: site.bed.id, ...part },
     method,
     sowings: sowings.map((dated, i) => ({ ...dated, ...(plots[i] as Plot) })),
-    asked: each === null ? null : each * sowings.length,
+    asked: among ? among.asked : each === null ? null : each * sowings.length,
     from,
     until: outBy ?? until,
     harvest: harvestOf(sowings, outBy ?? until),

@@ -2,13 +2,15 @@
  * A few plants that are there for the sake of a crop: French marigolds among the tomatoes, borage by
  * the strawberries. They need not be on the grow list, and nobody gets them without asking.
  */
-import { yearOf } from '../dates';
+import type { Helping } from '../../data/tables/sharing';
+import { daysBetween, onYear, yearOf } from '../dates';
 import { areaM2 } from '../geometry';
+import { plantedItems } from '../grow-list';
 import { setOut } from '../grow-list/plots';
 import { frostUnderCover, seasonYearOf } from '../schedule';
 import { fitOf, guestsFor, helpersFor, isStanding, isThereWith, standing } from '../sharing';
 import { usualLayout } from '../spacing';
-import type { Bed, Crop, GrowItem, Planting, Variety } from '../types';
+import type { Bed, Crop, GrowItem, ISODate, Planting, Variety } from '../types';
 import type { NewPlanting } from './accept';
 import { type Host, type Shared, shareWith } from './among';
 import type { DraftInput } from './board';
@@ -39,9 +41,11 @@ export function helperIdeas(
   { beds: drafted }: Pick<Draft, 'beds'>,
 ): HelperIdea[] {
   const { records, season } = input;
+  const summer = summerOf(season);
   return records.beds.flatMap((bed) => {
     const placements = drafted.find((one) => one.bed.id === bed.id)?.placements ?? [];
-    const planted = plantedIn(bed, input);
+    // Nobody has to note that last year's flowers are gone.
+    const planted = plantedIn(bed, input).filter((one) => isThereWith(one, summer));
     const there = new Set([...placements, ...planted].map(({ crop }) => crop.id));
     // What has company already has no room for more, and what is company itself takes none.
     const isTaken = (one: Placement | Planted) =>
@@ -51,7 +55,7 @@ export function helperIdeas(
           placements.some(({ among }) => among?.plantingId === one.row.id) ||
           planted.some(({ row }) => row.hostId === one.row.id);
     const ideas = [...placements, ...planted]
-      .filter((one) => !isTaken(one) && isThereWith(one, summerOf(season)))
+      .filter((one) => !isTaken(one) && isThereWith(one, summer))
       .flatMap((one) => ideasFor(one, bed, there, input));
     // The same help once for each bed.
     return ideas.filter((one, n) => ideas.findIndex(({ key }) => key === one.key) === n);
@@ -87,7 +91,7 @@ function ideasFor(
   const { records, season, frost, today } = input;
   return guestsFor(host.crop.id).flatMap(({ cropId, helps, why }): HelperIdea[] => {
     const crop = records.crop(cropId);
-    if (!why || !crop || there.has(cropId)) return [];
+    if (!helps || !why || !crop || there.has(cropId) || isWaiting(cropId, input)) return [];
     const plants = helpersFor({ helps }, plantsIn(host, bed, input));
     const ground = plants && groundOf(bed);
     if (!ground) return [];
@@ -103,7 +107,7 @@ function ideasFor(
         household: records.plot.household,
       },
     );
-    if (!shared) return [];
+    if (!shared || !isInTime(helps, shared.chance, host.from, season)) return [];
     const idea = { key: `${cropId} ${bed.id}`, bed, crop, host: host.crop, plants, why };
     if ('sowings' in host) {
       const { kept: _, ...place } = host.place;
@@ -112,6 +116,32 @@ function ideasFor(
     const planting = plantingFrom(shared, crop, host);
     return planting ? [{ ...idea, planting }] : [];
   });
+}
+
+/** It is on the list without a place, or was left out, which is for its owner to change there. */
+function isWaiting(cropId: string, { items, records, season }: DraftInput): boolean {
+  const planted = plantedItems(records.plantings);
+  return items.some(
+    (item) =>
+      item.cropId === cropId &&
+      item.seasonYear === season &&
+      !planted.has(item.id) &&
+      (item.leftOut === season || item.place?.seasonYear !== season),
+  );
+}
+
+/** Flowers that come after the harvest, or once the pest has settled in, are of no help. */
+function isInTime(
+  { withinDays, flowersBy }: Helping,
+  { from, sowings }: Shared['chance'],
+  hostFrom: ISODate,
+  season: number,
+): boolean {
+  const flowers = sowings[0]?.plan.firstHarvest?.from ?? from;
+  return (
+    (withinDays === undefined || hostFrom === '' || daysBetween(hostFrom, from) <= withinDays) &&
+    (flowersBy === undefined || flowers <= onYear(flowersBy, season))
+  );
 }
 
 const blank: Pick<GrowItem, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'rev'> = {

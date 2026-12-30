@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { drafted, inputFor, list, placements, planned, planting, plot } from '../../test/drafting';
+import {
+  drafted,
+  inputFor,
+  list,
+  placements,
+  planned,
+  planting,
+  plot,
+  proposed,
+  starterPlot,
+} from '../../test/drafting';
 import { testBed } from '../../test/growing';
 import type { GrowItem, Planting } from '../types';
 import { type HelperIdea, helperIdeas } from '.';
@@ -67,6 +77,59 @@ describe('flowers that help a crop', () => {
     expect(ideas([], oneBed([grown]), { today: '2027-09-20' })).toEqual([]);
     expect(said(ideas(list('runner-bean', 'carrot', 'winter-cabbage')))).toEqual([]);
   });
+});
+
+describe('flowers that help, as the year goes on', () => {
+  const berries = planting('strawberry', 'Bed 1', { actual: { plantOut: '2024-09-01' } });
+
+  it('are not promised to strawberries that have flowered by then', () => {
+    const on = (today: string) => said(ideas([], oneBed([berries]), { today })).length;
+    expect(['2026-12-25', '2027-03-20'].map(on)).toEqual([1, 1]);
+    expect(['2027-05-10', '2027-05-25', '2027-06-10', '2027-07-05'].map(on)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('are not offered once the whitefly has had weeks to settle in', () => {
+    const actual = { sowIndoors: '2027-03-01', plantOut: '2027-05-01' };
+    const tomatoes = planned('tomato-greenhouse', 'Bed 1', '2027-03-01', { actual });
+    const on = (today: string) =>
+      ideas([], oneBed([tomatoes], { cover: 'greenhouse' }), { today }).length;
+    expect(on('2027-05-02')).toBe(1);
+    expect(on('2027-06-20')).toBe(0);
+  });
+
+  it('are offered again although nobody noted that those of last year are gone', () => {
+    const old = planned('french-marigold', 'Bed 1', '2026-03-20', {
+      seasonYear: 2026,
+      plan: { clear: { from: '2026-10-01', to: '2026-10-22' } },
+      actual: { plantOut: '2026-06-01' },
+    });
+    expect(ideas(list('tomato'), oneBed([old]))).toHaveLength(1);
+  });
+
+  it('are not offered to whoever left them out', () => {
+    const items = list('tomato', ['french-marigold', { leftOut: 2027 }]);
+    expect(ideas(items)).toEqual([]);
+  });
+
+  it.each([{}, { plants: 1 }, { plants: 3 }, { plants: 8 }])(
+    'stay with their crop on a real plot, whatever another bed has to offer: %o',
+    (over) => {
+      for (const records of [plot(), starterPlot()]) {
+        const items = list('tomato', ['french-marigold', over]);
+        for (const options of [undefined, { isAnother: true }]) {
+          const all = placements(
+            drafted(inputFor(proposed(inputFor(items, records)), records), options),
+          );
+          const flowers = all.find(({ crop }) => crop.id === 'french-marigold');
+          expect(flowers?.among?.crop.id).toBe('tomato');
+          // A few of them, unless somebody wants more.
+          const count = flowers?.sowings[0]?.fit.count;
+          expect(count).toBe(over.plants ?? 2);
+          expect(flowers?.asked).toBe(count);
+        }
+      }
+    },
+  );
 });
 
 describe('good neighbours', () => {

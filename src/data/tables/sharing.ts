@@ -1,11 +1,16 @@
 /** Crops that are known to do well on the same ground, each pairing with where that is from. */
 
+import type { MonthDay } from '../../domain/types';
+
 /** How many go in to help. No trial has settled that, so these are our own, and on the low side. */
 export interface Helping {
   /** One of them for so many plants of the main crop. */
   onePer: number;
   least: number;
   most: number;
+  /** They have to go in this soon after the main crop, or by this day be in flower, to be of help. */
+  withinDays?: number;
+  flowersBy?: MonthDay;
 }
 
 export interface GoodTogether {
@@ -85,7 +90,7 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     how: 'season',
     source: 'https://www.rhs.org.uk/advice/grow-your-own/features/companion-planting',
     why: 'Their smell may help to keep whitefly and aphids away.',
-    helps: { onePer: 3, least: 2, most: 4 },
+    helps: { onePer: 3, least: 2, most: 4, withinDays: 28 },
   },
   {
     // This only works from the start of the season.
@@ -94,7 +99,7 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     how: 'season',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6396911/',
     why: 'Their smell helps to keep whitefly away.',
-    helps: { onePer: 3, least: 2, most: 4 },
+    helps: { onePer: 3, least: 2, most: 4, withinDays: 28 },
   },
   {
     // Tried in British gardens and allotments: about a third more fruit, by number and by weight.
@@ -102,8 +107,8 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     guests: ['borage'],
     how: 'season',
     source: 'https://doi.org/10.1111/een.12880',
-    why: 'It brings in insects that pollinate them, for more and better fruit.',
-    helps: { onePer: 10, least: 1, most: 3 },
+    why: 'In flower with them, it brings in insects for more and better fruit.',
+    helps: { onePer: 10, least: 1, most: 3, flowersBy: '06-10' },
   },
 ];
 
