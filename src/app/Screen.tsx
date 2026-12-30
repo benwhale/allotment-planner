@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ShortSheet, type ShortSheetProps } from '../ui/BottomSheet';
 import { IconButton } from '../ui/Button';
 import { cn } from '../ui/cn';
+import { useIsInColumn } from './BesidePlot';
+import { StandingPanel } from './StandingPanel';
 import { useReportedHeight, useSheetFloor } from './sheet/height';
 import { noStrip, useShellStore } from './store';
 
@@ -18,22 +20,7 @@ const titleBlock = 'min-w-0 flex-1';
 /** Its first line is level with the buttons, which are 48 px high. */
 const levelBlock = cn(titleBlock, 'pt-1.5');
 
-/**
- * The frame of a screen: a title, the settings cog, and room for the tab bar. While a `<Mode>` is
- * on, its title bar belongs to the mode.
- */
-export function Screen({
-  title,
-  subtitle,
-  aside,
-  back,
-  fill,
-  wide = false,
-  strip,
-  hidesStrip = false,
-  foot,
-  children,
-}: {
+interface ScreenProps {
   title: string;
   subtitle?: ReactNode;
   /** Small controls beside the cog. */
@@ -55,13 +42,78 @@ export function Screen({
   /** What a page that scrolls ends in, always in sight above the tabs. Messages keep clear of it. */
   foot?: ReactNode;
   children: ReactNode;
-}) {
+}
+
+/**
+ * The frame of a screen: a title, the settings cog, and room for the tab bar. While a `<Mode>` is
+ * on, its title bar belongs to the mode. Beside the plot on a computer it is a panel.
+ */
+export const Screen = (props: ScreenProps) =>
+  useIsInColumn() ? <PanelPage {...props} /> : <Page {...props} />;
+
+/** What was pressed in the panel that always stands there, for the way back to it. */
+let opener: HTMLElement | null = null;
+
+function PanelPage({ title, subtitle, aside, back, foot, children }: ScreenProps) {
+  const goBack = useBack(back ?? '/plot');
+  useEffect(() => {
+    // The plot is still there, and does not say its name again when this goes.
+    const before = document.title;
+    document.title = titleOf(title);
+    return () => {
+      document.title = before;
+    };
+  }, [title]);
+  useLayoutEffect(() => {
+    // It is covered now but still there, and would keep the focus from the title of this page.
+    const { activeElement } = document;
+    if (activeElement instanceof HTMLElement && activeElement.closest('[data-standing-panel]')) {
+      opener = activeElement;
+      activeElement.blur();
+    }
+    return () => {
+      // Once that is in sight again. It can't take the focus while another page covers it.
+      requestAnimationFrame(() => {
+        const { activeElement, body } = document;
+        if (activeElement === body || activeElement?.matches('main h1'))
+          opener?.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+  return (
+    <StandingPanel
+      isPage
+      title={title}
+      subtitle={subtitle}
+      lead={<IconButton icon={ArrowLeft} label="Back" className="-ml-3" onClick={goBack} />}
+      aside={aside}
+      foot={foot}
+    >
+      {children}
+    </StandingPanel>
+  );
+}
+
+const titleOf = (title: string) => `${title} · Allotment Planner`;
+
+function Page({
+  title,
+  subtitle,
+  aside,
+  back,
+  fill,
+  wide = false,
+  strip,
+  hidesStrip = false,
+  foot,
+  children,
+}: ScreenProps) {
   const goBack = useBack(back ?? '/');
   const mode = useShellStore((s) => s.mode);
   const setModeAside = useShellStore((s) => s.setModeAside);
   const hasStrip = Boolean(strip);
   useEffect(() => {
-    document.title = `${title} · Allotment Planner`;
+    document.title = titleOf(title);
   }, [title]);
   return (
     <main

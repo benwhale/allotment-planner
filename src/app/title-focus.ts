@@ -13,7 +13,10 @@ function goToTitle(): () => void {
   const look = () => {
     const { activeElement, body } = document;
     if (activeElement && activeElement !== body && !isInDialog(activeElement)) return;
-    const title = document.querySelector<HTMLElement>('main h1[tabindex]');
+    // The plot stays there beside a page in its column, so that page comes first.
+    const title =
+      document.querySelector<HTMLElement>('[data-panel-page] h2[tabindex]') ??
+      document.querySelector<HTMLElement>('main h1[tabindex]');
     if (title && activeElement === body) title.focus({ preventScroll: true });
     else if (performance.now() < until) frame = requestAnimationFrame(look);
   };

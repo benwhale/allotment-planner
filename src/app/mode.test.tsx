@@ -34,7 +34,7 @@ function Plot({ isInTitle = false }: { isInTitle?: boolean }) {
           </Mode>
         )}
       </Screen>
-      <TabBar />
+      <TabBar hasPlot={false} />
     </>
   );
 }

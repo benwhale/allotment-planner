@@ -6,7 +6,9 @@ const computer = { width: 1280, height: 720 };
 const sizes = [computer, { width: 1920, height: 1080 }];
 
 const today = (page: Page) => page.getByRole('complementary', { name: 'Today' });
-const bed = (page: Page) => page.getByRole('button', { name: /^Bed 5\b/ });
+/** On the map. A list beside it can name the bed as well. */
+const bed = (page: Page) =>
+  page.getByRole('group', { name: /^Map of/ }).getByRole('button', { name: /^Bed 5\b/ });
 const placeOf = async (thing: Locator) => {
   const box = await thing.boundingBox();
   if (!box) throw new Error('It is not on the screen');
@@ -52,7 +54,7 @@ test('Today stands beside the plot, and a bed takes its place without moving the
   expect(await placeOf(bed(page))).toEqual(place);
 
   await today(page).getByRole('button', { name: 'Log something you’ve done' }).click();
-  await expect(heading(page, 'What did you do?')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'What did you do?' })).toBeVisible();
 });
 
 test('what a mode works with takes the place of Today, and the plot keeps its size and place', async ({
@@ -190,6 +192,46 @@ test('a tool that a form has on leaves the map where it is', async ({ page }) =>
   await expect(page.getByTestId('planting-space')).toBeAttached();
   await expect(page.locator('[data-standing-panel]')).toBeAttached();
   expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+});
+
+test('what opens from Today opens in its place, and Back finds it as it was', async ({ page }) => {
+  await page.goto('./#/plot');
+  const zoom = await mapAtRest(page);
+  const place = await placeOf(bed(page));
+  const stays = async () => {
+    expect(await mapAtRest(page)).toBeCloseTo(zoom, 6);
+    expect(await placeOf(bed(page))).toEqual(place);
+    await expect(tab(page, 'Plot')).toBeVisible();
+  };
+  const back = page.getByRole('button', { name: 'Back' });
+  const row = today(page).getByRole('button', { name: /^No hurry/ });
+  await row.click();
+  await expect(page.getByRole('complementary', { name: 'No hurry' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No hurry' })).toBeFocused();
+  await expect(today(page)).toBeHidden();
+  await stays();
+  await back.click();
+  await expect(row).toBeInViewport();
+  await expect(row).toBeFocused();
+
+  await today(page).getByRole('button', { name: 'Log something you’ve done' }).click();
+  await page.getByRole('button', { name: 'Watered' }).click();
+  const where = page.getByRole('complementary', { name: 'Watered' });
+  await stays();
+  // A bed can be opened on the plot meanwhile.
+  await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
+  await expect(page.getByRole('complementary', { name: 'Bed 5' })).toBeVisible();
+  await page.goBack();
+  await where.getByRole('button', { name: /^Bed 5/ }).click();
+  await expect(today(page)).toBeVisible();
+  await stays();
+
+  // From another tab it is a page of its own, and the plot does not jump in.
+  await tab(page, 'Journal').click();
+  await expect(heading(page, 'Journal')).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: /^Log/ }).first().click();
+  await expect(heading(page, 'What did you do?')).toBeVisible();
+  await expect(page.getByRole('group', { name: /^Map of/ })).toHaveCount(0);
 });
 
 test('a window that gets narrower has Today on its own tab again', async ({ page }) => {
