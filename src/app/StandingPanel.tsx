@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-const place = 'fixed inset-y-0 right-0 w-(--panel-width) border-l-(length:--stroke) border-rule';
+export const standingPlace =
+  'fixed inset-y-0 right-0 w-(--panel-width) border-l-(length:--stroke) border-rule';
 
 /**
  * Keeps the right side of the map free on a computer, whatever stands there: Today, what a mode has
  * to offer, or a sheet over either. The map is as wide with all of them, so it never moves for one.
  */
 export const StandingColumn = () => (
-  <div aria-hidden data-standing-column className={`${place} bg-surface`} />
+  <div aria-hidden data-standing-column className={`${standingPlace} bg-surface`} />
 );
 
 /**
@@ -32,7 +33,7 @@ export function StandingPanel({
     <aside
       data-standing-panel
       aria-label={title}
-      className={`${place} z-20 flex flex-col bg-surface`}
+      className={`${standingPlace} z-20 flex flex-col bg-surface`}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-3.5 pb-8 *:shrink-0">
         <header>

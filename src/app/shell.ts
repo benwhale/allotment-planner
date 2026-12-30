@@ -14,6 +14,7 @@ import { extensions } from './registry';
 import { useSheetNavigation } from './sheet/navigation';
 import { type Strip, useShellStore } from './store';
 
+export { useIsFormBeside } from './BesidePlot';
 export { ErrorBoundary } from './ErrorBoundary';
 export { Mode, ModeButton, ModeSheet } from './Mode';
 export { useBackFirst, useUndoKeys } from './mode-keys';

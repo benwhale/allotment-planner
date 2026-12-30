@@ -1,10 +1,12 @@
 import { FlaskConical } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { HashRouter, Route, Routes, useLocation } from 'react-router';
+import { HashRouter, matchPath, Route, Routes, useLocation } from 'react-router';
 import { isDemoHost } from '../env';
 import { Loading } from '../ui/EmptyState';
 import { Notice } from '../ui/Notice';
+import { COMPUTER, useScreen } from '../ui/screen';
 import { showToast, Toaster } from '../ui/Toast';
+import { BesidePlot, plotOf, useHasPlot } from './BesidePlot';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
 import { Home } from './Home';
 import { collectRoutes, extensions } from './registry';
@@ -21,6 +23,7 @@ import { useTitleFocus } from './title-focus';
 import { useAppUpdates } from './update';
 
 const routes = collectRoutes();
+const Plot = plotOf(routes);
 
 let started: Promise<void> | undefined;
 
@@ -79,8 +82,13 @@ function Shell() {
   const hasBar = useShellStore((s) => !s.tabBarHidden || s.mode !== null);
   const section = pathname.split('/')[1] ?? '';
 
+  const isComputer = useScreen(COMPUTER);
+  const route = routes.find(({ path }) => matchPath(path, pathname));
+  const hasPlot = useHasPlot(route, isComputer);
+
   const page = pageOf(pathname);
-  useScrollPlace(page);
+  // With a page beside the plot, what scrolls in the window is the plot as a list.
+  useScrollPlace(hasPlot ? pageOf('/plot') : page);
   useTitleFocus(page);
 
   return (
@@ -98,13 +106,17 @@ function Shell() {
       <ErrorBoundary resetKey={section}>
         <Routes>
           <Route index element={<Home />} />
-          {routes.map(({ path, Component }) => (
-            <Route key={path} path={path} element={<Component />} />
+          {routes.map((one) => (
+            <Route
+              key={one.path}
+              path={one.path}
+              element={<BesidePlot route={one} Plot={Plot} hasPlot={hasPlot} />}
+            />
           ))}
           <Route path="*" element={<Home />} />
         </Routes>
       </ErrorBoundary>
-      <TabBar />
+      <TabBar hasPlot={hasPlot} />
       <ObjectSheet />
       <SheetLift />
       <QuickActions />

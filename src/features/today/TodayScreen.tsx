@@ -88,7 +88,7 @@ function TodayList() {
 export function LaterScreen() {
   const cards = useExtensions('todayCards');
   return (
-    <Screen title={LATER_TITLE} subtitle="None of this is ever late." back="/today">
+    <Screen title={LATER_TITLE} back="/today">
       <Day>
         <div className="peer flex flex-col gap-4 empty:hidden">
           <Cards cards={cards.filter(({ Line }) => Line)} />

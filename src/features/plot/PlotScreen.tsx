@@ -17,6 +17,7 @@ import {
   StandingColumn,
   useExtensions,
   useIsComputer,
+  useIsFormBeside,
   useOpenAction,
   usePlotSheet,
   useSheet,
@@ -174,7 +175,8 @@ function PlotMapView({
   const toolOn = tools.find(({ id }) => id === toolId);
   const hasRoomToCheck = !isInOtherMode && (!toolOn || toolOn.mode === 'date');
   // Another day would take the form away that is open beside the map, with what is typed in it.
-  const hidesStrip = useOpenAction() !== null || isInOtherMode;
+  const isFormBeside = useIsFormBeside();
+  const hidesStrip = useOpenAction() !== null || isFormBeside || isInOtherMode;
 
   return (
     <Screen

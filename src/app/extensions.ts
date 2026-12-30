@@ -30,6 +30,13 @@ export type { MapLayer, MapSource, MapTarget, MapTool };
 export interface AppRoute {
   path: string;
   Component: ComponentType;
+  /**
+   * On a computer the plot stays where it is, and the page stands in the column beside it: always, or
+   * only when it is opened from there. For a page that is one narrow column by itself.
+   */
+  besidePlot?: 'always' | 'from-there';
+  /** Something is typed or chosen there, so the plot beside it doesn't offer another day meanwhile. */
+  hasForm?: boolean;
 }
 
 interface Ordered {

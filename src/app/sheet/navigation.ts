@@ -47,6 +47,9 @@ interface Entry {
   toolOnPlot?: boolean;
 }
 
+/** A page in the column beside the plot is as good as the plot: closing a sheet goes back to it. */
+const isBesidePlot = () => document.querySelector('[data-panel-page]') !== null;
+
 /** The entry of the history that the browser is at. */
 function whereNow() {
   const { pathname = '/', search } = parsePath(window.location.hash.slice(1));
@@ -66,7 +69,7 @@ function whereNow() {
     sheet: about && sheetPath(about),
     action: params.get('do'),
     depth: about ? (entry?.depth ?? 1) : 0,
-    onPlot: about ? (entry?.onPlot ?? false) : isPlot,
+    onPlot: about ? (entry?.onPlot ?? false) : isPlot || isBesidePlot(),
     toolOnPlot: entry?.toolOnPlot ?? false,
   };
 }

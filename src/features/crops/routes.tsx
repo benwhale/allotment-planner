@@ -15,5 +15,5 @@ export const routes: AppRoute[] = [
   { path: '/crops/new', Component: NewCropPage },
   { path: '/crops/:id', Component: CropPage },
   { path: '/crops/:id/edit', Component: EditCropPage },
-  { path: '/problems/:id', Component: ProblemPage },
+  { path: '/problems/:id', Component: ProblemPage, besidePlot: 'from-there' },
 ];

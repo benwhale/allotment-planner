@@ -6,6 +6,6 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 export const routes: AppRoute[] = [
   { path: '/welcome', Component: WelcomeScreen },
   { path: '/welcome/:step', Component: WelcomeScreen },
-  { path: '/install', Component: InstallScreen },
-  { path: '/soil', Component: SoilScreen },
+  { path: '/install', Component: InstallScreen, besidePlot: 'from-there' },
+  { path: '/soil', Component: SoilScreen, besidePlot: 'from-there' },
 ];
