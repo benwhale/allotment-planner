@@ -17,6 +17,8 @@ blackberry                 plants             1 Oct to 30 Apr'28                
 blackcurrant               bare-root          1 Nov to 15 Mar'28                           1 Jul'29 to 10 Aug'29
 blackcurrant               plants             1 Oct to 30 Apr'28                           1 Jul'29 to 10 Aug'29
 blueberry                  plants             1 Oct to 15 Apr'28                           10 Jul'28 to 15 Sep'28
+borage                     indoor-sow         6 Mar to 17 Apr      10 Apr to 22 May        1 May to 25 Sep
+borage                     direct-sow         20 Mar to 12 Jun                             14 May to 19 Nov
 broad-bean                 direct-sow         3 Mar to 5 May                               1 Jun to 15 Sep
 broad-bean                 indoor-sow         13 Feb to 20 Mar     20 Mar to 24 Apr        3 Jun to 23 Aug
 broad-bean                 autumn-direct-sow  29 Oct to 19 Nov                             6 May'28 to 17 Jul'28
@@ -732,6 +734,9 @@ blackberry                 bare-root          Cut new plants to 25 cm           
 blackberry                 plants             Cut new plants to 25 cm                1 Oct to 30 Apr'28
 blackcurrant               bare-root          Cut new bushes right down              1 Nov to 15 Mar'28
 blackcurrant               plants             Cut new bushes right down              1 Oct to 30 Apr'28
+borage                     indoor-sow         Take off dead flowers                  22 May to 23 Jul
+borage                     direct-sow         Thin the seedlings                     19 Apr to 12 Jul
+borage                     direct-sow         Take off dead flowers                  4 Jun to 16 Sep
 broad-bean                 direct-sow         Stake and string the rows              17 Apr to 11 Jul
 broad-bean                 direct-sow         Pinch out the tips                     12 May to 5 Aug
 broad-bean                 indoor-sow         Stake and string the rows              19 Apr to 18 Jun

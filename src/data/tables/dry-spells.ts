@@ -125,7 +125,7 @@ const HARDY: readonly {
     except: { from: 'full-flower' },
   },
   { crops: ['oregano', 'rosemary', 'sage', 'thyme'] },
-  { crops: ['calendula', 'cornflower', 'cosmos', 'french-marigold', 'nasturtium'] },
+  { crops: ['borage', 'calendula', 'cornflower', 'cosmos', 'french-marigold', 'nasturtium'] },
   {
     crops: [
       'buckwheat',

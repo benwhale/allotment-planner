@@ -9,6 +9,7 @@ export default {
     'apple',
     'blackcurrant',
     'blueberry',
+    'borage',
     'brussels-sprouts',
     'calendula',
     'cornflower',

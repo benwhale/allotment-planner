@@ -12,6 +12,7 @@ import { Split } from '@/ui/Split';
 import { BedMonths, OpenBed, useDayIn, useZoom, ZoomChoice } from './beds/BedMonths';
 import { DraftPicture } from './draft/DraftPicture';
 import { type Drafted, useDraft } from './draft/data';
+import { HelpersCard } from './draft/Helpers';
 import { PLOT, pathToChoose, pathToDraft, pathToDrafted, pathToSketch } from './draft/paths';
 import { type TimelineInput, timelineOf, yearsOf } from './timeline/model';
 import { CropsOfYear, useTimelineInput } from './timeline/TimelineView';
@@ -75,6 +76,7 @@ export function YearView() {
           ) : (
             <Loading label="Drawing the year" />
           )}
+          {drafted && <HelpersCard drafted={drafted} />}
           {!isComputer && links}
         </>
       }

@@ -18,6 +18,7 @@ export { type BedSuggestion, type SuggestInput, suggestForBed } from './for-bed'
 export type { Gap } from './free';
 export { packetTo } from './from-box';
 export { type FilledGap, gaps, spareGround, spareIn } from './gaps';
+export { type HelperIdea, helperIdeas } from './helpers';
 export type { Judgement } from './judge';
 export type { Move } from './moves';
 export { PARTS, type Place, regionOf } from './parts';

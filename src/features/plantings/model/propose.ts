@@ -51,6 +51,8 @@ import {
   companyFor,
   fitOf,
   groundAmong,
+  guestsFor,
+  helpersFor,
   hostIdOf,
   type Joining,
   methodAmong,
@@ -201,7 +203,7 @@ export function usualWish(
 ): Wish {
   const layout = usualLayout(growing.crop);
   // Among others there is only as much room as they leave.
-  const amount = among ? { share: 1 } : usualAmount(growing.crop);
+  const amount = among ? amountAmong(among, growing.crop) : usualAmount(growing.crop);
   if (started) return { method: startedMethod(growing, started, frost), layout, amount };
   if (start) return { method: methodFor(growing, daysFor(start, today), frost), layout, amount };
   if (among) {
@@ -211,6 +213,13 @@ export function usualWish(
   // As the grow list has it. Beans that are meant for autumn can be sown in spring to be in time.
   const next = outlookFor(growing, { methodId: method?.id, seasonYear: season }, frost, today);
   return { method: next.method, notBefore: next.start.from, layout, amount };
+}
+
+/** All that there is room for, or a few of what is there for the sake of the main crop. */
+function amountAmong([{ crop, row }]: Among, guest: Crop): Amount {
+  const partner = guestsFor(crop.id).find(({ cropId }) => cropId === guest.id);
+  const plants = partner && helpersFor(partner, row.plantCount);
+  return plants === undefined ? { share: 1 } : { plants };
 }
 
 // ── What is growing already ──────────────────────────────────────────────────

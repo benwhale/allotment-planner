@@ -11,6 +11,7 @@ import { BedReasons } from '@/ui/BedReasons';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import type { Drafted } from '../draft/data';
+import { Helpers } from '../draft/Helpers';
 import { pathToBed, pathToPlanting } from '../draft/paths';
 import { gapWords, placeWords, reasonsOf } from '../draft/words';
 import type { BedYear } from './model';
@@ -95,6 +96,7 @@ function About({
       ) : (
         <p>{isOver ? `Nothing is on record for ${year}.` : `Nothing is planned for ${year}.`}</p>
       )}
+      {drafted && bed && <Helpers drafted={drafted} bedId={bed.id} />}
       {gaps.map((gap) => (
         <p key={gap.from}>{gapWords(gap, today, true)}.</p>
       ))}

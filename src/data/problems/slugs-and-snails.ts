@@ -12,6 +12,7 @@ export default {
     'asparagus',
     'aubergine',
     'basil',
+    'borage',
     'calendula',
     'chard',
     'chicory',

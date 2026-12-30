@@ -3,7 +3,8 @@
  * pairs that are known to do well together, and only where neither is worse off for it.
  */
 import { FILLERS } from '../../data/tables/fillers';
-import { addDays, daysBetween } from '../dates';
+import type { Helping } from '../../data/tables/sharing';
+import { addDays, daysBetween, onYear, yearOf } from '../dates';
 import { planned } from '../grow-list/slot';
 import { usualRepeat } from '../grow-list/stand';
 import { editWindow, frostUnderCover, methodOf } from '../schedule';
@@ -11,6 +12,8 @@ import {
   companyFor,
   fitOf,
   goWellTogether,
+  guestsFor,
+  helpersFor,
   isThereAmong,
   isWarning,
   type Joining,
@@ -29,7 +32,9 @@ import { isShort, plantsAsked, plotsFor, sizeIn } from './sizes';
 import type { Chance, Timing, Wanted } from './timing';
 
 /** The main crop of some ground: one that is there already, or one of the draft. */
-export type Host = Standing | (Wanted & { chance: Chance; part: Part });
+export type Host =
+  | Pick<Standing, 'row' | 'crop' | 'variety'>
+  | (Wanted & { chance: Pick<Chance, 'method' | 'sowings'>; part: Part });
 
 /** A crop among another one. */
 export interface Shared {
@@ -38,6 +43,8 @@ export interface Shared {
   reason: Reason | undefined;
   region: Planting['region'];
   fit: Fit;
+  /** The plants that there should be. Null for what goes by the ground. */
+  asked: number | null;
 }
 
 /** Time to pull a row of radishes, or to cut a few leaves twice. With less, it is not worth sowing. */
@@ -49,6 +56,20 @@ export const isFiller = ({ item, crop }: Pick<Wanted, 'item' | 'crop'>): boolean
 
 export const canShare = (host: { crop: { id: string } }, guest: Pick<Wanted, 'crop'>): boolean =>
   goWellTogether(host.crop.id, guest.crop.id);
+
+/** Flowers that come after the harvest, or once the pest has settled in, are of no help. */
+export function isInTime(
+  { withinDays, flowersBy }: Helping,
+  { from, sowings }: Pick<Chance, 'from' | 'sowings'>,
+  /** Empty for a host that was always there. */
+  hostFrom: ISODate,
+): boolean {
+  const flowers = sowings[0]?.plan.firstHarvest?.from ?? from;
+  return (
+    (withinDays === undefined || hostFrom === '' || daysBetween(hostFrom, from) <= withinDays) &&
+    (flowersBy === undefined || flowers <= onYear(flowersBy, yearOf(from)))
+  );
+}
 
 export interface Ground {
   site: Pick<Site, 'bed' | 'ground' | 'areaM2'>;
@@ -75,7 +96,8 @@ export function shareWith(
   const among = [main] as const;
   const layout = usualLayout(crop);
   const joining: Joining = { growing: { crop, variety }, layout, frost, today };
-  const asked = plantsAsked(guest, household) ?? onItsOwn(guest, site, household);
+  const asked =
+    helping(guest, main, bed) ?? plantsAsked(guest, household) ?? onItsOwn(guest, site, household);
 
   const tryOn = (chance: Chance | null, isLast = false): Shared | null => {
     const [dated] = chance?.sowings ?? [];
@@ -85,7 +107,7 @@ export function shareWith(
     const alone = joined(among, joining, chance.method.id, { ...dates, plantCount: undefined });
     const { ground } = alone;
     // It never goes in first, because planting the main crop would disturb it.
-    if (!ground?.from || !main.ground?.from || ground.from < main.ground.from) return null;
+    if (!ground?.from || !main.ground || ground.from < (main.ground.from ?? '')) return null;
     if (!isThereAmong(ground, among)) return null;
     const company = companyFor(alone, among);
     if (!company || company.reasons.some(isWarning)) return null;
@@ -108,6 +130,7 @@ export function shareWith(
       chance,
       reason: company.reasons[0],
       region: there.planting.region,
+      asked,
       fit: plantCount === undefined ? room : fitOf(there, bed, [...among, there]),
     };
   };
@@ -122,6 +145,13 @@ export function shareWith(
     if (found) return found;
   }
   return null;
+}
+
+/** A few, for flowers that are there to help and of which nobody has said how many. */
+function helping({ item, crop }: Wanted, main: Planted, bed: Site['bed']): number | undefined {
+  const partner = guestsFor(main.ctx.crop.id).find(({ cropId }) => cropId === crop.id);
+  if (!partner?.helps || item.plants !== undefined || item.amount !== undefined) return undefined;
+  return helpersFor(partner, main.planting.plantCount ?? fitOf(main, bed, []).count);
 }
 
 /** As many as it would have on ground of its own, for a crop that goes by the ground. */

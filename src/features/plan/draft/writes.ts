@@ -1,6 +1,7 @@
 /** Everything the draft saves. Each call is one step that can be undone, and returns its id. */
 import { type NewRecord, type RecordPatch, repo } from '@/db';
 import {
+  type HelperIdea,
   type ItemId,
   type Placement,
   type Places,
@@ -30,6 +31,19 @@ export async function listCrops(items: readonly NewRecord<'growItems'>[], label:
     for (const item of items) await tx.add('growItems', item);
   });
   return historyId;
+}
+
+/** Plans one planting. Nothing is saved when the crop that it is to grow among has gone by then. */
+export async function plantHelper(
+  planting: NonNullable<HelperIdea['planting']>,
+  label: string,
+): Saved {
+  const { result, historyId } = await repo.transaction(label, async (tx) => {
+    if (!(await tx.get('plantings', planting.hostId))) return false;
+    await tx.add('plantings', { ...planting, seed: Math.floor(Math.random() * 2 ** 31) });
+    return true;
+  });
+  return result ? historyId : null;
 }
 
 export async function unlistCrops(ids: readonly ItemId[], label: string): Saved {

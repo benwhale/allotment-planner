@@ -3,7 +3,7 @@ import { saved } from '@/app/shell';
 import { db } from '@/db';
 import { amountWords } from '@/domain/grow-list/words';
 import { capital, listOf, small } from '@/domain/reasons';
-import { cropNoun } from '@/domain/schedule';
+import { cropCount, cropNoun } from '@/domain/schedule';
 import {
   type Amount,
   alreadyIn,
@@ -11,6 +11,8 @@ import {
   type DraftInput,
   type Drafting,
   drafting,
+  type HelperIdea,
+  helperIdeas,
   type ItemId,
   isFiller,
   type Move,
@@ -29,6 +31,7 @@ import {
   changesFor,
   listCrops,
   plantDraft,
+  plantHelper,
   reopenPlans,
   unlistCrops,
 } from './writes';
@@ -264,6 +267,32 @@ export function tweaksOf(page: Page) {
         }
         showToast({ title: `No room for ${the(crop)} in ${bedNamed(bedId)} now` });
         return false;
+      }),
+
+    /** A few flowers for the sake of a crop: into the draft with that one, or into the plan. */
+    addHelper: ({ key }: Pick<HelperIdea, 'key'>) =>
+      act(async (now) => {
+        const { input, draft, groundwork } = now;
+        const idea = helperIdeas(input, draft).find((one) => one.key === key);
+        const gone = () => {
+          showToast({ title: 'There is no room for them now' });
+          return false;
+        };
+        if (!idea) return gone();
+        const { crop, bed, plants, place, planting } = idea;
+        const title = `${cropCount(crop, plants)} added to ${bed.name}`;
+        if (planting) return saved(title, plantHelper(planting, title));
+        const base = { plotId: bed.plotId, cropId: crop.id, seasonYear: season, plants, place };
+        const saves = { id: 'new', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 0 };
+        // As a must it is drafted even where another bed has some already.
+        for (const must of [{}, { mustHave: true }]) {
+          const items = [...input.items, { ...base, ...must, ...saves }];
+          const next = Object.assign(drafting({ ...input, items }, groundwork), { input });
+          if (placedIn(next, saves.id)?.among) {
+            return saved(title, listCrops([{ ...base, ...must }], title));
+          }
+        }
+        return gone();
       }),
 
     /** Turns them into plans, with their dates and jobs, where they are by now. */
