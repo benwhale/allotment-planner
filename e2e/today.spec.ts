@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
+import type { FrostSeen } from '../src/domain/types';
 import type { MadeUpDay } from '../src/test/weather';
 import { heading, misfits, serveWeather, setLocation, sheet, sheetAtRest } from './helpers';
 import { sharpPictures, snap } from './pictures';
@@ -36,6 +37,29 @@ async function openToday(page: Page, day: string, visit?: Visit) {
   await serveWeather(page, day, visit?.dayOf);
   await setLocation(page);
   await visitToday(page, day, visit);
+}
+
+/**
+ * Waits until the app has written down the frosts that it shows, by the mornings they end on. It does
+ * so just after it has drawn them, and what changes tomorrow is told by what is written.
+ */
+async function frostRemembered(page: Page, mornings: string[]) {
+  const written = () =>
+    page.evaluate(async () => {
+      const settled = <T>(asked: IDBRequest<T>) =>
+        new Promise<T>((resolve, reject) => {
+          asked.onsuccess = () => resolve(asked.result);
+          asked.onerror = () => reject(asked.error);
+        });
+      const [found] = (await indexedDB.databases()).filter((d) => d.name?.startsWith('allotment'));
+      const db = await settled(indexedDB.open(found?.name ?? ''));
+      const row = await settled<{ value: FrostSeen | null } | undefined>(
+        db.transaction('settings').objectStore('settings').get('frostSeen'),
+      );
+      db.close();
+      return row?.value?.nights.map(({ date }) => date);
+    });
+  await expect.poll(written).toEqual(mornings);
 }
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
@@ -617,11 +641,13 @@ test.describe('pictures', () => {
     await plantedOut(page, 'Bed 3', 'Courgette', '2026-05-11');
     await expect(title(page, 'Frost possible on the night of Sat 16 May')).toBeVisible();
     await shoot(page, info, 'frost-possible');
+    await frostRemembered(page, ['2026-05-17']);
 
     await visitToday(page, '2026-05-13', { dayOf: frostAfter(5) });
     await expect(title(page, 'Frost possible on the night of Sun 17 May')).toBeVisible();
     await expect(page.getByText(/the night of Sat 16 May now looks milder/)).toBeVisible();
     await shoot(page, info, 'frost-moved');
+    await frostRemembered(page, ['2026-05-18']);
 
     await visitToday(page, '2026-05-14');
     await expect(title(page, 'Frost less likely on the night of Sun 17 May')).toBeVisible();
