@@ -24,7 +24,10 @@ async function openEmptyBed(page: Page) {
   await goToDate(page, '2027-03-20');
   await page.goto('./#/plot');
   await page.getByRole('button', { name: /^Bed 5\b/ }).press('Enter');
+  // WebKit loses a press that comes while the sheet still moves.
+  await sheetAtRest(page);
   await button(page, 'Show more').press('Enter');
+  await sheetAtRest(page);
 }
 
 /** Opens the form for sweetcorn in such a bed. */

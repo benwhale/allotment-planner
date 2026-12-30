@@ -279,17 +279,32 @@ export function tweaksOf(page: Page) {
           return false;
         };
         if (!idea) return gone();
-        const { crop, bed, plants, place, planting } = idea;
+        const { crop, bed, plants, place, planting, instead } = idea;
         const title = `${cropCount(crop, plants)} added to ${bed.name}`;
         if (planting) return saved(title, plantHelper(planting, title));
         const base = { plotId: bed.plotId, cropId: crop.id, seasonYear: season, plants, place };
         const saves = { id: 'new', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 0 };
         // As a must it is drafted even where another bed has some already.
         for (const must of [{}, { mustHave: true }]) {
-          const items = [...input.items, { ...base, ...must, ...saves }];
+          const added = { ...base, ...must, ...saves };
+          // What is there by tradition only finds another place.
+          const others = input.items.map((item) =>
+            instead.includes(item.id) ? { ...item, place: undefined } : item,
+          );
+          const places: Places =
+            instead.length > 0
+              ? drafting({ ...input, items: [...others, added] }, groundwork).propose({
+                  only: new Set(instead),
+                })
+              : new Map<ItemId, null>();
+          const items = [
+            ...others.map((item) => ({ ...item, ...changesFor(places).get(item.id) })),
+            added,
+          ];
           const next = Object.assign(drafting({ ...input, items }, groundwork), { input });
           if (placedIn(next, saves.id)?.among) {
-            return saved(title, listCrops([{ ...base, ...must }], title));
+            const save = listCrops([{ ...base, ...must }], title, changesFor(places));
+            return saved(title, save, { detail: lostWords(now, places) });
           }
         }
         return gone();

@@ -69,6 +69,10 @@ export const neighbourWords = (cropId: string, besideId: string): string | undef
 export const isKnownToHelp = (hostCropId: string, guestCropId: string): boolean =>
   guestsFor(hostCropId).some((p) => p.cropId === guestCropId && p.helps && !p.isTradition);
 
+/** Whether there is anything that is known to help a crop. */
+export const hasKnownHelp = (hostCropId: string): boolean =>
+  guestsFor(hostCropId).some((p) => Boolean(p.helps) && !p.isTradition);
+
 /** Whether a crop is grown among another only because gardeners have long done so. */
 export const isByTradition = (hostCropId: string, guestCropId: string): boolean =>
   guestsFor(hostCropId).some((p) => p.cropId === guestCropId && p.isTradition);

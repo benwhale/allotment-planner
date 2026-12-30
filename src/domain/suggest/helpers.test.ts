@@ -193,6 +193,14 @@ describe('what gardeners do by tradition', () => {
     ]);
   });
 
+  it('leaves the room by planted tomatoes to what is known to help', () => {
+    const tomatoes = planned('tomato', 'Bed 1', '2027-03-20', { plantCount: 9 });
+    const input = inputFor(list('basil'), plot({ plantings: [tomatoes] }));
+    const draft = drafted(input);
+    expect(placements(draft)[0]?.among).toBeNull();
+    expect(helperIdeas(input, draft)[0]?.crop.id).toBe('french-marigold');
+  });
+
   it('leaves many flowers on ground of their own', () => {
     const items = list('courgette', ['calendula', { amount: 'some' }]);
     const all = placements(drafted(inputFor(items, plot())));

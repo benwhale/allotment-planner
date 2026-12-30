@@ -21,6 +21,7 @@ import { canLiftAll } from '../schedule';
 import {
   areGoodNeighbours,
   guestsFor,
+  hasKnownHelp,
   isKnownToHelp,
   isNeighbourByTradition,
   neighbourWords,
@@ -189,9 +190,9 @@ export function createArranger(
       if (!shared) continue;
       const { chance } = shared;
       const partner = guestsFor(host.crop.id).find(({ cropId }) => cropId === cropAt(crop).id);
-      // Tradition makes way for what is known to help.
-      const isOutdone = wanted.some((one) => isKnownToHelp(host.crop.id, one.crop.id));
-      if (partner?.isTradition && isOutdone) continue;
+      // Tradition makes way for what is known to help, and leaves room for it by what is planted.
+      // One that has its place there stays until something takes it.
+      if (partner?.isTradition && !held.has(crop) && isOutdone(host)) continue;
       const isLate = partner?.helps && !isInTime(partner.helps, chance, host.from);
       const why = isLate ? undefined : partner?.why?.replace(/\.$/, '');
       const reason: Reason | undefined =
@@ -210,6 +211,10 @@ export function createArranger(
     }
     return found;
   }
+  const isOutdone = ({ crop, source }: Present): boolean =>
+    isSettled(source)
+      ? wanted.some((one) => isKnownToHelp(crop.id, one.crop.id))
+      : hasKnownHelp(crop.id);
   const cropAt = (crop: number): Crop => (wanted[crop] as Wanted).crop;
 
   /** The main crops come first, then what grows among them, and then what fills the gaps. */

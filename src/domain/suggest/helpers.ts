@@ -21,7 +21,7 @@ import { usualLayout } from '../spacing';
 import type { Bed, Crop, GrowItem, Planting, Variety } from '../types';
 import type { NewPlanting } from './accept';
 import { type Host, isInTime, type Shared, shareWith } from './among';
-import type { DraftInput } from './board';
+import type { DraftInput, ItemId } from './board';
 import type { Draft, Placement } from './draft';
 import { groundOf, type Place } from './parts';
 import { FOR_GOOD, isTogether, type Stay, timingOf, type Wanted } from './timing';
@@ -38,6 +38,8 @@ export interface HelperIdea {
   isTradition: boolean;
   /** For as long as it would be there. */
   stay: Stay;
+  /** What is in the draft there by tradition, and has to go elsewhere for it. */
+  instead: ItemId[];
   /** Among a crop of the draft it goes on the grow list, with the place of that one. */
   place?: Place;
   /** Among one that is planted or planned it becomes a planting. */
@@ -81,10 +83,13 @@ export function helperIdeas(
               isTogether(other, stay),
           );
         // In a draft, what is there by tradition makes way for what is known to help.
-        const isFree = guests.every(({ crop }) => isByTradition(one.crop.id, crop.id));
-        return ideasFor(one, bed, there, input).filter(
-          (idea) => isClear(idea) && (idea.isTradition ? guests.length === 0 : isFree),
+        const isFree = guests.every(
+          ({ crop, place }) =>
+            'sowings' in one && !place.kept && isByTradition(one.crop.id, crop.id),
         );
+        return ideasFor(one, bed, there, input)
+          .filter((idea) => isClear(idea) && (idea.isTradition ? guests.length === 0 : isFree))
+          .map((idea) => ({ ...idea, instead: guests.map(({ item }) => item.id) }));
       });
     // The same help once for each bed.
     return ideas.filter((one, n) => ideas.findIndex(({ key }) => key === one.key) === n);
@@ -152,6 +157,7 @@ function ideasFor(
       why,
       isTradition: Boolean(isTradition),
       stay: { from: shared.chance.from, until: shared.chance.until },
+      instead: [],
     };
     if ('sowings' in host) {
       const { kept: _, ...place } = host.place;
