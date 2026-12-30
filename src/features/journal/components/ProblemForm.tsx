@@ -14,6 +14,7 @@ import { isGrowing, usePlaced, writable } from '../data';
 import { type JournalRecords, type Place, SEVERITY } from '../model/entries';
 import { harmOf, likelyNow, searchProblems, soilWords } from '../model/problems';
 import { saveProblem } from '../writes';
+import { useDraftField, useFormDraft } from './form-draft';
 import { placeOf } from './NoteForm';
 import { PhotoField, usePhotoDrafts } from './PhotoField';
 import { DayField, PlaceField } from './parts';
@@ -38,19 +39,28 @@ export function ProblemForm({
   onDone: () => void;
 }) {
   const plot = usePlaced();
-  const [place, setPlace] = useState<Place | null>(known ?? placeOf(before));
-  const drafts = usePhotoDrafts(before?.photoIds);
+  const kept = useFormDraft('problem', known, !before);
+  const [place, setPlace] = useDraftField<Place | null>(kept, 'place', known ?? placeOf(before));
+  const drafts = usePhotoDrafts(kept, before?.photoIds);
   const { photos } = drafts;
-  const [named, setNamed] = useState<Named | null>(
+  const [named, setNamed] = useDraftField<Named | null>(
+    kept,
+    'named',
     before ? { title: before.title, problem: problemById(before.problemId ?? '') } : null,
   );
-  const [severity, setSeverity] = useState<ProblemLog['severity']>(before?.severity ?? 1);
-  const [asked, setAsked] = useState<string | undefined>(
+  const [severity, setSeverity] = useDraftField<ProblemLog['severity']>(
+    kept,
+    'severity',
+    before?.severity ?? 1,
+  );
+  const [asked, setAsked] = useDraftField<string | undefined>(
+    kept,
+    'asked',
     // One that was logged for the bed as a whole stays that way.
     before && (before.plantingId ?? ''),
   );
-  const [notes, setNotes] = useState(before?.notes ?? '');
-  const [date, setDate] = useState(before?.date ?? today);
+  const [notes, setNotes] = useDraftField(kept, 'notes', before?.notes ?? '');
+  const [date, setDate] = useDraftField(kept, 'date', before?.date ?? today);
   const [isOver, setIsOver] = useState(before?.resolvedAt !== undefined);
   const [isSaving, saveOnce, letAgain] = useSaving();
 
@@ -119,7 +129,9 @@ export function ProblemForm({
     };
     const isDone = await saved(said, saveProblem(said, draft, today, before));
     letAgain();
-    if (isDone) onDone();
+    if (!isDone) return;
+    kept.clear();
+    onDone();
   };
   return (
     <div className="flex flex-col gap-5">
