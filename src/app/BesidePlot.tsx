@@ -1,5 +1,6 @@
 import { type ComponentType, createContext, useContext, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
+import { localKey } from '../env';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { AppRoute } from './extensions';
 
@@ -9,8 +10,30 @@ const PLOT = '/plot/*';
 const InColumn = createContext(false);
 export const useIsInColumn = (): boolean => useContext(InColumn);
 
-/** Which entries of the history had the plot in sight, for going back and forward. */
-const known = new Map<string, boolean>();
+/** Whether a form stands beside the plot, for the plot to know. */
+const FormBeside = createContext(false);
+export const useIsFormBeside = (): boolean => useContext(FormBeside);
+
+/** Which entries of the history had the plot in sight, for going back and forward and for a reload. */
+const KEPT = localKey('beside-plot');
+const known = new Map<string, boolean>(readKnown());
+
+function readKnown(): [string, boolean][] {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEPT) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+
+function remember(entry: string, hasPlot: boolean): void {
+  known.set(entry, hasPlot);
+  try {
+    sessionStorage.setItem(KEPT, JSON.stringify([...known].slice(-100)));
+  } catch {
+    // Without room for it, a reload starts with the plot.
+  }
+}
 
 /**
  * Whether the page at this address has the plot beside it, on a computer. One that opens from other
@@ -31,7 +54,7 @@ export function useHasPlot(route: AppRoute | undefined, isComputer: boolean): bo
   if (isNew) setBefore({ entry, hasPlot });
   const has = isNew ? hasPlot : before.hasPlot;
   useEffect(() => {
-    known.set(entry, has);
+    remember(entry, has);
   }, [entry, has]);
   return has && (isComputer || route?.path === PLOT);
 }
@@ -52,7 +75,11 @@ export function BesidePlot({
   const Page = route.path === PLOT ? undefined : route.Component;
   return (
     <>
-      {hasPlot && Plot && <Plot />}
+      {hasPlot && Plot && (
+        <FormBeside value={route.hasForm ?? false}>
+          <Plot />
+        </FormBeside>
+      )}
       {Page && (
         <InColumn value={hasPlot}>
           <ErrorBoundary resetKey={route.path}>

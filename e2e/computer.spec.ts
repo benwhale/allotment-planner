@@ -221,7 +221,7 @@ test('what opens from Today opens in its place, and Back finds it as it was', as
   // A bed can be opened on the plot meanwhile.
   await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
   await expect(page.getByRole('complementary', { name: 'Bed 5' })).toBeVisible();
-  await page.goBack();
+  await page.keyboard.press('Escape');
   await where.getByRole('button', { name: /^Bed 5/ }).click();
   await expect(today(page)).toBeVisible();
   await stays();
@@ -232,6 +232,29 @@ test('what opens from Today opens in its place, and Back finds it as it was', as
   await page.getByRole('main').getByRole('button', { name: /^Log/ }).first().click();
   await expect(heading(page, 'What did you do?')).toBeVisible();
   await expect(page.getByRole('group', { name: /^Map of/ })).toHaveCount(0);
+});
+
+test('a mode and a narrower window leave what is typed beside the plot', async ({ page }) => {
+  await page.goto('./#/plot');
+  await today(page).getByRole('button', { name: 'Log something you’ve done' }).click();
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  const note = page.getByRole('textbox').first();
+  await note.fill('The gate sticks');
+  // Another day on the plot would take the note away.
+  await expect(page.locator('[data-strip]')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Edit layout' }).click();
+  await expect(page.getByRole('complementary', { name: 'Add to the plot' })).toBeVisible();
+  await expect(note).toBeHidden();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(note).toHaveValue('The gate sticks');
+
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await expect(page.getByRole('group', { name: /^Map of/ })).toHaveCount(0);
+  await expect(note).toHaveValue('The gate sticks');
+  await page.setViewportSize(computer);
+  await expect(page.getByRole('group', { name: /^Map of/ })).toBeVisible();
+  await expect(note).toHaveValue('The gate sticks');
 });
 
 test('a window that gets narrower has Today on its own tab again', async ({ page }) => {

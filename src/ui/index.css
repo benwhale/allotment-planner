@@ -167,7 +167,7 @@
 }
 
 /* A sheet or a page covers the panel that always stands there. Then nobody can tab into that, or hear it. */
-:root:has([data-side-panel], [data-panel-page]) [data-standing-panel] {
+:root:has([data-side-panel], [data-panel-page]:not(.invisible)) [data-standing-panel] {
   visibility: hidden;
 }
 

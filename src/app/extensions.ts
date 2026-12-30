@@ -35,6 +35,8 @@ export interface AppRoute {
    * only when it is opened from there. For a page that is one narrow column by itself.
    */
   besidePlot?: 'always' | 'from-there';
+  /** Something is typed or chosen there, so the plot beside it doesn't offer another day meanwhile. */
+  hasForm?: boolean;
 }
 
 interface Ordered {

@@ -5,7 +5,7 @@ import { ShortSheet, type ShortSheetProps } from '../ui/BottomSheet';
 import { IconButton } from '../ui/Button';
 import { cn } from '../ui/cn';
 import { useIsInColumn } from './BesidePlot';
-import { StandingPanel } from './StandingPanel';
+import { standingPlace } from './StandingPanel';
 import { useReportedHeight, useSheetFloor } from './sheet/height';
 import { noStrip, useShellStore } from './store';
 
@@ -44,27 +44,15 @@ interface ScreenProps {
   children: ReactNode;
 }
 
-/**
- * The frame of a screen: a title, the settings cog, and room for the tab bar. While a `<Mode>` is
- * on, its title bar belongs to the mode. Beside the plot on a computer it is a panel.
- */
-export const Screen = (props: ScreenProps) =>
-  useIsInColumn() ? <PanelPage {...props} /> : <Page {...props} />;
+const titleOf = (title: string) => `${title} · Allotment Planner`;
 
 /** What was pressed in the panel that always stands there, for the way back to it. */
 let opener: HTMLElement | null = null;
 
-function PanelPage({ title, subtitle, aside, back, foot, children }: ScreenProps) {
-  const goBack = useBack(back ?? '/plot');
-  useEffect(() => {
-    // The plot is still there, and does not say its name again when this goes.
-    const before = document.title;
-    document.title = titleOf(title);
-    return () => {
-      document.title = before;
-    };
-  }, [title]);
+/** Takes the focus from what a page in the column covers, and brings it back there afterwards. */
+function useCovering(isInColumn: boolean): void {
   useLayoutEffect(() => {
+    if (!isInColumn) return;
     // It is covered now but still there, and would keep the focus from the title of this page.
     const { activeElement } = document;
     if (activeElement instanceof HTMLElement && activeElement.closest('[data-standing-panel]')) {
@@ -79,24 +67,14 @@ function PanelPage({ title, subtitle, aside, back, foot, children }: ScreenProps
           opener?.focus({ preventScroll: true });
       });
     };
-  }, []);
-  return (
-    <StandingPanel
-      isPage
-      title={title}
-      subtitle={subtitle}
-      lead={<IconButton icon={ArrowLeft} label="Back" className="-ml-3" onClick={goBack} />}
-      aside={aside}
-      foot={foot}
-    >
-      {children}
-    </StandingPanel>
-  );
+  }, [isInColumn]);
 }
 
-const titleOf = (title: string) => `${title} · Allotment Planner`;
-
-function Page({
+/**
+ * The frame of a screen: a title, the settings cog, and room for the tab bar. While a `<Mode>` is
+ * on, its title bar belongs to the mode. Beside the plot on a computer it is a panel.
+ */
+export function Screen({
   title,
   subtitle,
   aside,
@@ -109,30 +87,49 @@ function Page({
   children,
 }: ScreenProps) {
   const goBack = useBack(back ?? '/');
-  const mode = useShellStore((s) => s.mode);
+  const isInColumn = useIsInColumn();
+  useCovering(isInColumn);
+  const plotMode = useShellStore((s) => s.mode);
+  // The title bar of a mode is over the plot, and what the mode works with covers this page.
+  const mode = isInColumn ? null : plotMode;
+  const isCovered = isInColumn && plotMode !== null;
   const setModeAside = useShellStore((s) => s.setModeAside);
   const hasStrip = Boolean(strip);
   useEffect(() => {
+    const before = document.title;
     document.title = titleOf(title);
-  }, [title]);
+    if (!isInColumn) return;
+    // The plot is still there beside it, and does not say its name again when this goes.
+    return () => {
+      document.title = before;
+    };
+  }, [title, isInColumn]);
   return (
+    // The same element in the column as on a page of its own, so that what is typed in it stays when
+    // the window gets wider or narrower.
     <main
       data-fill={fill || undefined}
+      data-panel-page={isInColumn ? '' : undefined}
+      role={isInColumn ? 'complementary' : undefined}
+      aria-label={isInColumn ? title : undefined}
       className={cn(
-        'mx-auto flex w-full flex-col',
-        fill
-          ? 'min-h-0 flex-1 pb-(--chrome-bottom)'
-          : // Clear of the sheet and of a message too, so that the last row or button can always be
-            // brought into view.
-            cn(
-              'max-w-2xl px-4',
-              // Where the title of the plot is as well, so that it stays there from tab to tab.
-              'computer:group-data-[tabs=shown]/shell:mx-0',
-              wide && 'computer:max-w-[100rem]',
-              foot
-                ? 'pb-(--chrome-bottom)'
-                : 'pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+5.5rem)]',
-            ),
+        'flex flex-col',
+        !isInColumn && 'mx-auto w-full',
+        isInColumn
+          ? cn(standingPlace, 'z-20 overflow-y-auto bg-surface px-5 pb-8', isCovered && 'invisible')
+          : fill
+            ? 'min-h-0 flex-1 pb-(--chrome-bottom)'
+            : // Clear of the sheet and of a message too, so that the last row or button can always be
+              // brought into view.
+              cn(
+                'max-w-2xl px-4',
+                // Where the title of the plot is as well, so that it stays there from tab to tab.
+                'computer:group-data-[tabs=shown]/shell:mx-0',
+                wide && 'computer:max-w-[100rem]',
+                foot
+                  ? 'pb-(--chrome-bottom)'
+                  : 'pb-[calc(max(var(--chrome-bottom),var(--sheet-lift))+5.5rem)]',
+              ),
       )}
     >
       <header

@@ -87,7 +87,8 @@ function Shell() {
   const hasPlot = useHasPlot(route, isComputer);
 
   const page = pageOf(pathname);
-  useScrollPlace(page);
+  // With a page beside the plot, what scrolls in the window is the plot as a list.
+  useScrollPlace(hasPlot ? pageOf('/plot') : page);
   useTitleFocus(page);
 
   return (
