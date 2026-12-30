@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useDeferredValue, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useSaving } from '@/app/shell';
 import { CropTile } from '@/art';
 import { cropCount, cropNoun } from '@/domain/schedule';
@@ -13,10 +13,16 @@ import { tweaksOf } from './tweaks';
 /** More than these wait behind a button. */
 const MOST = 3;
 
-/** Empty at first, because the year is what people came for. */
-function useIdeas(drafted: Drafted, bedId?: string): readonly HelperIdea[] {
-  const now = useDeferredValue<Drafted | null>(drafted, null);
-  const all = useMemo(() => (now ? helperIdeas(now.input, now.draft) : []), [now]);
+/** The page and the sheet of a bed ask the same, and a draft is a new one whenever anything changes. */
+const known = new WeakMap<Drafted['draft'], readonly HelperIdea[]>();
+
+/** They come with the page and not after it, so that nothing moves under a finger. */
+function useIdeas({ input, draft }: Drafted, bedId?: string): readonly HelperIdea[] {
+  const all = useMemo(() => {
+    const found = known.get(draft) ?? helperIdeas(input, draft);
+    known.set(draft, found);
+    return found;
+  }, [input, draft]);
   return bedId ? all.filter(({ bed }) => bed.id === bedId) : all;
 }
 

@@ -8,14 +8,13 @@ import { setOut } from '../grow-list/plots';
 import { frostUnderCover, seasonYearOf } from '../schedule';
 import { fitOf, guestsFor, helpersFor, isStanding, isThereWith, standing } from '../sharing';
 import { usualLayout } from '../spacing';
-import type { Bed, Crop, GrowItem } from '../types';
+import type { Bed, Crop, GrowItem, Planting, Variety } from '../types';
 import type { NewPlanting } from './accept';
 import { type Host, type Shared, shareWith } from './among';
 import type { DraftInput } from './board';
 import type { Draft, Placement } from './draft';
-import { groundOf, maskOf, type Place } from './parts';
-import type { Standing } from './sites';
-import { FOR_GOOD, timingOf, type Wanted } from './timing';
+import { groundOf, type Place } from './parts';
+import { FOR_GOOD, type Stay, timingOf, type Wanted } from './timing';
 
 export interface HelperIdea {
   key: string;
@@ -42,16 +41,16 @@ export function helperIdeas(
   const { records, season } = input;
   return records.beds.flatMap((bed) => {
     const placements = drafted.find((one) => one.bed.id === bed.id)?.placements ?? [];
-    const standings = standingIn(bed, input);
-    const there = new Set([...placements, ...standings].map(({ crop }) => crop.id));
+    const planted = plantedIn(bed, input);
+    const there = new Set([...placements, ...planted].map(({ crop }) => crop.id));
     // What has company already has no room for more, and what is company itself takes none.
-    const isTaken = (one: Placement | Standing) =>
+    const isTaken = (one: Placement | Planted) =>
       'sowings' in one
         ? one.among !== null || placements.some(({ among }) => among?.itemId === one.item.id)
         : one.row.hostId !== undefined ||
-          placements.some(({ among }) => among?.plantingId === one.plantingId) ||
-          standings.some(({ row }) => row.hostId === one.plantingId);
-    const ideas = [...placements, ...standings]
+          placements.some(({ among }) => among?.plantingId === one.row.id) ||
+          planted.some(({ row }) => row.hostId === one.row.id);
+    const ideas = [...placements, ...planted]
       .filter((one) => !isTaken(one) && isThereWith(one, summerOf(season)))
       .flatMap((one) => ideasFor(one, bed, there, input));
     // The same help once for each bed.
@@ -59,40 +58,39 @@ export function helperIdeas(
   });
 }
 
-function standingIn(bed: Bed, { records, frost: open, today }: DraftInput): Standing[] {
-  const ground = groundOf(bed);
-  if (!ground) return [];
+/** A crop that is planted or planned, for as long as it is there. */
+interface Planted extends Stay {
+  row: Planting;
+  crop: Crop;
+  variety: Variety | undefined;
+}
+
+function plantedIn(bed: Bed, { records, frost: open, today }: DraftInput): Planted[] {
   const frost = frostUnderCover(open, bed.cover);
-  return records.plantings.flatMap((row): Standing[] => {
+  return records.plantings.flatMap((row): Planted[] => {
     const crop = records.crop(row.cropId);
     if (row.bedId !== bed.id || !crop) return [];
     const variety = records.variety(row.cropId, row.varietyId);
     const one = standing(row, { crop, variety, frost, today });
     if (!one.ground || !isStanding(one)) return [];
     const { from, until } = one.ground;
-    return [
-      {
-        ...{ plantingId: row.id, row, crop, variety, group: crop.rotationGroup },
-        ...{ mask: maskOf(ground, row.region), from: from ?? '', until: until ?? FOR_GOOD },
-      },
-    ];
+    return [{ row, crop, variety, from: from ?? '', until: until ?? FOR_GOOD }];
   });
 }
 
 function ideasFor(
-  host: Placement | Standing,
+  host: Placement | Planted,
   bed: Bed,
   there: ReadonlySet<string>,
   input: DraftInput,
 ): HelperIdea[] {
   const { records, season, frost, today } = input;
-  const ground = groundOf(bed);
-  if (!ground) return [];
   return guestsFor(host.crop.id).flatMap(({ cropId, helps, why }): HelperIdea[] => {
     const crop = records.crop(cropId);
     if (!why || !crop || there.has(cropId)) return [];
     const plants = helpersFor({ helps }, plantsIn(host, bed, input));
-    if (!plants) return [];
+    const ground = plants && groundOf(bed);
+    if (!ground) return [];
     const item = { ...blank, plotId: bed.plotId, cropId, seasonYear: season, plants };
     const wanted: Wanted = { item, crop, variety: undefined };
     const shared = shareWith(
@@ -121,10 +119,10 @@ const blank: Pick<GrowItem, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 're
 };
 
 /** A crop of the draft with the dates that it has there. */
-const hostFrom = (host: Placement | Standing): Host =>
+const hostFrom = (host: Placement | Planted): Host =>
   'sowings' in host ? { ...host, chance: host, part: host.place } : host;
 
-function plantsIn(host: Placement | Standing, bed: Bed, { frost, today }: DraftInput) {
+function plantsIn(host: Placement | Planted, bed: Bed, { frost, today }: DraftInput) {
   if ('sowings' in host) return host.sowings.reduce((sum, { fit }) => sum + fit.count, 0);
   const { row, crop, variety } = host;
   const ctx = { crop, variety, frost: frostUnderCover(frost, bed.cover), today };
@@ -134,7 +132,7 @@ function plantsIn(host: Placement | Standing, bed: Bed, { frost, today }: DraftI
 function plantingFrom(
   { chance: { method, sowings }, region, fit }: Shared,
   crop: Crop,
-  { row }: Standing,
+  { row }: Planted,
 ): HelperIdea['planting'] | undefined {
   const [sowing] = sowings;
   if (!sowing) return undefined;

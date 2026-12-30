@@ -29,7 +29,9 @@ import { isShort, plantsAsked, plotsFor, sizeIn } from './sizes';
 import type { Chance, Timing, Wanted } from './timing';
 
 /** The main crop of some ground: one that is there already, or one of the draft. */
-export type Host = Standing | (Wanted & { chance: Pick<Chance, 'method' | 'sowings'>; part: Part });
+export type Host =
+  | Pick<Standing, 'row' | 'crop' | 'variety'>
+  | (Wanted & { chance: Pick<Chance, 'method' | 'sowings'>; part: Part });
 
 /** A crop among another one. */
 export interface Shared {
