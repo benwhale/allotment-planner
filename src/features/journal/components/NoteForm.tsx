@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { saved, useSaving } from '@/app/shell';
 import type { ISODate, Note } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { LongTextField } from '@/ui/Fields';
 import type { JournalRecords, Place } from '../model/entries';
 import { saveNote } from '../writes';
+import { useDraftField, useFormDraft } from './form-draft';
 import { PhotoField, usePhotoDrafts } from './PhotoField';
 import { DayField, PlaceField } from './parts';
 
@@ -22,10 +22,11 @@ export function NoteForm({
   before?: Note;
   onDone: () => void;
 }) {
-  const [text, setText] = useState(before?.text ?? '');
-  const [place, setPlace] = useState<Place | null>(known ?? placeOf(before));
-  const [date, setDate] = useState(before?.date ?? today);
-  const drafts = usePhotoDrafts(before?.photoIds);
+  const kept = useFormDraft('note', known, !before);
+  const [text, setText] = useDraftField(kept, 'text', before?.text ?? '');
+  const [place, setPlace] = useDraftField<Place | null>(kept, 'place', known ?? placeOf(before));
+  const [date, setDate] = useDraftField(kept, 'date', before?.date ?? today);
+  const drafts = usePhotoDrafts(kept, before?.photoIds);
   const { photos } = drafts;
   const [isSaving, saveOnce, letAgain] = useSaving();
   const isEmpty = text.trim() === '' && photos.length === 0;
@@ -34,7 +35,9 @@ export function NoteForm({
     const draft = { date, text: text.trim(), place, photos };
     const isDone = await saved(said, saveNote(said, draft, before));
     letAgain();
-    if (isDone) onDone();
+    if (!isDone) return;
+    kept.clear();
+    onDone();
   };
   return (
     <div className="flex flex-col gap-5">

@@ -3,13 +3,18 @@ import { useRef, useState } from 'react';
 import { preparePhoto } from '@/services/photos';
 import { Button, IconButton } from '@/ui/Button';
 import type { PhotoDraft } from '../writes';
+import { type FormDraft, useDraftField } from './form-draft';
 import { Thumbnail } from './Photo';
 
 const keyOf = (draft: PhotoDraft) => ('id' in draft ? draft.id : draft.key);
 
 /** The photos of a form. They are made small before they are kept, and until then it cannot be saved. */
-export function usePhotoDrafts(before: readonly string[] = []) {
-  const [photos, setPhotos] = useState<PhotoDraft[]>(() => before.map((id) => ({ id })));
+export function usePhotoDrafts(draft: FormDraft, before: readonly string[] = []) {
+  const [photos, setPhotos] = useDraftField<PhotoDraft[]>(
+    draft,
+    'photos',
+    before.map((id) => ({ id })),
+  );
   const [isBusy, setBusy] = useState(false);
   const [error, setError] = useState('');
 

@@ -234,7 +234,9 @@ test('what opens from Today opens in its place, and Back finds it as it was', as
   await expect(page.getByRole('group', { name: /^Map of/ })).toHaveCount(0);
 });
 
-test('a mode and a narrower window leave what is typed beside the plot', async ({ page }) => {
+test('a mode, a bed and a narrower window leave what is typed beside the plot', async ({
+  page,
+}) => {
   await page.goto('./#/plot');
   await today(page).getByRole('button', { name: 'Log something you’ve done' }).click();
   await page.getByRole('button', { name: 'Note', exact: true }).click();
@@ -249,12 +251,25 @@ test('a mode and a narrower window leave what is typed beside the plot', async (
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(note).toHaveValue('The gate sticks');
 
+  // A bed takes its place, and gives it back.
+  const place = await placeOf(bed(page));
+  await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
+  await expect(page.getByRole('complementary', { name: 'Bed 5' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveValue('The gate sticks');
+
   await page.setViewportSize({ width: 1100, height: 720 });
   await expect(page.getByRole('group', { name: /^Map of/ })).toHaveCount(0);
   await expect(note).toHaveValue('The gate sticks');
   await page.setViewportSize(computer);
   await expect(page.getByRole('group', { name: /^Map of/ })).toBeVisible();
   await expect(note).toHaveValue('The gate sticks');
+
+  // Once it is saved, the next one starts empty.
+  await page.getByRole('button', { name: 'Save note' }).click();
+  await today(page).getByRole('button', { name: 'Log something you’ve done' }).click();
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await expect(note).toHaveValue('');
 });
 
 test('a window that gets narrower has Today on its own tab again', async ({ page }) => {
