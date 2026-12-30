@@ -83,6 +83,7 @@ export const WEIGHTS = {
   mixed: 5,
   /** Beside one that does it good. It has to make up for two families in a bed, and little more. */
   neighbours: 10,
+  neighbourTradition: 6,
   /** Beside one of its own family that a disease comes from. */
   spreads: 15,
 

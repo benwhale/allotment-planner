@@ -99,6 +99,11 @@ export function shareWith(
   const asked =
     helping(guest, main, bed) ?? plantsAsked(guest, household) ?? onItsOwn(guest, site, household);
 
+  // As many flowers as that are grown for themselves, and would crowd the main crop.
+  const partner = guestsFor(host.crop.id).find(({ cropId }) => cropId === crop.id);
+  const most = partner?.isTradition && crop.category === 'flower' ? partner.helps?.most : undefined;
+  if (most !== undefined && (asked ?? Number.POSITIVE_INFINITY) > most) return null;
+
   const tryOn = (chance: Chance | null, isLast = false): Shared | null => {
     const [dated] = chance?.sowings ?? [];
     if (!chance || !dated) return null;

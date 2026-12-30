@@ -153,8 +153,6 @@ describe('what gardeners do by tradition', () => {
     ['tomato', 'basil'],
     ['runner-bean', 'nasturtium'],
     ['climbing-french-bean', 'nasturtium'],
-    ['brussels-sprouts', 'nasturtium'],
-    ['kale', 'nasturtium'],
     ['courgette', 'calendula'],
     ['broad-bean', 'borage'],
   ] as const;
@@ -175,12 +173,38 @@ describe('what gardeners do by tradition', () => {
 
   it('comes after what is known to help, whichever bed is first', () => {
     const berries = planting('strawberry', 'Bed 2', { actual: { plantOut: '2024-09-01' } });
-    const kale = planned('kale', 'Bed 1', '2027-04-20');
+    const beans = planned('broad-bean', 'Bed 1', '2027-03-01');
     const records = plot({
       beds: [testBed('Bed 1'), testBed('Bed 2')],
-      plantings: [kale, berries],
+      plantings: [beans, berries],
     });
     expect(ideas([], records).map(({ isTradition }) => isTradition)).toEqual([false, true]);
+  });
+
+  it('makes way for what is known to help, on the list and as an offer', () => {
+    const amongTomatoes = (items: GrowItem[]) =>
+      placements(drafted(inputFor(items, plot())))
+        .filter(({ among }) => among?.crop.id === 'tomato')
+        .map(({ crop }) => crop.id);
+    expect(amongTomatoes(list('tomato', 'basil', 'french-marigold'))).toEqual(['french-marigold']);
+    expect(amongTomatoes(list('tomato', 'basil'))).toEqual(['basil']);
+    expect(said(ideas(list('tomato', ['basil', { plants: 3 }]), plot()))).toEqual([
+      ['french-marigold', 'tomato', 2],
+    ]);
+  });
+
+  it('leaves many flowers on ground of their own', () => {
+    const items = list('courgette', ['calendula', { amount: 'some' }]);
+    const all = placements(drafted(inputFor(items, plot())));
+    expect(all.find(({ crop }) => crop.id === 'calendula')?.among).toBeNull();
+  });
+
+  it('is not offered where the next crop needs the ground before the flowers are over', () => {
+    const items = list(
+      ...['onion-sets', 'kale', 'carrot', 'courgette', 'broad-bean', 'leek', 'calendula'],
+    );
+    expect(ideas(items, plot()).map(({ host }) => host.id)).not.toContain('broad-bean');
+    expect(ideas(list('broad-bean'), plot()).map(({ host }) => host.id)).toEqual(['broad-bean']);
   });
 
   it('leaves basil that is listed as much as a kitchen wants', () => {

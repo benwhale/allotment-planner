@@ -18,7 +18,13 @@ import {
   worstLevel,
 } from '../rotation';
 import { canLiftAll } from '../schedule';
-import { areGoodNeighbours, guestsFor, neighbourWords } from '../sharing';
+import {
+  areGoodNeighbours,
+  guestsFor,
+  isKnownToHelp,
+  isNeighbourByTradition,
+  neighbourWords,
+} from '../sharing';
 import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
 import { canShare, isInTime, type Shared } from './among';
 import { type Con, isAvoided, rotationTerms, sumOf, type Term } from './fits';
@@ -183,6 +189,9 @@ export function createArranger(
       if (!shared) continue;
       const { chance } = shared;
       const partner = guestsFor(host.crop.id).find(({ cropId }) => cropId === cropAt(crop).id);
+      // Tradition makes way for what is known to help.
+      const isOutdone = wanted.some((one) => isKnownToHelp(host.crop.id, one.crop.id));
+      if (partner?.isTradition && isOutdone) continue;
       const isLate = partner?.helps && !isInTime(partner.helps, chance, host.from);
       const why = isLate ? undefined : partner?.why?.replace(/\.$/, '');
       const reason: Reason | undefined =
@@ -385,8 +394,11 @@ function companyTerms(crop: Crop, beside: readonly Present[]): Term[] {
   const isKin = groups.delete(group);
   const friends = beside.filter((other) => areGoodNeighbours(crop.id, other.crop.id));
   const why = friends.map((other) => neighbourWords(crop.id, other.crop.id)).find(Boolean);
+  const isKnown = friends.some((other) => !isNeighbourByTradition(crop.id, other.crop.id));
+  const byTradition = friends.length > 0 ? WEIGHTS.neighbourTradition : 0;
+  const gain = isKnown ? WEIGHTS.neighbours : byTradition;
   const mixed: Term = {
-    points: (friends.length > 0 ? WEIGHTS.neighbours : 0) - WEIGHTS.mixed * groups.size,
+    points: gain - WEIGHTS.mixed * groups.size,
     ...(why && { pro: { kind: 'text', text: why } }),
   };
   const spreader = beside.find(

@@ -8,7 +8,15 @@ import { areaM2 } from '../geometry';
 import { plantedItems } from '../grow-list';
 import { setOut } from '../grow-list/plots';
 import { frostUnderCover, seasonYearOf } from '../schedule';
-import { fitOf, guestsFor, helpersFor, isStanding, isThereWith, standing } from '../sharing';
+import {
+  fitOf,
+  guestsFor,
+  helpersFor,
+  isByTradition,
+  isStanding,
+  isThereWith,
+  standing,
+} from '../sharing';
 import { usualLayout } from '../spacing';
 import type { Bed, Crop, GrowItem, Planting, Variety } from '../types';
 import type { NewPlanting } from './accept';
@@ -16,7 +24,7 @@ import { type Host, isInTime, type Shared, shareWith } from './among';
 import type { DraftInput } from './board';
 import type { Draft, Placement } from './draft';
 import { groundOf, type Place } from './parts';
-import { FOR_GOOD, type Stay, timingOf, type Wanted } from './timing';
+import { FOR_GOOD, isTogether, type Stay, timingOf, type Wanted } from './timing';
 
 export interface HelperIdea {
   key: string;
@@ -28,6 +36,8 @@ export interface HelperIdea {
   why: string;
   /** Done by tradition, and not proven. */
   isTradition: boolean;
+  /** For as long as it would be there. */
+  stay: Stay;
   /** Among a crop of the draft it goes on the grow list, with the place of that one. */
   place?: Place;
   /** Among one that is planted or planned it becomes a planting. */
@@ -49,22 +59,43 @@ export function helperIdeas(
     // Nobody has to note that last year's flowers are gone.
     const planted = plantedIn(bed, input).filter((one) => isThereWith(one, summer));
     const there = new Set([...placements, ...planted].map(({ crop }) => crop.id));
+    const isCompany = (one: Placement | Planted) =>
+      'sowings' in one ? one.among !== null : one.row.hostId !== undefined;
+    const isPlantedAmong = (host: Placement | Planted) =>
+      'row' in host && planted.some(({ row }) => row.hostId === host.row.id);
+    const draftedAmong = (host: Placement | Planted) =>
+      placements.filter(({ among }) =>
+        'sowings' in host ? among?.itemId === host.item.id : among?.plantingId === host.row.id,
+      );
     // What has company already has no room for more, and what is company itself takes none.
-    const isTaken = (one: Placement | Planted) =>
-      'sowings' in one
-        ? one.among !== null || placements.some(({ among }) => among?.itemId === one.item.id)
-        : one.row.hostId !== undefined ||
-          placements.some(({ among }) => among?.plantingId === one.row.id) ||
-          planted.some(({ row }) => row.hostId === one.row.id);
     const ideas = [...placements, ...planted]
-      .filter((one) => !isTaken(one) && isThereWith(one, summer))
-      .flatMap((one) => ideasFor(one, bed, there, input));
+      .filter((one) => !isCompany(one) && !isPlantedAmong(one) && isThereWith(one, summer))
+      .flatMap((one) => {
+        const guests = draftedAmong(one);
+        const isClear = ({ stay }: HelperIdea) =>
+          !placements.some(
+            (other) =>
+              other !== one &&
+              !guests.includes(other) &&
+              isOnSameGround(one, other) &&
+              isTogether(other, stay),
+          );
+        // In a draft, what is there by tradition makes way for what is known to help.
+        const isFree = guests.every(({ crop }) => isByTradition(one.crop.id, crop.id));
+        return ideasFor(one, bed, there, input).filter(
+          (idea) => isClear(idea) && (idea.isTradition ? guests.length === 0 : isFree),
+        );
+      });
     // The same help once for each bed.
     return ideas.filter((one, n) => ideas.findIndex(({ key }) => key === one.key) === n);
   });
   // What is known to help comes first.
   return all.sort((a, b) => Number(a.isTradition) - Number(b.isTradition));
 }
+
+/** What is planted lies anywhere in its bed, and there the draft has the last word. */
+const isOnSameGround = (host: Placement | Planted, { place }: Placement): boolean =>
+  'sowings' in host && host.place.from < place.to && place.from < host.place.to;
 
 /** A crop that is planted or planned, for as long as it is there. */
 interface Planted extends Stay {
@@ -120,6 +151,7 @@ function ideasFor(
       plants,
       why,
       isTradition: Boolean(isTradition),
+      stay: { from: shared.chance.from, until: shared.chance.until },
     };
     if ('sowings' in host) {
       const { kept: _, ...place } = host.place;

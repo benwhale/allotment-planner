@@ -126,24 +126,14 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     helps: { onePer: 2, least: 2, most: 4, withinDays: 42 },
   },
   {
-    // The RHS says that this is done in hope, and growers find blackfly on both.
+    // Growers find blackfly on both.
     hosts: ['runner-bean', 'climbing-french-bean'],
     guests: ['nasturtium'],
     how: 'season',
-    source: 'https://www.rhs.org.uk/advice/grow-your-own/features/companion-planting',
+    source: 'https://thompson-morgan.com/companion-planting-guide',
     isTradition: true,
     why: 'Traditionally grown to draw blackfly away from beans, though that is not proven.',
     helps: { onePer: 8, least: 1, most: 3, withinDays: 42 },
-  },
-  {
-    // A trial with cabbages found no difference.
-    hosts: ['brussels-sprouts', 'kale'],
-    guests: ['nasturtium'],
-    how: 'season',
-    source: 'https://www.gardenersworld.com/plants/companion-planting-combinations/',
-    isTradition: true,
-    why: 'Traditionally grown to draw aphids away from the cabbage family, though that is not proven.',
-    helps: { onePer: 4, least: 1, most: 3, withinDays: 42 },
   },
   {
     // For the hoverflies. Whether the crop is any better for them, nobody has shown.
@@ -153,7 +143,7 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     source: 'https://www.gardenersworld.com/plants/companion-planting-combinations/',
     isTradition: true,
     why: 'Traditionally grown to bring in insects that pollinate and that eat aphids, though the gain is not proven.',
-    helps: { onePer: 1, least: 2, most: 3, withinDays: 42 },
+    helps: { onePer: 1, least: 2, most: 3, withinDays: 42, flowersBy: '08-10' },
   },
   {
     // For the hoverflies again, whose young eat blackfly. It has to flower before the beans are over.

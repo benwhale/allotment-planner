@@ -171,11 +171,11 @@ Sources: https://www.rhs.org.uk/biodiversity/carrot-fly · https://www.rhs.org.u
 | French marigold by runner beans | One RHS page says it helps against aphids, another that gardeners do it in hope. | Can be picked, not offered |
 | French marigold with carrots | UK, 1984: no effect. A Polish trial found some. | Left out |
 | French marigold, nasturtium, sage or thyme with cabbages | A 1979 trial found no difference. A Polish one found fewer aphids and flea beetles with marigolds. | Left out |
-| Nasturtium to draw blackfly off beans | Garden Organic says so, and the RHS that it is done in hope. No trial found, and growers report blackfly on both. | Offered for runner and climbing French beans, as tradition |
+| Nasturtium to draw blackfly off beans | Garden Organic says so. The RHS names nasturtiums by runner beans, but for the insects that they bring in. No trial found, and growers report blackfly on both. Thompson & Morgan name runner and French beans (search only, the page returned 403). | Offered for runner and climbing French beans, as tradition |
 | Basil or summer savory with broad beans | Trials of 2002 to 2005: fewer black bean aphids. Basil is tender, and broad beans are nearly over by the time that it can go out. | Left out |
 | Basil with tomatoes | No more yield in a garden trial. Gardeners' World lists it. | Offered, as tradition |
-| Nasturtium with Brussels sprouts or kale | Gardeners' World: covers the ground and draws aphids away. The 1979 trial speaks against it. | Offered, as tradition |
-| Calendula with courgettes | Gardeners' World: brings in pollinators, and what eats pests. No trial found. | Offered, as tradition |
+| Nasturtium with Brussels sprouts or kale | Gardeners' World: covers the ground and draws aphids away, but can swamp low plants, so not before the sprouts are 30 cm high. It feeds cabbage white caterpillars as well, and the 1979 trial speaks against it. | Left out |
+| Calendula with courgettes | Gardeners' World says so of squash, beans and tomatoes: it brings in pollinators, and what eats pests. Courgettes, which are squash, are our reading. No trial found. | Offered, as tradition, if it flowers by early August |
 | Borage with broad beans | Gardeners' World: hoverflies, whose larvae eat blackfly. No trial found. | Offered, as tradition, if it flowers by early June |
 | Leeks beside carrots | Gardeners' World: against carrot fly and leek moth. No trial found. | Settles which of two like beds is better, as tradition. The mesh stays |
 | Garlic with strawberries, sage with cabbages, mint with tomatoes | Named in British lists. Garlic goes in half a year before, sage and mint stay for years, and mint spreads. | Left out |
