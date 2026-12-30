@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { db, repo } from '@/db';
-import { type Draft, drafting, type Placement } from '@/domain/suggest';
+import { type Draft, drafting, helperIdeas, type Placement } from '@/domain/suggest';
 import type { Bed, GrowItem } from '@/domain/types';
 import { aBed, aPlot } from '@/test/db';
 import { crop, grew, inputFor, list, placements, plot, SEASON } from '@/test/drafting';
@@ -30,7 +30,8 @@ async function open() {
   const records = plot({ beds, plantings: await plantings() });
   const input = inputFor(await items(), records);
   const page = Object.assign(drafting(input), { input });
-  return { draft: page.draft, movesFor: page.movesFor, tweaks: tweaksOf(page) };
+  const ideas = helperIdeas(input, page.draft);
+  return { ideas, draft: page.draft, movesFor: page.movesFor, tweaks: tweaksOf(page) };
 }
 const the = (draft: Draft, cropId: string) => {
   const all = [...placements(draft), ...draft.unplaced, ...draft.leftOut];
@@ -380,4 +381,46 @@ it('does not take the size of the bed for the number that was wanted', async () 
   await page.tweaks.use(placements(page.draft), 'Your plan');
   await (await open()).tweaks.reopen();
   expect((await items())[0]?.plants).toBe(400);
+});
+
+const isWell = (one: object) =>
+  'sowings' in one && (one as Placement).sowings.every(({ fit }) => !fit.tight);
+
+it.each([{}, { plants: 3 }])('moves basil %o aside for marigolds, in one step', async (over) => {
+  await begin('tomato', ['basil', over]);
+  let page = await open();
+  expect(the(page.draft, 'basil')).toMatchObject({ among: { crop: { id: 'tomato' } } });
+  const count = (one: object) => ('sowings' in one ? (one as Placement).sowings[0]?.fit.count : 0);
+  const before = count(the(page.draft, 'basil'));
+  const [idea] = page.ideas;
+  expect(idea?.crop.id).toBe('french-marigold');
+  if (idea) await page.tweaks.addHelper(idea);
+  page = await open();
+  expect(the(page.draft, 'french-marigold')).toMatchObject({ among: { crop: { id: 'tomato' } } });
+  const basil = the(page.draft, 'basil');
+  expect(basil).toMatchObject({ among: null });
+  expect(isWell(basil)).toBe(true);
+  expect(count(basil)).toBe(before);
+});
+
+it('does the same for marigolds that are listed by hand', async () => {
+  await begin('tomato', 'basil');
+  const [{ id: _, createdAt, updatedAt, deletedAt, rev, ...flowers } = {} as GrowItem] =
+    list('french-marigold');
+  await repo.add('growItems', { ...flowers, plotId: beds[0]?.plotId ?? '' });
+  let page = await open();
+  // Until they have a place, nothing changes for the basil.
+  expect(the(page.draft, 'basil')).toMatchObject({ among: { crop: { id: 'tomato' } } });
+  await page.tweaks.placeNew();
+  page = await open();
+  expect(the(page.draft, 'french-marigold')).toMatchObject({ among: { crop: { id: 'tomato' } } });
+  expect(the(page.draft, 'basil')).toMatchObject({ among: null });
+  expect(isWell(the(page.draft, 'basil'))).toBe(true);
+});
+
+it('leaves basil that its owner keeps there, and offers no marigolds then', async () => {
+  await begin('tomato', 'basil');
+  const page = await open();
+  await page.tweaks.lock(the(page.draft, 'basil'), true);
+  expect((await open()).ideas.map(({ crop: { id } }) => id)).not.toContain('french-marigold');
 });

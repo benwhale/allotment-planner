@@ -60,3 +60,28 @@ test('a crop that is planned already gets them from its bed on My year, with an 
   await press(page, 'Undo');
   await expect(add).toBeVisible();
 });
+
+test('what is only tradition comes after, and says that it is not proven', async ({ page }) => {
+  await listForNextYear(page, 'Tomato, outdoor', 'Runner bean');
+  await press(page, 'Draft my plan');
+  await expect(heading(page, 'Draft my plan')).toBeVisible();
+  const rows = ideas(page).getByRole('listitem');
+  // There are strawberries as well, and three rows are enough to begin with.
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('French marigold');
+  await expect(rows.filter({ hasText: 'basil' })).toContainText('though not proven to help them');
+  await press(page, 'Show 1 more');
+  await expect(rows.filter({ hasText: 'nasturtium' })).toContainText('that is not proven.');
+  const { width, small } = await misfits(page);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  expect(small).toEqual([]);
+
+  await ideas(page)
+    .getByRole('button', { name: /nasturtium/ })
+    .click();
+  await putAway(page, /[Nn]asturtium plants? added to/);
+  await inDraft(page, 'Nasturtium').click();
+  await sheetAtRest(page);
+  await expect(sheet(page)).toContainText('Among the runner beans');
+  await expect(sheet(page)).toContainText('Traditionally grown to draw blackfly away');
+});

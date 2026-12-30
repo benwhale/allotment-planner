@@ -5,6 +5,7 @@
 import { addDays, daysBetween } from '../dates';
 import type { Dated } from '../grow-list/slot';
 import { editWindow, frostUnderCover, groundPeriod } from '../schedule';
+import { isByTradition, isKnownToHelp } from '../sharing';
 import { usualLayout } from '../spacing';
 import type { Bed, Crop, CropMethod, DateWindow, ISODate } from '../types';
 import type { Settled } from './arrange';
@@ -177,9 +178,12 @@ export function drafting(input: DraftInput, last?: Groundwork): Drafting {
   };
 }
 
-function propose(board: Board, options: ProposeOptions = {}): Places {
+function propose(board: Board, asked: ProposeOptions = {}): Places {
+  const { overFillers, within } = asked;
+  const only =
+    asked.only && new Set([...asked.only, ...(within ? [] : outdoneBy(asked.only, board))]);
+  const options = only ? { ...asked, only } : asked;
   const places = proposed(board, options);
-  const { only, overFillers, within } = options;
   if (!only || !overFillers) return places;
   const { wanted, known, stored } = board;
   const idOf = (crop: number) => (wanted[crop] as Wanted).item.id;
@@ -193,6 +197,23 @@ function propose(board: Board, options: ProposeOptions = {}): Places {
   const wider = new Set([...only, ...fillers.map(idOf)]);
   const others = proposed(board, { ...(within && { within }), only: wider });
   return lacks(others).length < lacks(places).length ? others : places;
+}
+
+/** What has its place among a crop by tradition only, now that something known to help that one is new. */
+function outdoneBy(ids: ReadonlySet<ItemId>, { wanted, plans, stored }: Board): ItemId[] {
+  const fresh = wanted.filter(({ item }) => ids.has(item.id));
+  return plans.flatMap(({ settled }) =>
+    settled.flatMap(({ crop, among }) => {
+      if (!among || stored.get(crop)?.isLocked) return [];
+      const { host } = among;
+      const main = 'chance' in host ? (wanted[host.crop] as Wanted).crop : host.crop;
+      const guest = wanted[crop] as Wanted;
+      const isOutdone =
+        isByTradition(main.id, guest.crop.id) &&
+        fresh.some((one) => isKnownToHelp(main.id, one.crop.id));
+      return isOutdone ? guest.item.id : [];
+    }),
+  );
 }
 
 function proposed(board: Board, { only, within, isAnother = false }: ProposeOptions): Places {

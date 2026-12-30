@@ -160,7 +160,7 @@ Sources: https://www.rhs.org.uk/biodiversity/carrot-fly · https://www.rhs.org.u
 - ‡ **Flowers for hoverflies/pollinators** (phacelia, calendula, poached egg plant) — plausible and harmless; RHS suggests leaving some poached egg plant to flower.
 - **Folklore — do not encode as rules:** "carrots love tomatoes", basil improving tomato flavour, beans "hating" onions, fennel antagonism, and most love/hate charts. The OpenFarm rescue dataset's own README warns that its companion data is unvetted wiki content.
 
-**Second look, 30 December 2026.** Lists of companions contradict each other, and many are about American pests (squash bugs, squash vine borers, tomato hornworms) that are not a problem here. So a pairing is in the app only if a trial or the RHS speaks for it, against something that there is in Britain. Abstracts and summaries were read, and not always the whole paper.
+**Second look, 30 December 2026.** Lists of companions contradict each other, and many are about American pests (squash bugs, squash vine borers, tomato hornworms) that are not a problem here. So a pairing counts as known only if a trial or the RHS speaks for it, against something that there is in Britain. The owner asked for the traditional ones too, worded as such: those that British gardeners do name, against pests that there are here, are offered after the others, say that they are not proven, and count for little in where a crop goes. Abstracts and summaries were read, and not always the whole paper.
 
 | Pairing | What there is | In the app |
 |---|---|---|
@@ -171,14 +171,19 @@ Sources: https://www.rhs.org.uk/biodiversity/carrot-fly · https://www.rhs.org.u
 | French marigold by runner beans | One RHS page says it helps against aphids, another that gardeners do it in hope. | Can be picked, not offered |
 | French marigold with carrots | UK, 1984: no effect. A Polish trial found some. | Left out |
 | French marigold, nasturtium, sage or thyme with cabbages | A 1979 trial found no difference. A Polish one found fewer aphids and flea beetles with marigolds. | Left out |
-| Nasturtium to draw blackfly off beans | Garden Organic says so. No trial found, and growers report blackfly on both. | Left out |
+| Nasturtium to draw blackfly off beans | Garden Organic says so. The RHS names nasturtiums by runner beans, but for the insects that they bring in. No trial found, and growers report blackfly on both. Thompson & Morgan name runner and French beans (search only, the page returned 403). | Offered for runner and climbing French beans, as tradition |
 | Basil or summer savory with broad beans | Trials of 2002 to 2005: fewer black bean aphids. Basil is tender, and broad beans are nearly over by the time that it can go out. | Left out |
-| Basil with tomatoes | No more yield in a garden trial. | Left out |
+| Basil with tomatoes | No more yield in a garden trial. Gardeners' World lists it. | Offered, as tradition |
+| Nasturtium with Brussels sprouts or kale | Gardeners' World: covers the ground and draws aphids away, but can swamp low plants, so not before the sprouts are 30 cm high. It feeds cabbage white caterpillars as well, and the 1979 trial speaks against it. | Left out |
+| Calendula with courgettes | Gardeners' World says so of squash, beans and tomatoes: it brings in pollinators, and what eats pests. Courgettes, which are squash, are our reading. No trial found. | Offered, as tradition, if it flowers by early August |
+| Borage with broad beans | Gardeners' World: hoverflies, whose larvae eat blackfly. No trial found. | Offered, as tradition, if it flowers by early June |
+| Leeks beside carrots | Gardeners' World: against carrot fly and leek moth. No trial found. | Settles which of two like beds is better, as tradition. The mesh stays |
+| Garlic with strawberries, sage with cabbages, mint with tomatoes | Named in British lists. Garlic goes in half a year before, sage and mint stay for years, and mint spreads. | Left out |
 | Clover below cabbages, sweet alyssum with lettuce or cabbages | Clover puts off cabbage root fly but competes. Alyssum brings hoverflies, and flea beetles to cabbages. | Left out for now |
 
 How many flowers go in is our own judgement, on the low side: about one marigold for three tomatoes and one borage for ten strawberries. The greenhouse trial had as many marigolds as tomatoes, and there they may have shaded them.
 
-More sources: https://www.rhs.org.uk/advice/grow-your-own/features/companion-planting · https://doi.org/10.1111/een.12880 · https://pmc.ncbi.nlm.nih.gov/articles/PMC6396911/ · https://link.springer.com/article/10.1007/s10340-006-0128-7 · https://link.springer.com/article/10.1007/s41348-023-00730-y
+More sources: https://www.rhs.org.uk/advice/grow-your-own/features/companion-planting · https://doi.org/10.1111/een.12880 · https://www.gardenersworld.com/plants/companion-planting-combinations/ · https://pmc.ncbi.nlm.nih.gov/articles/PMC6396911/ · https://link.springer.com/article/10.1007/s10340-006-0128-7 · https://link.springer.com/article/10.1007/s41348-023-00730-y
 
 Recommendation: no companion matrix. A short table with a source for each (`src/data/tables/sharing.ts`).
 

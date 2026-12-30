@@ -25,9 +25,16 @@ export async function changeItems(changes: Changes, label: string): Saved {
   return historyId;
 }
 
-/** Puts crops on the grow list. */
-export async function listCrops(items: readonly NewRecord<'growItems'>[], label: string): Saved {
+/** Puts crops on the grow list, and changes others for them in the same step. */
+export async function listCrops(
+  items: readonly NewRecord<'growItems'>[],
+  label: string,
+  changes: Changes = new Map(),
+): Saved {
   const { historyId } = await repo.transaction(label, async (tx) => {
+    for (const [id, fields] of changes) {
+      if (await tx.get('growItems', id)) await tx.update('growItems', id, fields);
+    }
     for (const item of items) await tx.add('growItems', item);
   });
   return historyId;

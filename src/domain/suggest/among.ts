@@ -99,6 +99,11 @@ export function shareWith(
   const asked =
     helping(guest, main, bed) ?? plantsAsked(guest, household) ?? onItsOwn(guest, site, household);
 
+  // As many flowers as that are grown for themselves, and would crowd the main crop.
+  const partner = guestsFor(host.crop.id).find(({ cropId }) => cropId === crop.id);
+  const most = partner?.isTradition && crop.category === 'flower' ? partner.helps?.most : undefined;
+  if (most !== undefined && (asked ?? Number.POSITIVE_INFINITY) > most) return null;
+
   const tryOn = (chance: Chance | null, isLast = false): Shared | null => {
     const [dated] = chance?.sowings ?? [];
     if (!chance || !dated) return null;
@@ -150,7 +155,14 @@ export function shareWith(
 /** A few, for flowers that are there to help and of which nobody has said how many. */
 function helping({ item, crop }: Wanted, main: Planted, bed: Site['bed']): number | undefined {
   const partner = guestsFor(main.ctx.crop.id).find(({ cropId }) => cropId === crop.id);
-  if (!partner?.helps || item.plants !== undefined || item.amount !== undefined) return undefined;
+  // Basil that is on the list is there for the kitchen, and not only for the tomatoes.
+  if (
+    !partner?.helps ||
+    crop.category !== 'flower' ||
+    item.plants !== undefined ||
+    item.amount !== undefined
+  )
+    return undefined;
   return helpersFor(partner, main.planting.plantCount ?? fitOf(main, bed, []).count);
 }
 

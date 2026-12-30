@@ -1,7 +1,8 @@
 /** Which crops are known to do well on the same ground. */
 import { GOOD_NEIGHBOURS, GOOD_TOGETHER, type GoodTogether } from '../../data/tables/sharing';
 
-export interface Partner extends Pick<GoodTogether, 'how' | 'source' | 'why' | 'helps'> {
+export interface Partner
+  extends Pick<GoodTogether, 'how' | 'source' | 'why' | 'helps' | 'isTradition'> {
   cropId: string;
 }
 
@@ -9,9 +10,14 @@ function partners(pick: (group: GoodTogether) => readonly string[] | null): Part
   const found = new Map<string, Partner>();
   for (const group of GOOD_TOGETHER) {
     for (const cropId of pick(group) ?? []) {
-      const { how, source, why, helps } = group;
+      const { how, source, why, helps, isTradition } = group;
       if (!found.has(cropId)) {
-        found.set(cropId, { cropId, how, source, ...(why && { why }), ...(helps && { helps }) });
+        found.set(cropId, {
+          ...{ cropId, how, source },
+          ...(why && { why }),
+          ...(helps && { helps }),
+          ...(isTradition && { isTradition }),
+        });
       }
     }
   }
@@ -58,6 +64,27 @@ export const goWellTogether = (
 export const neighbourWords = (cropId: string, besideId: string): string | undefined =>
   GOOD_NEIGHBOURS.find(({ crops, beside }) => crops.includes(cropId) && beside.includes(besideId))
     ?.why;
+
+/** Whether something that is known to help a crop is grown for it, and not only by tradition. */
+export const isKnownToHelp = (hostCropId: string, guestCropId: string): boolean =>
+  guestsFor(hostCropId).some((p) => p.cropId === guestCropId && p.helps && !p.isTradition);
+
+/** Whether there is anything that is known to help a crop. */
+export const hasKnownHelp = (hostCropId: string): boolean =>
+  guestsFor(hostCropId).some((p) => Boolean(p.helps) && !p.isTradition);
+
+/** Whether a crop is grown among another only because gardeners have long done so. */
+export const isByTradition = (hostCropId: string, guestCropId: string): boolean =>
+  guestsFor(hostCropId).some((p) => p.cropId === guestCropId && p.isTradition);
+
+/** Whether that is for two crops side by side. */
+export const isNeighbourByTradition = (one: string, other: string): boolean =>
+  GOOD_NEIGHBOURS.some(
+    ({ crops, beside, isTradition }) =>
+      isTradition &&
+      ((crops.includes(one) && beside.includes(other)) ||
+        (crops.includes(other) && beside.includes(one))),
+  );
 
 /** Whether either of two crops does better beside the other. */
 export const areGoodNeighbours = (one: string, other: string): boolean =>
