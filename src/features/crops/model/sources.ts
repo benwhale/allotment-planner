@@ -3,6 +3,7 @@
 const NAMES: Record<string, string> = {
   'rhs.org.uk': 'Royal Horticultural Society',
   'rhsplants.co.uk': 'RHS Plants',
+  'johnnyseeds.com': 'Johnny’s Selected Seeds',
   'kingsseeds.com': 'Kings Seeds',
   'thompson-morgan.com': 'Thompson & Morgan',
   'dobies.co.uk': 'Dobies',

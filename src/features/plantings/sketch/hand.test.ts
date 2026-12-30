@@ -514,6 +514,8 @@ describe('a crop does what the sign on the bed says', () => {
         const { landing } = comeTo(empty, there, bedful);
         const now = put(landing, empty, day);
         const until = now.all[0]?.ground?.until;
+        // Strawberries stay, so nothing has their ground next, and only borage does well there.
+        if (until === null) continue;
         if (!until) throw new Error(`${there} is not in the bed`);
         const from = addDays(until, 3);
         const salad = startedFrom('lambs-lettuce', 'direct-sow', { from, to: addDays(from, 7) });

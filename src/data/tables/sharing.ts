@@ -1,5 +1,13 @@
 /** Crops that are known to do well on the same ground, each pairing with where that is from. */
 
+/** How many go in to help. No trial has settled that, so these are our own, and on the low side. */
+export interface Helping {
+  /** One of them for so many plants of the main crop. */
+  onePer: number;
+  least: number;
+  most: number;
+}
+
 export interface GoodTogether {
   /** Any of these is the main crop. */
   hosts: readonly string[];
@@ -10,6 +18,8 @@ export interface GoodTogether {
   source: string;
   /** What the guests do for the main crop, where that does not follow from how the two grow. */
   why?: string;
+  /** They are grown for the sake of the main crop, so a few are worth offering to who has that. */
+  helps?: Helping;
   /** What to know before starting. */
   note?: { text: string; source: string };
 }
@@ -61,11 +71,21 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     source: 'https://www.bhaf.org.uk/content/advice/gardening-advice-a-z/gardening-terminology',
   },
   {
-    hosts: ['tomato', 'runner-bean'],
+    // Gardeners put them by runner beans in the hope of the same, so nobody is offered them there.
+    hosts: ['runner-bean'],
     guests: ['french-marigold'],
     how: 'season',
     source: 'https://www.rhs.org.uk/advice/grow-your-own/features/three-sisters',
-    why: 'Their smell helps to keep aphids away.',
+    why: 'Their smell may help to keep aphids away.',
+  },
+  {
+    // The whitefly trials were under glass, and the RHS advises it for tomatoes in general.
+    hosts: ['tomato'],
+    guests: ['french-marigold'],
+    how: 'season',
+    source: 'https://www.rhs.org.uk/advice/grow-your-own/features/companion-planting',
+    why: 'Their smell may help to keep whitefly and aphids away.',
+    helps: { onePer: 3, least: 2, most: 4 },
   },
   {
     // This only works from the start of the season.
@@ -74,5 +94,38 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     how: 'season',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6396911/',
     why: 'Their smell helps to keep whitefly away.',
+    helps: { onePer: 3, least: 2, most: 4 },
+  },
+  {
+    // Tried in British gardens and allotments: about a third more fruit, by number and by weight.
+    hosts: ['strawberry'],
+    guests: ['borage'],
+    how: 'season',
+    source: 'https://doi.org/10.1111/een.12880',
+    why: 'It brings in insects that pollinate them, for more and better fruit.',
+    helps: { onePer: 10, least: 1, most: 3 },
+  },
+];
+
+/** Crops that do better side by side, each on ground of its own. */
+export interface GoodNeighbours {
+  crops: readonly string[];
+  beside: readonly string[];
+  source: string;
+  why: string;
+}
+
+/**
+ * Only what trials bear out for pests that there are in Britain. Lists of companions have many more,
+ * and contradict each other: docs/research/02 §7 says what was left out, and why.
+ */
+export const GOOD_NEIGHBOURS: readonly GoodNeighbours[] = [
+  {
+    // Fewer carrot flies while the onions were young and leafy, and no fewer once they made bulbs.
+    // Others found less of a difference, so it settles only which of two like beds is better.
+    crops: ['carrot'],
+    beside: ['onion', 'shallot', 'spring-onion'],
+    source: 'https://agris.fao.org/search/en/records/65deb2ea0f3e94b9e5d08c14',
+    why: 'Young onions beside them can put carrot fly off a little. They still need their mesh',
   },
 ];

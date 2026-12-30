@@ -18,6 +18,7 @@ import {
   worstLevel,
 } from '../rotation';
 import { canLiftAll } from '../schedule';
+import { areGoodNeighbours, guestsFor, neighbourWords } from '../sharing';
 import type { Bed, Crop, ISODate, Reason, Rect, RotationGroup, Shape } from '../types';
 import { canShare, type Shared } from './among';
 import { type Con, isAvoided, rotationTerms, sumOf, type Term } from './fits';
@@ -180,12 +181,17 @@ export function createArranger(
       if ((host.mask & INSIDE) !== mask || !canShare(host, wanted[crop] as Wanted)) continue;
       const shared = isSettled(source) && source.among ? null : known.among(crop, site, source);
       if (!shared) continue;
-      const { chance, reason } = shared;
+      const { chance } = shared;
+      const partner = guestsFor(host.crop.id).find(({ cropId }) => cropId === cropAt(crop).id);
+      const why = partner?.why?.replace(/\.$/, '');
+      const reason: Reason | undefined =
+        shared.reason ?? (why ? { kind: 'text', text: why } : undefined);
+      const worth = partner?.helps ? WEIGHTS.helps : WEIGHTS.among;
       const stay = { from: chance.from, until: later(chance.until, restAfter(cropAt(crop))) };
       if (others.some((other) => other !== host && isTogether(other, stay))) continue;
       const terms: Term[] = [
         ...timeTerms(crop, site, part, chance),
-        { points: WEIGHTS.among, ...(reason && { pro: reason }) },
+        { points: worth, ...(reason && { pro: reason }) },
       ];
       const points = sumOf(terms);
       if (found && found.points >= points) continue;
@@ -375,7 +381,12 @@ function companyTerms(crop: Crop, beside: readonly Present[]): Term[] {
     beside.flatMap((other) => (rotationRules[other.group] ? other.group : [])),
   );
   const isKin = groups.delete(group);
-  const mixed = { points: -WEIGHTS.mixed * groups.size };
+  const friends = beside.filter((other) => areGoodNeighbours(crop.id, other.crop.id));
+  const why = friends.map((other) => neighbourWords(crop.id, other.crop.id)).find(Boolean);
+  const mixed: Term = {
+    points: (friends.length > 0 ? WEIGHTS.neighbours : 0) - WEIGHTS.mixed * groups.size,
+    ...(why && { pro: { kind: 'text', text: why } }),
+  };
   const spreader = beside.find(
     (other) =>
       catchesBlight(crop) && catchesBlight(other.crop) && isPotato(crop) !== isPotato(other.crop),

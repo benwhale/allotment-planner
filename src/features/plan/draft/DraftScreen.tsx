@@ -19,6 +19,7 @@ import { useTimelineInput } from '../timeline/TimelineView';
 import { CropSheet } from './CropSheet';
 import { DraftPicture } from './DraftPicture';
 import { type Drafted, useDraft } from './data';
+import { HelpersCard } from './Helpers';
 import { PLOT, pathToBeds, pathToChoose, pathToSketch, YEAR } from './paths';
 import { SeedForDraft } from './SeedForDraft';
 import { SpareGround } from './SpareGround';
@@ -269,6 +270,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
               </Card>
             )}
 
+            <HelpersCard drafted={drafted} />
             <SpareGround
               spare={spare}
               drafted={drafted}

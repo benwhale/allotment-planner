@@ -29,7 +29,7 @@ import { isShort, plantsAsked, plotsFor, sizeIn } from './sizes';
 import type { Chance, Timing, Wanted } from './timing';
 
 /** The main crop of some ground: one that is there already, or one of the draft. */
-export type Host = Standing | (Wanted & { chance: Chance; part: Part });
+export type Host = Standing | (Wanted & { chance: Pick<Chance, 'method' | 'sowings'>; part: Part });
 
 /** A crop among another one. */
 export interface Shared {
@@ -85,7 +85,7 @@ export function shareWith(
     const alone = joined(among, joining, chance.method.id, { ...dates, plantCount: undefined });
     const { ground } = alone;
     // It never goes in first, because planting the main crop would disturb it.
-    if (!ground?.from || !main.ground?.from || ground.from < main.ground.from) return null;
+    if (!ground?.from || !main.ground || ground.from < (main.ground.from ?? '')) return null;
     if (!isThereAmong(ground, among)) return null;
     const company = companyFor(alone, among);
     if (!company || company.reasons.some(isWarning)) return null;

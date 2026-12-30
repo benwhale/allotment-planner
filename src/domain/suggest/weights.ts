@@ -71,9 +71,13 @@ export const WEIGHTS = {
   goodAfter: { heavy: 10, moderate: 10, light: 4 },
   /** On ground that another crop has already, where the two are known to do well together. */
   among: 12,
+  /** The same for flowers that are there for that crop. By themselves they would do nothing for it. */
+  helps: 40,
   /** Beside its own family, and beside another one that has a place in the rotation. */
   family: 10,
   mixed: 5,
+  /** Beside one that does it good. It has to make up for two families in a bed, and little more. */
+  neighbours: 10,
   /** Beside one of its own family that a disease comes from. */
   spreads: 15,
 

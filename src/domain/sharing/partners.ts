@@ -1,7 +1,7 @@
 /** Which crops are known to do well on the same ground. */
-import { GOOD_TOGETHER, type GoodTogether } from '../../data/tables/sharing';
+import { GOOD_NEIGHBOURS, GOOD_TOGETHER, type GoodTogether } from '../../data/tables/sharing';
 
-export interface Partner extends Pick<GoodTogether, 'how' | 'source' | 'why'> {
+export interface Partner extends Pick<GoodTogether, 'how' | 'source' | 'why' | 'helps'> {
   cropId: string;
 }
 
@@ -9,11 +9,26 @@ function partners(pick: (group: GoodTogether) => readonly string[] | null): Part
   const found = new Map<string, Partner>();
   for (const group of GOOD_TOGETHER) {
     for (const cropId of pick(group) ?? []) {
-      const { how, source, why } = group;
-      if (!found.has(cropId)) found.set(cropId, { cropId, how, source, ...(why && { why }) });
+      const { how, source, why, helps } = group;
+      if (!found.has(cropId)) {
+        found.set(cropId, { cropId, how, source, ...(why && { why }), ...(helps && { helps }) });
+      }
     }
   }
   return [...found.values()];
+}
+
+/**
+ * How many of a flower go in for the sake of a crop. Undefined for one that is grown for itself, which
+ * has as much room as there is.
+ */
+export function helpersFor(
+  { helps }: Pick<Partner, 'helps'>,
+  hostPlants: number | undefined,
+): number | undefined {
+  if (!helps) return undefined;
+  const { onePer, least, most } = helps;
+  return Math.min(most, Math.max(least, Math.round((hostPlants ?? 0) / onePer)));
 }
 
 /** What goes well among a crop, best known first. */
@@ -38,3 +53,12 @@ export const goWellTogether = (
   how?: GoodTogether['how'],
 ): boolean =>
   guestsFor(hostCropId).some((p) => p.cropId === guestCropId && (!how || p.how === how));
+
+/** What a crop gains from standing beside another, on ground of its own. Undefined for most. */
+export const neighbourWords = (cropId: string, besideId: string): string | undefined =>
+  GOOD_NEIGHBOURS.find(({ crops, beside }) => crops.includes(cropId) && beside.includes(besideId))
+    ?.why;
+
+/** Whether either of two crops does better beside the other. */
+export const areGoodNeighbours = (one: string, other: string): boolean =>
+  Boolean(neighbourWords(one, other) ?? neighbourWords(other, one));

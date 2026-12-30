@@ -373,7 +373,10 @@ describe('crops on the same ground', () => {
     const tomatoes = onMixGround(today, 'tomato', { plan: { plantOut: day('2027-06-05') } });
     const marigolds = guestOptions([tomatoes], [], place, { cropOf: builtInCatalogue.crop });
     const words = marigolds.map(({ proposal }) => guestWords(proposal, today)).join('\n');
-    expect(words).toContain('Their smell helps to keep aphids away.');
+    // A few of them do, however much room there is.
+    expect(words).toMatch(
+      /^[234] plants\..* Their smell may help to keep whitefly and aphids away\.$/m,
+    );
   });
 
   it('are planned, moved and changed under all of their names', () => {

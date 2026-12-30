@@ -481,7 +481,9 @@ describe('crops that are known to go well together', () => {
   it('say what one does for the other where that does not follow from how they grow', () => {
     const whyOf = (host: string) =>
       Object.fromEntries(guestsFor(host).map(({ cropId, why }) => [cropId, why]));
-    expect(whyOf('runner-bean')['french-marigold']).toBe('Their smell helps to keep aphids away.');
+    expect(whyOf('runner-bean')['french-marigold']).toBe(
+      'Their smell may help to keep aphids away.',
+    );
     expect(whyOf('sweetcorn')['climbing-french-bean']).toBeUndefined();
   });
 

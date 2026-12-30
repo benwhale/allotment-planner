@@ -160,7 +160,27 @@ Sources: https://www.rhs.org.uk/biodiversity/carrot-fly · https://www.rhs.org.u
 - ‡ **Flowers for hoverflies/pollinators** (phacelia, calendula, poached egg plant) — plausible and harmless; RHS suggests leaving some poached egg plant to flower.
 - **Folklore — do not encode as rules:** "carrots love tomatoes", basil improving tomato flavour, beans "hating" onions, fennel antagonism, and most love/hate charts. The OpenFarm rescue dataset's own README warns that its companion data is unvetted wiki content.
 
-Recommendation: no companion matrix. Ship 3–4 evidence-rated tips attached to the relevant crop.
+**Second look, 30 December 2026.** Lists of companions contradict each other, and many are about American pests (squash bugs, squash vine borers, tomato hornworms) that are not a problem here. So a pairing is in the app only if a trial or the RHS speaks for it, against something that there is in Britain. Abstracts and summaries were read, and not always the whole paper.
+
+| Pairing | What there is | In the app |
+|---|---|---|
+| French marigold with greenhouse tomatoes | Newcastle, 2019: less whitefly if they are there from the start, little once it has built up. No more fruit. | Offered |
+| French marigold with outdoor tomatoes | The RHS advises it against whitefly, thrips and aphids. No outdoor trial found. | Offered, as "may help" |
+| Borage with strawberries | Sussex, 2020, in British gardens and allotments: 35% more fruits and 32% more weight. It has to flower with them. | Offered |
+| Onions beside carrots | UK, 1984: fewer carrot flies while the onions were young, no fewer once they made bulbs. Finland, seven years: slightly less damage. | Settles which of two like beds is better. The mesh stays |
+| French marigold by runner beans | One RHS page says it helps against aphids, another that gardeners do it in hope. | Can be picked, not offered |
+| French marigold with carrots | UK, 1984: no effect. A Polish trial found some. | Left out |
+| French marigold, nasturtium, sage or thyme with cabbages | A 1979 trial found no difference. A Polish one found fewer aphids and flea beetles with marigolds. | Left out |
+| Nasturtium to draw blackfly off beans | Garden Organic says so. No trial found, and growers report blackfly on both. | Left out |
+| Basil or summer savory with broad beans | Trials of 2002 to 2005: fewer black bean aphids. Basil is tender, and broad beans are nearly over by the time that it can go out. | Left out |
+| Basil with tomatoes | No more yield in a garden trial. | Left out |
+| Clover below cabbages, sweet alyssum with lettuce or cabbages | Clover puts off cabbage root fly but competes. Alyssum brings hoverflies, and flea beetles to cabbages. | Left out for now |
+
+How many flowers go in is our own judgement, on the low side: about one marigold for three tomatoes and one borage for ten strawberries. The greenhouse trial had as many marigolds as tomatoes, and there they may have shaded them.
+
+More sources: https://www.rhs.org.uk/advice/grow-your-own/features/companion-planting · https://doi.org/10.1111/een.12880 · https://pmc.ncbi.nlm.nih.gov/articles/PMC6396911/ · https://link.springer.com/article/10.1007/s10340-006-0128-7 · https://link.springer.com/article/10.1007/s41348-023-00730-y
+
+Recommendation: no companion matrix. A short table with a source for each (`src/data/tables/sharing.ts`).
 
 Sources: https://www.ncl.ac.uk/press/articles/archive/2019/03/whiteflieslimonene · https://warwick.ac.uk/fac/sci/lifesci/wcc/research/croppests/pests/companionplanting · https://agris.fao.org/search/en/records/65deb2ea0f3e94b9e5d08c14 · https://journal.fi/afs/article/download/72420/34216
 
@@ -344,5 +364,5 @@ RHS crop sources: https://www.rhs.org.uk/vegetables/tomatoes/grow-your-own · ht
 8. **Spacing engine.** Row and block modes, plants-per-bed calculation, multisown stations, mature-spread circles on the map, per-planting override.
 9. **Trees as map objects with influence zones.** Canopy shade plus a root-competition radius (default 1.5–2.5× canopy radius, adjustable) feeding the watering model as a higher depletion rate for overlapping beds; rootstock drives default size.
 10. **Hand-curated, cited dataset.** Around 100 crops in versioned, schema-validated files with `sources[]` and a `quality` flag; our own wording and numbers; link out to RHS pages rather than copying. Variety records override crop defaults (earliness, resistance, type).
-11. **Evidence-rated advice.** Companion tips limited to the three supported cases; everything else omitted rather than shown as fact.
+11. **Evidence-rated advice.** Companion tips limited to the supported cases of §7; everything else omitted rather than shown as fact.
 12. **Review debt.** Every ‡ value above, the regional frost dates, and Garden Organic / National Allotment Society guidance still need checking by a human or a later research pass before they are presented to the user as authoritative.
