@@ -76,6 +76,8 @@ export const WEIGHTS = {
    * this is more than all that a better bed does for them.
    */
   helps: 150,
+  /** Where that is only tradition. It is less than any warning takes off. */
+  tradition: 40,
   /** Beside its own family, and beside another one that has a place in the rotation. */
   family: 10,
   mixed: 5,

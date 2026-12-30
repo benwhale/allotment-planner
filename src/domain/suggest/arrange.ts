@@ -187,7 +187,8 @@ export function createArranger(
       const why = isLate ? undefined : partner?.why?.replace(/\.$/, '');
       const reason: Reason | undefined =
         shared.reason ?? (why ? { kind: 'text', text: why } : undefined);
-      const worth = isLate ? 0 : partner?.helps ? WEIGHTS.helps : WEIGHTS.among;
+      const helps = partner?.isTradition ? WEIGHTS.tradition : WEIGHTS.helps;
+      const worth = isLate ? 0 : partner?.helps ? helps : WEIGHTS.among;
       const stay = { from: chance.from, until: later(chance.until, restAfter(cropAt(crop))) };
       if (others.some((other) => other !== host && isTogether(other, stay))) continue;
       const terms: Term[] = [

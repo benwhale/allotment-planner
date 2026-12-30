@@ -1,7 +1,8 @@
 /** Which crops are known to do well on the same ground. */
 import { GOOD_NEIGHBOURS, GOOD_TOGETHER, type GoodTogether } from '../../data/tables/sharing';
 
-export interface Partner extends Pick<GoodTogether, 'how' | 'source' | 'why' | 'helps'> {
+export interface Partner
+  extends Pick<GoodTogether, 'how' | 'source' | 'why' | 'helps' | 'isTradition'> {
   cropId: string;
 }
 
@@ -9,9 +10,14 @@ function partners(pick: (group: GoodTogether) => readonly string[] | null): Part
   const found = new Map<string, Partner>();
   for (const group of GOOD_TOGETHER) {
     for (const cropId of pick(group) ?? []) {
-      const { how, source, why, helps } = group;
+      const { how, source, why, helps, isTradition } = group;
       if (!found.has(cropId)) {
-        found.set(cropId, { cropId, how, source, ...(why && { why }), ...(helps && { helps }) });
+        found.set(cropId, {
+          ...{ cropId, how, source },
+          ...(why && { why }),
+          ...(helps && { helps }),
+          ...(isTradition && { isTradition }),
+        });
       }
     }
   }

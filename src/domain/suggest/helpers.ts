@@ -1,6 +1,7 @@
 /**
  * A few plants that are there for the sake of a crop: French marigolds among the tomatoes, borage by
- * the strawberries. They need not be on the grow list, and nobody gets them without asking.
+ * the strawberries, and what gardeners put there by tradition. They need not be on the grow list, and
+ * nobody gets them without asking.
  */
 import { yearOf } from '../dates';
 import { areaM2 } from '../geometry';
@@ -25,6 +26,8 @@ export interface HelperIdea {
   plants: number;
   /** What it does for the host, as a sentence. */
   why: string;
+  /** Done by tradition, and not proven. */
+  isTradition: boolean;
   /** Among a crop of the draft it goes on the grow list, with the place of that one. */
   place?: Place;
   /** Among one that is planted or planned it becomes a planting. */
@@ -41,7 +44,7 @@ export function helperIdeas(
 ): HelperIdea[] {
   const { records, season } = input;
   const summer = summerOf(season);
-  return records.beds.flatMap((bed) => {
+  const all = records.beds.flatMap((bed) => {
     const placements = drafted.find((one) => one.bed.id === bed.id)?.placements ?? [];
     // Nobody has to note that last year's flowers are gone.
     const planted = plantedIn(bed, input).filter((one) => isThereWith(one, summer));
@@ -59,6 +62,8 @@ export function helperIdeas(
     // The same help once for each bed.
     return ideas.filter((one, n) => ideas.findIndex(({ key }) => key === one.key) === n);
   });
+  // What is known to help comes first.
+  return all.sort((a, b) => Number(a.isTradition) - Number(b.isTradition));
 }
 
 /** A crop that is planted or planned, for as long as it is there. */
@@ -88,7 +93,7 @@ function ideasFor(
   input: DraftInput,
 ): HelperIdea[] {
   const { records, season, frost, today } = input;
-  return guestsFor(host.crop.id).flatMap(({ cropId, helps, why }): HelperIdea[] => {
+  return guestsFor(host.crop.id).flatMap(({ cropId, helps, why, isTradition }): HelperIdea[] => {
     const crop = records.crop(cropId);
     if (!helps || !why || !crop || there.has(cropId) || isWaiting(cropId, input)) return [];
     const plants = helpersFor({ helps }, plantsIn(host, bed, input));
@@ -107,7 +112,15 @@ function ideasFor(
       },
     );
     if (!shared || !isInTime(helps, shared.chance, host.from)) return [];
-    const idea = { key: `${cropId} ${bed.id}`, bed, crop, host: host.crop, plants, why };
+    const idea = {
+      key: `${cropId} ${bed.id}`,
+      bed,
+      crop,
+      host: host.crop,
+      plants,
+      why,
+      isTradition: Boolean(isTradition),
+    };
     if ('sowings' in host) {
       const { kept: _, ...place } = host.place;
       return [{ ...idea, place }];

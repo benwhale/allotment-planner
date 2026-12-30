@@ -23,6 +23,11 @@ export interface GoodTogether {
   source: string;
   /** What the guests do for the main crop, where that does not follow from how the two grow. */
   why?: string;
+  /**
+   * Gardeners in Britain have long done so, and no trial bears it out. It is offered after what is known
+   * to help, its `why` says that it is not proven, and it counts for less in where the two go.
+   */
+  isTradition?: true;
   /** They are grown for the sake of the main crop, so a few are worth offering to who has that. */
   helps?: Helping;
   /** What to know before starting. */
@@ -110,6 +115,56 @@ export const GOOD_TOGETHER: readonly GoodTogether[] = [
     why: 'In flower with them, it brings in insects for more and better fruit.',
     helps: { onePer: 10, least: 1, most: 3, flowersBy: '06-10' },
   },
+  {
+    // No more fruit in a garden trial, but they like the same warmth.
+    hosts: ['tomato', 'tomato-greenhouse'],
+    guests: ['basil'],
+    how: 'season',
+    source: 'https://www.gardenersworld.com/plants/companion-planting-combinations/',
+    isTradition: true,
+    why: 'Traditionally grown with tomatoes, though not proven to help them.',
+    helps: { onePer: 2, least: 2, most: 4, withinDays: 42 },
+  },
+  {
+    // The RHS says that this is done in hope, and growers find blackfly on both.
+    hosts: ['runner-bean', 'climbing-french-bean'],
+    guests: ['nasturtium'],
+    how: 'season',
+    source: 'https://www.rhs.org.uk/advice/grow-your-own/features/companion-planting',
+    isTradition: true,
+    why: 'Traditionally grown to draw blackfly away from beans, though that is not proven.',
+    helps: { onePer: 8, least: 1, most: 3, withinDays: 42 },
+  },
+  {
+    // A trial with cabbages found no difference.
+    hosts: ['brussels-sprouts', 'kale'],
+    guests: ['nasturtium'],
+    how: 'season',
+    source: 'https://www.gardenersworld.com/plants/companion-planting-combinations/',
+    isTradition: true,
+    why: 'Traditionally grown to draw aphids away from the cabbage family, though that is not proven.',
+    helps: { onePer: 4, least: 1, most: 3, withinDays: 42 },
+  },
+  {
+    // For the hoverflies. Whether the crop is any better for them, nobody has shown.
+    hosts: ['courgette'],
+    guests: ['calendula'],
+    how: 'season',
+    source: 'https://www.gardenersworld.com/plants/companion-planting-combinations/',
+    isTradition: true,
+    why: 'Traditionally grown to bring in insects that pollinate and that eat aphids, though the gain is not proven.',
+    helps: { onePer: 1, least: 2, most: 3, withinDays: 42 },
+  },
+  {
+    // For the hoverflies again, whose young eat blackfly. It has to flower before the beans are over.
+    hosts: ['broad-bean'],
+    guests: ['borage'],
+    how: 'season',
+    source: 'https://www.gardenersworld.com/plants/companion-planting-combinations/',
+    isTradition: true,
+    why: 'Traditionally grown to bring in hoverflies, whose young eat blackfly, though the gain is not proven.',
+    helps: { onePer: 20, least: 1, most: 2, flowersBy: '06-10' },
+  },
 ];
 
 /** Crops that do better side by side, each on ground of its own. */
@@ -118,11 +173,13 @@ export interface GoodNeighbours {
   beside: readonly string[];
   source: string;
   why: string;
+  /** As for `GoodTogether`. */
+  isTradition?: true;
 }
 
 /**
- * Only what trials bear out for pests that there are in Britain. Lists of companions have many more,
- * and contradict each other: docs/research/02 §7 says what was left out, and why.
+ * What trials bear out for pests that there are in Britain, and then what is only tradition here. Lists
+ * of companions have many more, and contradict each other: docs/research/02 §7 says what was left out.
  */
 export const GOOD_NEIGHBOURS: readonly GoodNeighbours[] = [
   {
@@ -132,5 +189,12 @@ export const GOOD_NEIGHBOURS: readonly GoodNeighbours[] = [
     beside: ['onion', 'shallot', 'spring-onion'],
     source: 'https://agris.fao.org/search/en/records/65deb2ea0f3e94b9e5d08c14',
     why: 'Young onions beside them can put carrot fly off a little. They still need their mesh',
+  },
+  {
+    crops: ['carrot'],
+    beside: ['leek'],
+    source: 'https://www.gardenersworld.com/plants/companion-planting-combinations/',
+    why: 'Traditionally, carrots and leeks keep off each other’s pests, though that is not proven. Both still need their mesh',
+    isTradition: true,
   },
 ];

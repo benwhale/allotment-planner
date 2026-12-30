@@ -7,6 +7,7 @@
  */
 export const FILLERS: ReadonlySet<string> = new Set([
   'borage',
+  'calendula',
   'chervil',
   'chinese-cabbage',
   'coriander',
@@ -18,6 +19,7 @@ export const FILLERS: ReadonlySet<string> = new Set([
   'lettuce-hearting',
   'lettuce-loose-leaf',
   'mizuna',
+  'nasturtium',
   'pak-choi',
   'radish',
   'rocket',
