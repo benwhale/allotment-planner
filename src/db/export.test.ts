@@ -221,7 +221,8 @@ describe('backup', () => {
 
   it('keeps whether a bed is no-dig, and tells an older app that it is newer', async () => {
     const { db, repo } = testDb();
-    await repo.add('beds', { ...aBed('plot'), noDig: false });
+    const { result: plot } = await repo.add('plots', aPlot());
+    await repo.add('beds', { ...aBed(plot.id), noDig: false });
     const backup = JSON.stringify(await exportBackup(db, 0));
     expect(readBackup(backup).rows.beds).toMatchObject([{ noDig: false }]);
     expect(problem(backup, migrations.slice(0, 13))).toBe('newer-version');
