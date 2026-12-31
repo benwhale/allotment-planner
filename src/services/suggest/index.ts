@@ -6,7 +6,7 @@ import type { ReasonNames } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import { type SuggestInput, storedDraft } from '@/domain/suggest';
 import { usePlotRecords } from '@/services/plan';
-import { useFrostDates, usePlotTime, useUsualWarmth } from '@/services/weather';
+import { useFrostDates, usePlotTime } from '@/services/weather';
 
 export interface Asked {
   input: SuggestInput;
@@ -18,7 +18,6 @@ export function useSuggestInput(): Asked | undefined {
   const { date: today } = usePlotTime();
   const catalogue = useCatalogue();
   const frost = useFrostDates(yearOf(today));
-  const warmth = useUsualWarmth();
   const records = usePlotRecords(catalogue);
   const items = useRows('growItems');
   const packets = useRows('seedPackets');
@@ -30,7 +29,7 @@ export function useSuggestInput(): Asked | undefined {
     };
     const nameIn = (rows: readonly { id: string; name?: string | undefined }[]) => (id: string) =>
       rows.find((row) => row.id === id)?.name;
-    const input = { crops: catalogue.crops, items, packets, records, frost, today, warmth };
+    const input = { crops: catalogue.crops, items, packets, records, frost, today };
     return {
       input: { ...input, drafted: storedDraft(input) },
       names: {
@@ -42,7 +41,7 @@ export function useSuggestInput(): Asked | undefined {
         today,
       },
     };
-  }, [catalogue, records, items, packets, frost, today, warmth]);
+  }, [catalogue, records, items, packets, frost, today]);
 }
 
 /**

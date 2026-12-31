@@ -3,7 +3,7 @@ import { z } from 'zod';
 import starterFile from '../../docs/starter-plot.json';
 import { builtInCatalogue } from '../data/crops';
 import { DEFAULT_TIME_ZONE, dateInZone, monthOf, onYear, yearOf } from '../domain/dates';
-import { expectationOf, isDate } from '../domain/schedule';
+import { expectationOf } from '../domain/schedule';
 import {
   AreaSchema,
   BedSchema,
@@ -287,9 +287,7 @@ export async function correctGuesses(
           const start = startOf(p, grownAs(p).method, today);
           const { plantOut: _, ...since } = actual;
           // The dates that were worked out from the guess go with it. Those that the user set stay.
-          const own = pinned
-            .filter(isDate)
-            .flatMap(({ stage }) => (plan[stage] ? [[stage, plan[stage]]] : []));
+          const own = pinned.flatMap(({ stage }) => (plan[stage] ? [[stage, plan[stage]]] : []));
           await tx.update('plantings', id, {
             ...start,
             actual: { ...start.actual, ...since },

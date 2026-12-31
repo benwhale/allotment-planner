@@ -23,9 +23,8 @@ import type {
   Task,
   WeatherDay,
 } from '@/domain/types';
-import type { Warmth } from '@/domain/weather';
 import { once } from '../once';
-import { useFrostDates, usePlotTime, useUsualWarmth, useWeather } from '../weather';
+import { useFrostDates, usePlotTime, useWeather } from '../weather';
 
 /** Undefined while loading. Without any weather the dates go by the calendar and by what was seen. */
 export function useForecasts(): PlotForecasts | undefined {
@@ -46,8 +45,7 @@ export function useObservationPrompts(): Task[] | undefined {
 /** Changes to the plan to propose, each followed by the other ways out. Undefined while loading. */
 export function usePlanAdjustments(): PlanAdjustment[] | undefined {
   const { date } = usePlotTime();
-  const [frost, warmth] = [useFrost(date), useUsualWarmth()];
-  return adjustments(useForecasts(), useLayout(), useRecords(), frost, date, warmth);
+  return adjustments(useForecasts(), useLayout(), useRecords(), useFrost(date), date);
 }
 
 /** Works out what a change to the plan would store. Undefined while loading. */
@@ -141,7 +139,6 @@ const adjustments = once(
     records: Records | undefined,
     frost: FrostDates,
     today: ISODate,
-    warmth: Warmth | null,
   ) => {
     if (!all || !layout || !records) return undefined;
     const { library, growItems: items, taskStates } = records;
@@ -161,7 +158,6 @@ const adjustments = once(
             packets: known.seedPackets,
             frost,
             today,
-            warmth,
           });
           return drafted;
         },

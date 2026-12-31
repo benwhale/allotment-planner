@@ -122,9 +122,9 @@ export function lateFor(
 export function bedsForHand(
   hand: Hand,
   records: PlotRecords,
-  { frost, today, warmth }: Pick<Growing, 'frost' | 'today' | 'warmth'>,
+  { frost, today }: Pick<Growing, 'frost' | 'today'>,
 ): BedChoice[] {
-  return bedsFor(hand.wanted, records, frost, today, warmth);
+  return bedsFor(hand.wanted, records, frost, today);
 }
 
 /** How something would stand in a bed. */

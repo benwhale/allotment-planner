@@ -1,9 +1,8 @@
 /** How fast time goes for a crop: by the day, or by how warm it is where it stands. */
 import { addDays } from '../dates';
-import type { ScheduleContext } from '../schedule';
-import { goesByWarmth, growingOf } from '../schedule/pace';
-import type { CropMethod, ISODate } from '../types';
-import type { Warmth, YearKind } from '../weather';
+import { type ScheduleContext, withVariety } from '../schedule';
+import type { Cover, CropMethod, ISODate } from '../types';
+import type { Growing, Warmth, YearKind } from '../weather';
 import type { Outside } from './ending';
 import type { OwnRecord } from './record';
 
@@ -22,6 +21,25 @@ export interface Pace {
 }
 
 const BY_DAYS: Pace = { after: (from, days) => addDays(from, days), reaching: null };
+
+/** Under glass it is warmer than any forecast says, and nobody knows by how much. */
+const LIKE_OUTSIDE: readonly Cover[] = ['open', 'mesh', 'fleece', 'cloche'];
+
+/** From what warmth a crop grows when the library does not say (research 10 §5.2). */
+const TENDER_BASE_C = 10;
+const HARDY_BASE_C = 4.4;
+
+function growingOf({ crop, variety }: ScheduleContext): Growing {
+  if (crop.thermal) return crop.thermal;
+  const isTender = withVariety(crop, variety).hardiness === 'tender';
+  return { baseC: isTender ? TENDER_BASE_C : HARDY_BASE_C };
+}
+
+/** Only a crop that warmth brings on goes by the weather, and only where the weather reaches it. */
+export const goesByWarmth = (
+  { pace = 'warmth' }: Pick<CropMethod, 'pace'>,
+  { cover = 'open' }: Pick<ForecastContext, 'cover'>,
+): boolean => pace === 'warmth' && LIKE_OUTSIDE.includes(cover);
 
 export function paceOf(method: Pick<CropMethod, 'pace'>, ctx: ForecastContext): Pace {
   const { warmth } = ctx;

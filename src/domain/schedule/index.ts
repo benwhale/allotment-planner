@@ -21,7 +21,6 @@ export {
 export * from './edit';
 export * from './ending';
 export * from './growth';
-export { goesByWarmth, isLikeOutside } from './pace';
 export { type Phases, phasesOf, type Stay as PhaseStay } from './phases';
 export {
   asPlanned,
@@ -32,7 +31,6 @@ export {
   expectationOf,
   type GroundPeriod,
   groundPeriod,
-  isDate,
   isInBed,
   lastChanceOf,
   reflow,

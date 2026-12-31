@@ -19,7 +19,6 @@ import {
   usualLayout,
 } from '../spacing';
 import type { Bed, FrostDates, ISODate, Pin, Planting, Rect, Support } from '../types';
-import type { Warmth } from '../weather/warmth';
 import { type Dates, seasonFor } from './index';
 
 /** Another planting in the bed, for as long as it is there. */
@@ -37,8 +36,6 @@ export interface Place {
   /** Already moved for what covers the bed. */
   frost: FrostDates;
   today: ISODate;
-  /** What is usual there. Without it, or under glass, repeat sowings are spaced by days alone. */
-  warmth?: Warmth | null | undefined;
 }
 
 /** The dates of a crop, and what has been done so far. */

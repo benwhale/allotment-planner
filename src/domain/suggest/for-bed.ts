@@ -22,7 +22,6 @@ import type {
   Suggestion,
   Variety,
 } from '../types';
-import type { Warmth } from '../weather/warmth';
 import { createArranger, type Settled } from './arrange';
 import { alreadyIn, needsCover } from './board';
 import type { Drafted } from './drafted';
@@ -49,8 +48,6 @@ export interface SuggestInput {
   /** The plot's own, before any cover. */
   frost: FrostDates;
   today: ISODate;
-  /** What is usual on the plot, for the gaps between repeat sowings. */
-  warmth?: Warmth | null | undefined;
   /** What a draft has for each bed, which counts as planned. */
   drafted?: Drafted;
   /** These plantings make way, so their ground is free. They stay in the history of the bed. */
@@ -238,7 +235,6 @@ function inSeason(gaps: readonly Gap[], season: number, input: SuggestInput): Be
       frost,
       today,
       household: input.records.plot.household,
-      warmth: input.warmth,
     }),
     found.map(({ gap }) => gap.from),
   );

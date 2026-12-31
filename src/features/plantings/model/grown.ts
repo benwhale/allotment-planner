@@ -8,7 +8,6 @@ import {
   type GroundPeriod,
   groundPeriod,
   isInBed,
-  isLikeOutside,
   type ScheduleContext,
   statusOf,
   titleOf,
@@ -48,8 +47,6 @@ export interface Growing {
   /** The plot's own, before any cover. */
   frost: FrostDates;
   today: ISODate;
-  /** What is usual there. Null until its history has loaded. */
-  warmth?: Place['warmth'];
 }
 
 /** Null when the library no longer has the crop. */
@@ -147,20 +144,14 @@ export function byPhase(all: readonly Grown[]): Record<Phase, Grown[]> {
 export function placeIn(
   bed: Pick<Bed, 'id' | 'shape' | 'cover'>,
   all: readonly Grown[],
-  { frost, today, warmth }: Pick<Growing, 'frost' | 'today' | 'warmth'>,
+  { frost, today }: Pick<Growing, 'frost' | 'today'>,
 ): Place {
   const neighbours = all.flatMap((g) => {
     if (g.row.bedId !== bed.id || !g.ground || phaseOf(g) === 'past') return [];
     const { id, hostId, region } = g.row;
     return [{ id, hostId, region, noun: cropNoun(g.crop), ...g.ground }];
   });
-  return {
-    bed,
-    neighbours,
-    frost: frostUnderCover(frost, bed.cover),
-    today,
-    warmth: isLikeOutside(bed.cover) ? warmth : null,
-  };
+  return { bed, neighbours, frost: frostUnderCover(frost, bed.cover), today };
 }
 
 /** A planting among its repeat sowings. */

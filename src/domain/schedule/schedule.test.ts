@@ -361,7 +361,7 @@ describe('repeat sowings', () => {
 
   it('says how many sowings are worth offering, whatever the interval', () => {
     const most = (crop: typeof lettuce, first: string, every: number) =>
-      mostSowings(choice(crop), frost, first, every).length;
+      mostSowings(choice(crop), frost, first, every);
     expect(most(lettuce, '2027-04-10', 14)).toBe(9);
     expect(most(lettuce, '2027-04-10', 28)).toBe(5);
     expect(most(lettuce, '2027-04-10', 3)).toBe(12); // never more than a dozen

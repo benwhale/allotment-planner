@@ -228,10 +228,19 @@ describe('backup', () => {
     expect(problem(backup, migrations.slice(0, 13))).toBe('newer-version');
   });
 
+  it('keeps which photos a seed packet has, and tells an older app that it is newer', async () => {
+    const { db, repo } = testDb();
+    await repo.add('plots', aPlot());
+    await repo.add('seedPackets', { cropId: 'leek', varietyName: '', photoIds: ['a'] });
+    const backup = JSON.stringify(await exportBackup(db, 0));
+    expect(readBackup(backup).rows.seedPackets).toMatchObject([{ photoIds: ['a'] }]);
+    expect(problem(backup, migrations.slice(0, 14))).toBe('newer-version');
+  });
+
   it('tells an app from before harvests were shifted that a backup is newer', async () => {
     const { db } = await usedDb();
     const backup = JSON.stringify(await exportBackup(db, 0));
-    expect(problem(backup, migrations.slice(0, 14))).toBe('newer-version');
+    expect(problem(backup, migrations.slice(0, 15))).toBe('newer-version');
   });
 
   it('brings an older backup up to date with the same steps as the database', async () => {

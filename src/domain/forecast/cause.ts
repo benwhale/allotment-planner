@@ -2,13 +2,12 @@
 import { addDays, daysBetween, monthOf } from '../dates';
 import type { BedInfluences } from '../influences';
 import { choiceOf, expectationOf, isTransplanted, plantingAgeDays } from '../schedule';
-import { goesByWarmth } from '../schedule/pace';
 import { maxHoldDays } from '../schedule/resolve';
 import type { HarvestForecast, ISODate, Planting, Reason } from '../types';
 import type { BedWater } from '../water';
 import type { Signs } from './ending';
 import { later } from './estimate';
-import type { ForecastContext } from './pace';
+import { type ForecastContext, goesByWarmth } from './pace';
 
 export interface Around {
   /** The bed's water over the last weeks. */

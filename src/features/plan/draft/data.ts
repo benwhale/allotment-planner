@@ -10,7 +10,7 @@ import { type DraftInput, type Drafting, drafting, type SuggestInput } from '@/d
 import type { TaskState } from '@/domain/types';
 import type { MapLayout } from '@/map';
 import { usePlotRecords } from '@/services/plan';
-import { useFrostDates, useUsualWarmth } from '@/services/weather';
+import { useFrostDates } from '@/services/weather';
 
 export interface Drafted extends Drafting {
   input: DraftInput & Pick<SuggestInput, 'crops' | 'packets'>;
@@ -31,13 +31,12 @@ export function useDraft(season: number): Drafted | undefined {
   const crops = catalogue?.crops;
   const records = usePlotRecords(catalogue);
   const frost = useFrostDates(yearOf(today));
-  const warmth = useUsualWarmth();
   const input = useMemo(
     () =>
       items && records && packets && crops
-        ? { items, records, packets, crops, season, frost, today, warmth }
+        ? { items, records, packets, crops, season, frost, today }
         : undefined,
-    [items, records, packets, crops, season, frost, today, warmth],
+    [items, records, packets, crops, season, frost, today],
   );
   const names = useMemo((): ReasonNames | undefined => {
     if (!layout || !catalogue) return undefined;

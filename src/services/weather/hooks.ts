@@ -6,8 +6,7 @@ import { DEFAULT_TIME_ZONE } from '@/domain/dates';
 import { frostDates } from '@/domain/frost';
 import { formatAgo } from '@/domain/reasons';
 import type { FrostDates } from '@/domain/types';
-import { type PlotTime, type Warmth, warmthOf } from '@/domain/weather';
-import { once } from '../once';
+import type { PlotTime } from '@/domain/weather';
 import { weatherService } from './instance';
 import type { WeatherState } from './service';
 import { localTimeIn } from './zone';
@@ -88,12 +87,6 @@ export function useIsWeatherAwaited(orElse = false): boolean {
   }, []);
   return !isOver && (status === 'loading' || orElse);
 }
-
-/** What is usual never depends on the day, and it is slow to work out, so there is one for the app. */
-const usualWarmth = once((climate: WeatherState['climate']) => warmthOf([], climate, '2000-01-01'));
-
-/** How warm it usually is on the plot. Null until its history has loaded. */
-export const useUsualWarmth = (): Warmth | null => usualWarmth(useWeather().climate);
 
 /** Frost dates for a year, from local history, the microclimate and the user's own dates. */
 export function useFrostDates(year: number): FrostDates {
