@@ -5,7 +5,7 @@
  */
 import { areaM2 } from '../geometry';
 import { isLifted } from '../schedule';
-import type { Amendment, Bed, Plot, Task } from '../types';
+import type { Amendment, Plot, Task } from '../types';
 import type { Job } from './agenda';
 import type { CropLibrary, PlotRecords } from './gather';
 

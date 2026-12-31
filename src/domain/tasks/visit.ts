@@ -4,6 +4,7 @@
  */
 import { addDays } from '../dates';
 import { formatDay, plural } from '../reasons';
+import { capital } from '../reasons/format';
 import { isAskingAfter, isAskingIf } from '../schedule';
 import type { Crop, ISODate, Plot, Task } from '../types';
 import type { Agenda, Job } from './agenda';
@@ -48,6 +49,8 @@ export interface VisitDay {
 
 const INDOORS: readonly Task['kind'][] = ['sow-indoors', 'prick-out', 'harden-off'];
 const isIndoors = ({ tasks: [{ kind }] }: Job) => INDOORS.includes(kind);
+/** Whether it takes time on the plot now. What waits for the weather does not. */
+const takesTime = (job: Job) => !isIndoors(job) && job.tasks[0].kind !== 'wait';
 const isQuestion = ({ tasks: [task] }: Job) => isAskingAfter(task) || isAskingIf(task);
 const styleOf = ({ tasks: [task] }: Job, names: PlotNames): Crop['harvest']['style'] | undefined =>
   names.crop(task)?.harvest.style;
@@ -111,7 +114,7 @@ export function planVisit(
   records: EffortRecords,
   defaults: Plot['defaults'],
 ): Visit {
-  const closing = agenda.closing.filter((job) => !isIndoors(job));
+  const closing = agenda.closing.filter(takesTime);
   let left = minutes - frostMinutes(frost) - wateringMinutes(water.urgentUnits, defaults);
   for (const job of closing) left -= jobMinutes(job, records);
   const keys = agenda.closing.flatMap(({ tasks }) => tasks.map(({ key }) => key));
@@ -145,7 +148,8 @@ export function planVisit(
   return { keys, waterUnits };
 }
 
-const isIn = (keys: ReadonlySet<string>) => (job: Job) => job.tasks.some(({ key }) => keys.has(key));
+const isIn = (keys: ReadonlySet<string>) => (job: Job) =>
+  job.tasks.some(({ key }) => keys.has(key));
 
 /** The day with only what was picked. The last chances are always there. */
 export function onlyPicked(agenda: Agenda, keys: ReadonlySet<string>): Agenda {
@@ -191,6 +195,32 @@ function isPickedOver(job: Job, isHarvest: boolean, names: PlotNames): boolean {
   return isHarvest && (style === 'pick-over' || style === 'cut-and-come-again');
 }
 
+/** What is still to do of what was picked, as the day is now. */
+export function visitLeft(
+  /** With only what was picked. */
+  { closing, overdue, today, harvest }: Agenda,
+  frost: VisitDay['frost'],
+  /** What the round to do comes to. */
+  water: { beds: number; units: number },
+  records: EffortRecords,
+  defaults: Plot['defaults'],
+): VisitLeft {
+  const jobs = [...closing, ...overdue, ...today].filter(takesTime);
+  const crops = harvest.map((task) => ({ tasks: [task] as const }));
+  const covering = frostMinutes(frost);
+  return {
+    isFrost: covering > 0,
+    beds: water.beds,
+    jobs: jobs.length,
+    // Two plum trees are one crop.
+    crops: new Set(harvest.map(({ title }) => title)).size,
+    minutes: [...jobs, ...crops].reduce(
+      (sum, job) => sum + jobMinutes(job, records),
+      covering + wateringMinutes(water.units, defaults),
+    ),
+  };
+}
+
 /** 'about 50 minutes', 'about 1 hour 20 minutes'. To five minutes. */
 export function aboutMinutes(minutes: number): string {
   const whole = Math.max(5, Math.round(minutes / 5) * 5);
@@ -198,6 +228,10 @@ export function aboutMinutes(minutes: number): string {
   const parts = [hours > 0 && plural(hours, 'hour'), rest > 0 && plural(rest, 'minute')];
   return `about ${parts.filter(Boolean).join(' ')}`;
 }
+
+/** 'About 10 minutes.' */
+export const takesWords = (job: Pick<Job, 'tasks'>, records: EffortRecords): string =>
+  `${capital(aboutMinutes(jobMinutes(job, records)))}.`;
 
 export function waitWords(why: WaitReason): string {
   switch (why.kind) {
@@ -218,7 +252,7 @@ export function waitWords(why: WaitReason): string {
 
 /** What is still to do of what was picked. */
 export interface VisitLeft {
-  frost: number;
+  isFrost: boolean;
   beds: number;
   jobs: number;
   crops: number;
@@ -227,12 +261,12 @@ export interface VisitLeft {
 
 /** What the visit comes to: 'Watering 3 beds and 4 jobs take about 55 minutes.' */
 export function visitWords(
-  { frost, beds, jobs, crops, minutes }: VisitLeft,
+  { isFrost, beds, jobs, crops, minutes }: VisitLeft,
   /** What they said that they have. */
   time: number,
 ): string {
   const parts = [
-    ...(frost > 0 ? ['covering for frost'] : []),
+    ...(isFrost ? ['covering for frost'] : []),
     ...(beds > 0 ? [`watering ${plural(beds, 'bed')}`] : []),
     ...(crops > 0 ? [`picking ${plural(crops, 'crop')}`] : []),
     ...(jobs > 0 ? [plural(jobs, 'job')] : []),
@@ -240,7 +274,7 @@ export function visitWords(
   if (parts.length === 0) return 'That was all. Choose again if you have longer.';
   const what = joined(parts);
   const takes = parts.length > 1 || jobs > 1 ? 'take' : 'takes';
-  const sentence = `${what.charAt(0).toUpperCase()}${what.slice(1)} ${takes} ${aboutMinutes(minutes)}.`;
+  const sentence = `${capital(what)} ${takes} ${aboutMinutes(minutes)}.`;
   return minutes > time + 2
     ? `${sentence} That is more than you have, but none of it should wait.`
     : sentence;

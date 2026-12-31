@@ -7,7 +7,6 @@ import {
   type AdvisedBedWater,
   adviceWords,
   forWhom,
-  planRound,
   roundAdviceWords,
   roundWhereWords,
   roundWords,
@@ -25,16 +24,15 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { TickBox } from '@/ui/TickBox';
 import { StateBadge } from '@/ui/Water';
 import { AmountDialog, type Round } from './AmountDialog';
-import { type Carry, useCarry } from './carry';
+import type { Carry } from './carry';
 import { useDay } from './day';
+import { useRound } from './round';
 import { save, say } from './save';
 
 /** The first beds stand here. The others are a tap away, and the button is for every one. */
 const LISTED = 3;
 /** For whoever has said how much to carry, the list is the way round. */
 const LISTED_ROUND = 6;
-/** More cans than this, or minutes, are more than one round. It starts with what matters most. */
-const MANY = 10;
 /** With the number that matters most, and "All", these fit side by side on a usual phone. */
 const CANS = [5, 10, 20, 30, 50];
 const MINUTES = [5, 10, 20, 30, 45];
@@ -43,12 +41,11 @@ const NAMED = 4;
 
 /** Which beds to water first, how much each one gets, and which can wait for the rain. */
 export function WaterCard() {
-  const { today, plot, names, thirsty, waiting, poured, isServed, ticks } = useDay();
+  const { today, plot, names, thirsty, waiting, poured, isServed, ticks, carry, visit } = useDay();
   const { defaults } = plot;
   const { butts, lastButt } = usePlotWater();
   const [changing, setChanging] = useState<Round | null>(null);
   const [isAll, setIsAll] = useState(false);
-  const carry = useCarry(today, defaults, poured);
 
   const nameOf = (bedId: string) => names.bed(bedId) ?? 'A bed';
 
@@ -97,16 +94,13 @@ export function WaterCard() {
     sayPoured(await latest);
   };
 
-  const all = planRound(thirsty, defaults);
+  const { all, isMuch, usual, stops, next, units } = useRound();
   // Nobody measures the water of a drip line out from bed to bed.
   const usesCan = defaults.wateringMethod === 'can';
-  const isMuch = defaults.wateringMethod !== 'drip' && all.units > MANY;
-  const hasFirst = all.urgentUnits > 0 && all.urgentUnits < all.units;
-  const usual = isMuch && hasFirst ? all.urgentUnits : Number.POSITIVE_INFINITY;
-  const most = carry.units === undefined ? usual : carry.left;
-  const { stops, next, units } = planRound(thirsty, defaults, most);
   const rest = stops.filter(({ bed }) => !ticks.isTicked(bed.bedId));
   const listed = carry.units === undefined ? LISTED : LISTED_ROUND;
+  // With no time for it, or no more, it is with what can wait.
+  const isLeft = visit !== null && carry.units === undefined && stops.length === 0;
   const isLong = stops.length > listed + 1;
   const rain = roundAdviceWords(
     stops.map(({ bed }) => bed),
@@ -119,7 +113,7 @@ export function WaterCard() {
   );
   return (
     <>
-      {(thirsty.length > 0 || waiting.length > 0) && (
+      {!isLeft && (thirsty.length > 0 || waiting.length > 0) && (
         <Card
           title={thirsty.length > 0 ? 'Needs water' : 'No need to water'}
           aside={
