@@ -27,6 +27,13 @@ const LEAST_APART_DAYS = 3;
 /** Pickings that are this near to an even gap are given it, because no crop comes to the day. */
 const NEAR_DAYS = 3;
 
+/**
+ * How far into the usual time for sowing the days in the library hold: the gardening books count them
+ * for spring. Of the shares from 0 to a half, this one comes nearest to `thermal.gddToMaturity`,
+ * within a week on average, for early, middling and late sowings of the 20 crops that have both.
+ */
+const USUAL_SHARE = 0.15;
+
 const HARVESTS: readonly StageKey[] = ['firstHarvest', 'lastHarvest', 'clear'];
 
 export interface SuccessionOptions {
@@ -123,7 +130,7 @@ const isBroughtOnByWarmth = (choice: CropChoice): boolean =>
   harvestSeason(choice) === null;
 
 /**
- * When sowings are picked, if the days in the library hold for one in the middle of the usual time.
+ * When sowings are picked, if the days in the library hold for one that is early in the usual time.
  * Null for a crop that warmth does not bring on, or that is not picked.
  */
 function pickingsOf(
@@ -134,8 +141,9 @@ function pickingsOf(
   season: number,
 ) {
   if (!isBroughtOnByWarmth(choice) || !known.plan.firstHarvest) return null;
-  const middle = midpoint(startWindow(choice, frost, season));
-  const usual = planFrom(choice, { from: middle, to: middle }, frost);
+  const { from: opens, to: closes } = startWindow(choice, frost, season);
+  const day = addDays(opens, Math.round(daysBetween(opens, closes) * USUAL_SHARE));
+  const usual = planFrom(choice, { from: day, to: day }, frost);
   const usualGround = usual.plantOut ?? usual.sowDirect;
   if (!usualGround) return null;
   const [from, growing] = [midpoint(usualGround), growingOf(choice)];

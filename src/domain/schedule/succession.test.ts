@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween } from '../dates';
+import { daysBetween } from '../dates';
 import { climate, cropNamed } from '../forecast/test-season';
 import type { CropMethod, ISODate } from '../types';
 import { warmthOf } from '../weather';
@@ -28,10 +28,10 @@ const pickedOn = ({ firstHarvest }: Plan) => midpoint(firstHarvest as { from: st
 
 describe('sowings that are spaced by warmth', () => {
   it('leaves longer gaps between early sowings, so that the pickings come evenly', () => {
-    const { sowings } = run('radish', 'direct-sow', '2027-03-20', 5, 14);
+    const { sowings } = run('lettuce-hearting', 'direct-sow', '2027-03-27', 5, 14);
     const sown = gaps(sowings.map(({ date }) => date));
     expect(sowings).toHaveLength(5);
-    expect(sown[0]).toBeGreaterThan(14);
+    expect(sown[0]).toBeGreaterThan(17);
     expect(gaps(sowings.map(({ plan }) => pickedOn(plan)))).toEqual([14, 14, 14, 14]);
   });
 
@@ -43,8 +43,8 @@ describe('sowings that are spaced by warmth', () => {
   });
 
   it('keeps the first sowing, and expects an early one to take longer than one in summer', () => {
-    const [byWarmth] = run('radish', 'direct-sow', '2027-03-20', 3, 14).sowings;
-    const [byDays] = run('radish', 'direct-sow', '2027-03-20', 3, 14, null).sowings;
+    const [byWarmth] = run('radish', 'direct-sow', '2027-03-15', 3, 14).sowings;
+    const [byDays] = run('radish', 'direct-sow', '2027-03-15', 3, 14, null).sowings;
     expect(byWarmth?.plan.sowDirect).toEqual(byDays?.plan.sowDirect);
     expect(pickedOn(byWarmth?.plan ?? {}) > pickedOn(byDays?.plan ?? {})).toBe(true);
   });
@@ -107,6 +107,6 @@ describe('how long a crop takes from another day', () => {
     expect(from('2027-06-15')).toBeLessThan(60);
     expect(from('2027-06-15')).toBeGreaterThanOrEqual(45);
     expect(from('2027-03-01')).toBeGreaterThan(60);
-    expect(from(addDays('2027-10-15', 0))).toBeLessThanOrEqual(90);
+    expect(from('2027-10-15')).toBeLessThanOrEqual(90);
   });
 });
