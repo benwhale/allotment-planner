@@ -55,6 +55,8 @@ export interface SheetJob {
 }
 
 export interface SheetPlace {
+  /** Two beds can have one name. */
+  key: string;
   /** 'Bed 2', 'Trees and bushes', 'Indoors', or 'Around the plot' for what is tied to none. */
   place: string;
   jobs: SheetJob[];
@@ -112,7 +114,8 @@ export function jobSheet(
     else here.set(alike, { ...dated, tasks: [task], when });
   }
 
-  const places = [...lines.values()].map(({ place, here }) => ({
+  const places = [...lines].map(([key, { place, here }]) => ({
+    key,
     place,
     jobs: [...here.values()].sort(byDays).map(({ tasks, when }) => ({
       key: tasks[0].key,
@@ -128,7 +131,7 @@ export function jobSheet(
   }));
   const around = places.find(({ place }) => place === ELSEWHERE);
   if (around) around.jobs.push(...upkeep);
-  else if (upkeep.length > 0) places.push({ place: ELSEWHERE, jobs: upkeep });
+  else if (upkeep.length > 0) places.push({ key: ELSEWHERE, place: ELSEWHERE, jobs: upkeep });
   return places.sort((a, b) => rank(a) - rank(b) || inOrder.compare(a.place, b.place));
 }
 

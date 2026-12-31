@@ -80,10 +80,10 @@ export function SheetScreen() {
 }
 
 const Places = ({ places, hasLines }: { places: readonly SheetPlace[]; hasLines: boolean }) =>
-  places.map(({ place, jobs }) => (
-    <PaperSection key={place} title={place}>
-      {jobs.map(({ key, title, when }) => (
-        <PaperRow key={key} title={title} aside={when} hasLine={hasLines} />
+  places.map(({ key, place, jobs }) => (
+    <PaperSection key={key} title={place}>
+      {jobs.map(({ key: job, title, when }) => (
+        <PaperRow key={job} title={title} aside={when} hasLine={hasLines} />
       ))}
     </PaperSection>
   ));
