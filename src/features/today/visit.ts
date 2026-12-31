@@ -22,6 +22,7 @@ interface Choice extends Visit {
 export interface VisitNow {
   minutes: number;
   keys: ReadonlySet<string>;
+  passed: ReadonlySet<string>;
   /** The day with only what was picked. */
   agenda: Agenda;
   /** How many of the cans or minutes for watering there still are. */
@@ -49,6 +50,7 @@ export function useVisit(day: Day, carry: Carry): VisitChoice {
     visit: now && {
       minutes: now.minutes,
       keys,
+      passed: new Set(now.passed),
       agenda: onlyPicked(agenda, keys),
       waterLeft: Math.max(0, now.waterUnits - spent),
     },

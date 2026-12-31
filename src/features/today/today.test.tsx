@@ -1109,6 +1109,42 @@ describe('coming back after a while', () => {
     ]);
   });
 
+  it('waters what was planted after the time was chosen, and says that its cloche is new', async () => {
+    comeOn('2026-06-18', () => ({ minC: 12, maxC: 22, soilC: 18 }));
+    await grow(await aBedOfOurs(), {
+      cropId: 'courgette',
+      methodId: 'plants',
+      actual: {},
+      plan: { plantOut: { from: '2026-06-10', to: '2026-06-20' } },
+    });
+    for (const title of ['A', 'B']) await repo.add('customTasks', { title, due: '2026-06-18' });
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick jobs for the time you have' }));
+    fireEvent.click(screen.getByRole('radio', { name: '1 hour' }));
+    await screen.findByText(/ takes? about /);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /^Done: Plant/ }));
+    expect(
+      await screen.findByRole('checkbox', { name: 'Watered: Bed 1' }, { timeout: 5000 }),
+    ).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /left for another day$/ }));
+    expect(screen.getAllByText(/It came up after you chose the time/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/there is no room/)).toBeNull();
+  });
+
+  it('still says which beds can wait for rain when there is a time', async () => {
+    comeOn('2026-06-18', (day) => {
+      if (day === -20) return { rainMm: 60 };
+      return day === 1 ? { rainMm: 25, rainProb: 90, code: 63 } : {};
+    });
+    await chardIn('Bed 1', 'Bed 2');
+    for (const title of ['A', 'B']) await repo.add('customTasks', { title, due: '2026-06-18' });
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick jobs for the time you have' }));
+    fireEvent.click(screen.getByRole('radio', { name: '1 hour' }));
+    await screen.findByText(/ takes? about /);
+    expect(screen.getByRole('list', { name: 'Beds that can wait for rain' })).toBeTruthy();
+  });
+
   it('keeps to the jobs that there is time for, and does not fill up again', async () => {
     comeOn('2026-12-28');
     await aBedOfOurs();

@@ -23,6 +23,8 @@ export type WaitReason =
   | { kind: 'keeps' }
   | { kind: 'any-time' }
   | { kind: 'until'; date: ISODate }
+  /** It was not there yet when they said how long they have. */
+  | { kind: 'new' }
   /** It should be done, but takes longer than what is left. */
   | { kind: 'no-room'; minutes: number };
 
@@ -35,6 +37,8 @@ export interface Waiting {
 export interface Visit {
   /** The keys of the tasks that there is time for. */
   keys: string[];
+  /** The keys of those that there is not. Any other came up later. */
+  passed: string[];
   /** How many cans, or minutes with the hose, there is time for. */
   waterUnits: number;
 }
@@ -50,7 +54,7 @@ export interface VisitDay {
 const INDOORS: readonly Task['kind'][] = ['sow-indoors', 'prick-out', 'harden-off'];
 const isIndoors = ({ tasks: [{ kind }] }: Job) => INDOORS.includes(kind);
 /** Whether it takes time on the plot now. What waits for the weather does not. */
-const takesTime = (job: Job) => !isIndoors(job) && job.tasks[0].kind !== 'wait';
+export const takesTime = (job: Job) => !isIndoors(job) && job.tasks[0].kind !== 'wait';
 const isQuestion = ({ tasks: [task] }: Job) => isAskingAfter(task) || isAskingIf(task);
 const styleOf = ({ tasks: [task] }: Job, names: PlotNames): Crop['harvest']['style'] | undefined =>
   names.crop(task)?.harvest.style;
@@ -145,7 +149,11 @@ export function planVisit(
     keys.push(...job.tasks.map(({ key }) => key));
   }
   if (!isWatered) waterTheRest();
-  return { keys, waterUnits };
+  const picked = new Set(keys);
+  const passed = candidates(agenda)
+    .flatMap(({ job }) => job.tasks.map(({ key }) => key))
+    .filter((key) => !picked.has(key));
+  return { keys, passed, waterUnits };
 }
 
 const isIn = (keys: ReadonlySet<string>) => (job: Job) =>
@@ -167,7 +175,7 @@ export function onlyPicked(agenda: Agenda, keys: ReadonlySet<string>): Agenda {
 /** What could be done now and is left for another time, and why each of them can be or has to be. */
 export function leftForLater(
   agenda: Agenda,
-  keys: ReadonlySet<string>,
+  { keys, passed }: { keys: ReadonlySet<string>; passed: ReadonlySet<string> },
   today: ISODate,
   names: PlotNames,
   records: EffortRecords,
@@ -182,6 +190,7 @@ export function leftForLater(
     if (to >= addDays(today, ANY_TIME_DAYS)) return { kind: 'any-time' };
     if (to >= addDays(today, NEXT_VISIT_DAYS) && !isPickedOver(job, isHarvest, names))
       return { kind: 'until', date: to };
+    if (!isIn(passed)(job)) return { kind: 'new' };
     return { kind: 'no-room', minutes: jobMinutes(job, records) };
   };
   return candidates(agenda)
@@ -201,7 +210,7 @@ export function visitLeft(
   { closing, overdue, today, harvest }: Agenda,
   frost: VisitDay['frost'],
   /** What the round to do comes to. */
-  water: { beds: number; units: number },
+  water: { beds: number; units: number; urgentUnits: number },
   records: EffortRecords,
   defaults: Plot['defaults'],
 ): VisitLeft {
@@ -210,6 +219,7 @@ export function visitLeft(
   const covering = frostMinutes(frost);
   return {
     isFrost: covering > 0,
+    canWait: water.units > water.urgentUnits || overdue.length + today.length + harvest.length > 0,
     beds: water.beds,
     jobs: jobs.length,
     // Two plum trees are one crop.
@@ -245,6 +255,8 @@ export function waitWords(why: WaitReason): string {
       return 'Any day will do.';
     case 'until':
       return `There is time until ${formatDay(why.date)}.`;
+    case 'new':
+      return 'It came up after you chose the time. Choose again to fit it in.';
     case 'no-room':
       return `It takes ${aboutMinutes(why.minutes)}, and there is no room for that.`;
   }
@@ -257,11 +269,13 @@ export interface VisitLeft {
   jobs: number;
   crops: number;
   minutes: number;
+  /** Some of it would be there tomorrow as well. */
+  canWait: boolean;
 }
 
 /** What the visit comes to: 'Watering 3 beds and 4 jobs take about 55 minutes.' */
 export function visitWords(
-  { isFrost, beds, jobs, crops, minutes }: VisitLeft,
+  { isFrost, beds, jobs, crops, minutes, canWait }: VisitLeft,
   /** What they said that they have. */
   time: number,
 ): string {
@@ -275,7 +289,6 @@ export function visitWords(
   const what = joined(parts);
   const takes = parts.length > 1 || jobs > 1 ? 'take' : 'takes';
   const sentence = `${capital(what)} ${takes} ${aboutMinutes(minutes)}.`;
-  return minutes > time + 2
-    ? `${sentence} That is more than you have, but none of it should wait.`
-    : sentence;
+  if (minutes <= time + 2) return sentence;
+  return `${sentence} That is more than you have${canWait ? '' : ', but none of it should wait'}.`;
 }

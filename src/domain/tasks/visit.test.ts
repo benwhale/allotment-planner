@@ -55,9 +55,11 @@ const day = (tasks: Task[], over: Partial<VisitDay> = {}): VisitDay => ({
   ...over,
 });
 const plan = (of: VisitDay, minutes: number) => planVisit(of, minutes, TODAY, names, records, can);
-const waits = (all: Agenda, keys: string[]) =>
+const waits = (all: Agenda, keys: string[], passed: string[]) =>
   new Map(
-    leftForLater(all, new Set(keys), TODAY, names, records).map(({ job, why }) => [job.id, why]),
+    leftForLater(all, { keys: new Set(keys), passed: new Set(passed) }, TODAY, names, records).map(
+      ({ job, why }) => [job.id, why],
+    ),
   );
 
 describe('how long a job takes', () => {
@@ -105,18 +107,18 @@ describe('what there is time for', () => {
   it('keeps a last chance and water that cannot wait, however little time there is', () => {
     const last = job('last', { kind: 'sow-direct', bedId: 'big', lastChance: '2027-06-18' });
     const of = day([last, job('due')], { water: { units: 40, urgentUnits: 20 } });
-    expect(plan(of, 30)).toEqual({ keys: ['last'], waterUnits: 20 });
+    expect(plan(of, 30)).toEqual({ keys: ['last'], passed: ['due'], waterUnits: 20 });
   });
 
   it('gives the rest of the water the time that is left, and not all or nothing', () => {
     const of = day([job('due')], { water: { units: 40, urgentUnits: 10 } });
     // 60 less 15 for what is urgent and 15 for the job is 20 cans.
-    expect(plan(of, 60)).toEqual({ keys: ['due'], waterUnits: 30 });
+    expect(plan(of, 60)).toEqual({ keys: ['due'], passed: [], waterUnits: 30 });
   });
 
   it('waters before it does what has weeks to go', () => {
     const of = day([job('weeks', { window: LATER })], { water: { units: 20, urgentUnits: 0 } });
-    expect(plan(of, 30)).toEqual({ keys: [], waterUnits: 20 });
+    expect(plan(of, 30)).toEqual({ keys: [], passed: ['weeks'], waterUnits: 20 });
   });
 
   it('keeps time to cover plants tonight, but not for a frost later on', () => {
@@ -145,14 +147,16 @@ describe('what is left for another day', () => {
     const of = day([
       job('done today'),
       job('no room'),
+      job('new'),
       job('weeks', { window: LATER }),
       job('any time', { window: { from: TODAY, to: '2028-06-15' } }),
       job('pots', { kind: 'sow-indoors', plantingId: 'carrot' }),
       job('leeks', { kind: 'harvest', window: LATER, ...(leeks && { plantingId: leeks }) }),
     ]);
-    const why = waits(of.agenda, ['done today']);
+    const why = waits(of.agenda, ['done today'], ['no room']);
     expect(Object.fromEntries(why)).toEqual({
       'no room': { kind: 'no-room', minutes: 15 },
+      new: { kind: 'new' },
       weeks: { kind: 'until', date: '2027-07-10' },
       'any time': { kind: 'any-time' },
       pots: { kind: 'indoors' },
@@ -171,19 +175,25 @@ describe('what it comes to', () => {
   it('counts what is left of what was picked', () => {
     const { agenda: all } = day([job('a'), job('b'), job('c')]);
     const picked = onlyPicked(all, new Set(['a', 'b']));
-    const left = visitLeft(picked, null, { beds: 2, units: 10 }, records, can);
-    expect(left).toEqual({ isFrost: false, beds: 2, jobs: 2, crops: 0, minutes: 45 });
+    const left = visitLeft(picked, null, { beds: 2, units: 10, urgentUnits: 10 }, records, can);
+    expect(left).toEqual({
+      isFrost: false,
+      beds: 2,
+      jobs: 2,
+      crops: 0,
+      minutes: 45,
+      canWait: true,
+    });
     expect(visitWords(left, 60)).toBe('Watering 2 beds and 2 jobs take about 45 minutes.');
-    expect(visitWords(left, 30)).toMatch(
-      /That is more than you have, but none of it should wait\.$/,
-    );
+    expect(visitWords(left, 30)).toMatch(/ That is more than you have\.$/);
+    expect(visitWords({ ...left, canWait: false }, 30)).toMatch(/, but none of it should wait\.$/);
   });
 
   it('says it in hours, and when it is all done', () => {
     expect(aboutMinutes(80)).toBe('about 1 hour 20 minutes');
     expect(aboutMinutes(120)).toBe('about 2 hours');
     expect(aboutMinutes(2)).toBe('about 5 minutes');
-    const nothing = { isFrost: false, beds: 0, jobs: 0, crops: 0, minutes: 0 };
+    const nothing = { isFrost: false, beds: 0, jobs: 0, crops: 0, minutes: 0, canWait: false };
     expect(visitWords(nothing, 60)).toBe('That was all. Choose again if you have longer.');
   });
 });

@@ -10,6 +10,7 @@ import {
   laterDays,
   shortList,
   shortWords,
+  takesTime,
   takesWords,
 } from '@/domain/tasks';
 import type { Task } from '@/domain/types';
@@ -225,7 +226,7 @@ function JobRow({
           ) : (
             shortWords(job, today, names)
           )}
-          {visit && !isWaiting && ` ${takesWords(job, records)}`}
+          {visit && !isWaiting && takesTime(job) && ` ${takesWords(job, records)}`}
         </>
       }
       // Nothing more is to be said of one that is ticked off, until it goes.

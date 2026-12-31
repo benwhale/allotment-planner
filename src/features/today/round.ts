@@ -21,7 +21,8 @@ export function useRound(): Round {
   const isMuch = defaults.wateringMethod !== 'drip' && all.units > MANY;
   const hasFirst = all.urgentUnits > 0 && all.urgentUnits < all.units;
   const most = isMuch && hasFirst ? all.urgentUnits : Number.POSITIVE_INFINITY;
-  const usual = visit ? visit.waterLeft : most;
+  // What has just been planted, or a new forecast, can make more of it urgent than there was.
+  const usual = visit ? Math.max(visit.waterLeft, all.urgentUnits) : most;
   return {
     ...planRound(thirsty, defaults, carry.units === undefined ? usual : carry.left),
     all,

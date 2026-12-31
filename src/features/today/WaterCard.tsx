@@ -101,6 +101,8 @@ export function WaterCard() {
   const listed = carry.units === undefined ? LISTED : LISTED_ROUND;
   // With no time for it, or no more, it is with what can wait.
   const isLeft = visit !== null && carry.units === undefined && stops.length === 0;
+  const isAsking = thirsty.length > 0 && !isLeft;
+  const calm = isLeft ? 'Can wait for rain' : 'No need to water';
   const isLong = stops.length > listed + 1;
   const rain = roundAdviceWords(
     stops.map(({ bed }) => bed),
@@ -113,9 +115,9 @@ export function WaterCard() {
   );
   return (
     <>
-      {!isLeft && (thirsty.length > 0 || waiting.length > 0) && (
+      {(isAsking || waiting.length > 0) && (
         <Card
-          title={thirsty.length > 0 ? 'Needs water' : 'No need to water'}
+          title={isAsking ? 'Needs water' : calm}
           aside={
             stops.length > 0 && (
               <Button
@@ -129,7 +131,7 @@ export function WaterCard() {
             )
           }
         >
-          {thirsty.length > 0 && (
+          {isAsking && (
             <div className="flex flex-col gap-3 pb-2">
               {(thirsty.length > 1 || isMuch) && (
                 <p>{roundWords(all, defaults, { isUnderWay: poured.length > 0, isServed })}</p>
@@ -155,7 +157,7 @@ export function WaterCard() {
               {isAll ? 'Show fewer' : `Show ${stops.length - listed} more beds`}
             </Button>
           )}
-          {thirsty.length > 0 && (isMuch || carry.units !== undefined) && (
+          {isAsking && (isMuch || carry.units !== undefined) && (
             // Open from the moment that somebody has chosen, because then it counts down.
             <More
               label={usesCan ? 'Carry more or fewer cans' : 'Take more or less time'}

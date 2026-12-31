@@ -28,7 +28,11 @@ export function TimeCard() {
   const round = useRound();
   if (!visit && !hasChoice({ agenda, water: round.all })) return null;
 
-  const water = { beds: round.stops.length, units: round.units };
+  const water = {
+    beds: round.stops.length,
+    units: round.units,
+    urgentUnits: round.all.urgentUnits,
+  };
   const left = visit && visitLeft(visit.agenda, frost, water, records, plot.defaults);
   const isDone = left && !left.isFrost && left.beds + left.jobs + left.crops === 0;
   // With nothing chosen, the same time can be chosen again.
@@ -64,7 +68,7 @@ export function TimeCard() {
 function Left({ beds }: { beds: readonly string[] }) {
   const { agenda, visit, today, names, records } = useDay();
   if (!visit) return null;
-  const jobs = leftForLater(agenda, visit.keys, today, names, records);
+  const jobs = leftForLater(agenda, visit, today, names, records);
   const count = jobs.length + (beds.length > 0 ? 1 : 0);
   if (count === 0) return null;
   return (
