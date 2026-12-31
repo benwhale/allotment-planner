@@ -156,3 +156,27 @@ it('keeps the beds of a device from before no-dig was said', async () => {
   expect(BedSchema.parse(now)).toEqual(now);
   db.close();
 });
+
+it('keeps the plantings of a device from before harvests were shifted', async () => {
+  const name = 'migrations-shifted';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 15),
+  );
+  const row = {
+    ...{ id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 },
+    ...{ plotId: 'plot', bedId: 'bed', cropId: 'radish', methodId: 'direct-sow', layout: 'rows' },
+    ...{ seasonYear: 2027, plan: {}, actual: {}, seed: 1 },
+    pinned: [{ stage: 'clear', sooner: 0 }],
+  };
+  await old.table('plantings').put(row);
+  old.close();
+
+  const db = createDb(name);
+  const kept = await db.plantings.get('a');
+  expect(kept).toEqual(row);
+  const now = { ...kept, pinned: [{ stage: 'firstHarvest', sooner: 0, shiftDays: -9 }] };
+  expect(PlantingSchema.parse(now)).toEqual(now);
+  db.close();
+});

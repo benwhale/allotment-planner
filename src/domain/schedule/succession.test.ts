@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween } from '../dates';
+import { addDays, daysBetween } from '../dates';
 import { climate, cropNamed } from '../forecast/test-season';
 import type { CropMethod, ISODate } from '../types';
 import { warmthOf } from '../weather';
-import { asPlanned, methodOf, midpoint, type Plan, successionPlan } from '.';
+import {
+  asPlanned,
+  editWindow,
+  expectationOf,
+  methodOf,
+  midpoint,
+  type Plan,
+  successionPlan,
+} from '.';
 import { frost } from './test-crops';
 
 const warmth = warmthOf([], climate, '2027-01-01');
@@ -96,6 +104,41 @@ describe('sowings that are spaced by warmth', () => {
       expect(again.firstHarvest).toEqual(plan.firstHarvest);
       expect(again.lastHarvest).toEqual(plan.lastHarvest);
     }
+  });
+});
+
+describe('a harvest that is shifted', () => {
+  const crop = cropNamed('lettuce-hearting');
+  const ctx = { crop, frost, today: '2027-01-01' };
+  const [first] = run('lettuce-hearting', 'direct-sow', '2027-03-27', 3, 14).sowings;
+  const stored = {
+    plan: first?.plan ?? {},
+    pinned: first?.pinned ?? [],
+    actual: {},
+    methodId: 'direct-sow' as const,
+  };
+  const picked = (planting: Parameters<typeof asPlanned>[0]) =>
+    pickedOn(asPlanned(planting, ctx)) as ISODate;
+  const sownFrom = (from: ISODate) =>
+    editWindow(stored, 'sowDirect', { from, to: addDays(from, 6) }, ctx);
+
+  it('is no date that somebody set', () => {
+    expect(first?.pinned).toMatchObject([{ stage: 'firstHarvest', shiftDays: expect.any(Number) }]);
+    expect(expectationOf(stored, ctx).get('firstHarvest')?.pinned).toBe(false);
+  });
+
+  it('moves with the sowing, and is forgotten once that is in another part of the year', () => {
+    const later = { ...stored, ...sownFrom('2027-04-06') };
+    expect(daysBetween(picked(stored), picked(later))).toBe(10);
+    const summer = { ...stored, ...sownFrom('2027-06-20') };
+    expect(picked(summer)).toBe(picked({ ...summer, pinned: [] }));
+  });
+
+  it('gives way to a day that somebody chooses', () => {
+    const when = { from: '2027-07-20', to: '2027-07-20' };
+    const chosen = editWindow(stored, 'firstHarvest', when, ctx);
+    expect(chosen.pinned).toHaveLength(1);
+    expect(asPlanned({ ...stored, ...chosen }, ctx).firstHarvest).toEqual(when);
   });
 });
 

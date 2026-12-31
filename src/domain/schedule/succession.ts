@@ -166,7 +166,8 @@ function pickingsOf(
     const start = plan[firstStage(choice.method)]?.from;
     const pin: Pin = {
       stage: 'firstHarvest',
-      sooner: Math.max(0, -shift),
+      sooner: 0,
+      shiftDays: shift,
       ...(start && { start }),
     };
     return {
@@ -207,14 +208,14 @@ function pickingsOf(
   };
 }
 
-/** The most sowings worth offering, from a first date to the end of the season. */
+/** All the sowings worth offering, from a first date to the end of the season. */
 export function mostSowings(
   choice: CropChoice,
   frost: FrostDates,
   firstSow: ISODate,
   intervalDays: number,
   known: Pick<SuccessionOptions, 'warmth' | 'first'> = {},
-): number {
-  return successionPlan(choice, frost, { ...known, firstSow, intervalDays, count: MOST_SOWINGS })
-    .sowings.length;
+): RepeatSowing[] {
+  const options = { ...known, firstSow, intervalDays, count: MOST_SOWINGS };
+  return successionPlan(choice, frost, options).sowings;
 }

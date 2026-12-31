@@ -32,6 +32,7 @@ export {
   expectationOf,
   type GroundPeriod,
   groundPeriod,
+  isDate,
   isInBed,
   lastChanceOf,
   reflow,

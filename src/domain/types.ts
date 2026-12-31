@@ -640,6 +640,11 @@ export const PinSchema = z.strictObject({
   sooner: z.int().nonnegative(),
   /** For planting out: the days of hardening off to make do with, once that had begun. */
   hardenDays: z.int().nonnegative().optional(),
+  /**
+   * For the first harvest: it is no date that stays. It is so many days later than the library's days
+   * make it, or sooner when negative, because of how warm it is while this sowing grows.
+   */
+  shiftDays: z.int().optional(),
   /** The first day for starting the crop then. A pin for another season's start does not count. */
   start: ISODateSchema.optional(),
 });

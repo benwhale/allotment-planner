@@ -2,22 +2,24 @@
 import { useSetting } from '@/db';
 import { type Fit, groupingOf } from '@/domain/spacing';
 import type { Bed } from '@/domain/types';
-import { Stepper, SwitchRow } from '@/ui/Fields';
+import { SelectField, Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Grown } from '../model/grown';
 import {
   type Amount,
+  allSowings,
   isSpacedByWarmth,
   LEAST_DAYS,
-  mostTimes,
   type Place,
   type Proposal,
+  pickingEnds,
   usualRepeat,
+  weeklyOf,
 } from '../model/propose';
 import { spaceOf } from '../model/space';
 import type { Own } from '../model/when';
-import { fitWords, sowingGapWords } from '../model/words';
+import { capital, fitWords, monthName, sowingGapWords } from '../model/words';
 import { FormPart } from './FormPart';
 import { SpaceFields } from './SpaceFields';
 
@@ -153,7 +155,13 @@ export function RepeatPart({
   const usual = usualRepeat(crop);
   const { repeat } = wish;
   const { everyDays, times } = repeat ?? usual;
-  const most = mostTimes(proposal, place);
+  const all = repeat ? allSowings(proposal, place) : [];
+  const most = Math.max(1, all.length);
+  const ends = pickingEnds(all);
+  const end = ends.find((one) => one.times >= Math.min(times, most));
+  const weekly = weeklyOf(crop, { everyDays, times });
+  const plants = sowings[0]?.fit.count ?? 0;
+  const { amount } = wish;
   const byWarmth = isSpacedByWarmth(sowings);
   const set = (part: Partial<typeof usual>) =>
     onChange({ repeat: { everyDays, times: Math.min(times, most), ...part } });
@@ -167,6 +175,31 @@ export function RepeatPart({
       />
       {repeat && (
         <>
+          {weekly && (
+            <Stepper
+              label={`${capital(weekly.unit)} a week`}
+              value={weekly.from(plants)}
+              min={1}
+              max={Math.max(1, weekly.from(proposal.mostPlants))}
+              onChange={(aWeek) => {
+                const count = weekly.plants(aWeek);
+                onChange({
+                  amount: 'region' in amount ? { ...amount, count } : { plants: count },
+                });
+              }}
+            />
+          )}
+          {end && ends.length > 1 && (
+            <SelectField
+              label="Keep picking until"
+              value={end.month}
+              options={ends.map(({ month }) => ({ value: month, label: monthName(month) }))}
+              onChange={(month) => {
+                const chosen = ends.find((one) => one.month === month);
+                if (chosen) set({ times: chosen.times });
+              }}
+            />
+          )}
           {most > 1 && (
             <Stepper
               label="Sowings"

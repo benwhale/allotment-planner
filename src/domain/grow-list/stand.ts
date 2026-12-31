@@ -1,6 +1,13 @@
 /** How a crop would stand in a bed: when each of its sowings goes in, and the ground they share. */
 import { daysBetween } from '../dates';
-import { asPlanned, type CropChoice, firstStage, midpoint, successionPlan } from '../schedule';
+import {
+  asPlanned,
+  type CropChoice,
+  firstStage,
+  isDate,
+  midpoint,
+  successionPlan,
+} from '../schedule';
 import type { Crop, CropMethod, DateWindow, FrostDates, ISODate } from '../types';
 import type { Warmth } from '../weather/warmth';
 import { type Dates, isTooLate } from './index';
@@ -36,8 +43,7 @@ type Sown = Pick<Dates, 'plan'> & Partial<Dates>;
 
 /** Whether repeat sowings are spaced by warmth, so that it is the pickings that come evenly. */
 export const isSpacedByWarmth = (sowings: readonly Sown[]): boolean =>
-  sowings.length > 1 &&
-  sowings.some(({ pinned }) => pinned?.some(({ stage }) => stage === 'firstHarvest'));
+  sowings.length > 1 && sowings.some(({ pinned = [] }) => !pinned.every(isDate));
 
 /**
  * How many days there are between repeat sowings, or between their pickings where they are spaced by
@@ -98,7 +104,9 @@ function keptIn(
   const stored = { plan, pinned, actual: {}, methodId: method.id };
   const due = asPlanned(stored, { crop, variety, frost, today });
   // What the user set stays as it was set, also while something else is in its way.
-  const own = pinned.flatMap(({ stage }) => (plan[stage] ? [[stage, plan[stage]]] : []));
+  const own = pinned
+    .filter(isDate)
+    .flatMap(({ stage }) => (plan[stage] ? [[stage, plan[stage]]] : []));
   return planned({ ...due, ...Object.fromEntries(own) }, [...pinned]);
 }
 

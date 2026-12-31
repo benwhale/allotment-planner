@@ -6,6 +6,7 @@ import {
   asPlanned,
   basePlan,
   expectationOf,
+  isDate,
   modelled,
   type ScheduleContext,
   type Scheduled,
@@ -74,7 +75,7 @@ function filledIn(
   ctx: ScheduleContext,
   { plan, pinned }: StoredPlan,
 ): StoredPlan {
-  const isPinned = (stage: string) => pinned.some((pin) => pin.stage === stage);
+  const isPinned = (stage: string) => pinned.some((pin) => pin.stage === stage && isDate(pin));
   const pick = (dates: Plan, keep: (stage: string) => boolean): Plan =>
     Object.fromEntries(Object.entries(dates).filter(([stage]) => keep(stage)));
   const chosen = pick(plan, isPinned);
