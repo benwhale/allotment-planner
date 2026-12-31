@@ -45,6 +45,7 @@ import { MapKey, MapKeyItem } from '../../ui/MapKey';
 import { MonthField } from '../../ui/MonthField';
 import { type FrostBand, MonthStrip } from '../../ui/MonthStrip';
 import { Notice } from '../../ui/Notice';
+import { Paper, PaperRow, PaperSection } from '../../ui/Paper';
 import { ResultNote } from '../../ui/ResultNote';
 import { Section } from '../../ui/Section';
 import { SeedStamp } from '../../ui/SeedStamp';
@@ -616,6 +617,17 @@ function Specimens() {
           onChange={setOn}
         />
         <SwitchRow label="A setting that is fixed" checked disabled onChange={() => {}} />
+      </Specimen>
+      <Specimen name="Paper">
+        <Paper title="May 2026" detail="3 jobs, as planned on Fri 1 May 2026.">
+          <PaperSection title="Bed 2">
+            <PaperRow title="Sow carrots" aside="4 to 18 May" />
+            <PaperRow title="Net the peas" />
+          </PaperSection>
+          <PaperSection title="Around the plot">
+            <PaperRow title="Without a line to write on" aside="by 30 May" hasLine={false} />
+          </PaperSection>
+        </Paper>
       </Specimen>
       <Specimen name="Card and list row">
         <Card title="Card">

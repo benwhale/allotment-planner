@@ -301,3 +301,34 @@
     );
   }
 }
+
+/*
+ * Printing a page with a `Paper` on it prints that and nothing round it. The page keeps its place in
+ * the app, so whatever holds the paper gives up its own box and position.
+ */
+@page {
+  size: A4 portrait;
+  margin: 11mm;
+}
+
+@media print {
+  html:has([data-paper]),
+  body:has([data-paper]),
+  body *:has([data-paper]) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: none !important;
+    transform: none !important;
+  }
+  body:has([data-paper]) *:not(:has([data-paper]), [data-paper], [data-paper] *) {
+    display: none !important;
+  }
+}
