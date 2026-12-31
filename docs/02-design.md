@@ -264,6 +264,15 @@ One month at a time, for the twelve months from this one, with a bar under each 
 - Beds for trees, for crops that stay and for seedlings take no part, and are named under the table.
 - "Choose crops for 2027" leads to the list for "Draft my plan" (§4.10), which offers what grew this year and moves it about by the same rules. There is no fixed three or four year template on the screen: the owner wants the rotation as a wish and not as a scheme (03 §5.6).
 
+### 4.7e Reminders in the phone's calendar
+
+"Phone reminders" is a page of My year. It makes a calendar file (.ics) with the jobs of the coming year, and the phone's own calendar does the ringing, so it takes no server.
+
+- **One reminder a week at most**, on a day and at an hour that the user chooses (Saturday at 9:00 at first), and none in a week without jobs. Its title names two or three jobs, and its notes have all of them with their bed, their dates and why. The first three show on the page before the file is made. "Which jobs" leaves it at sowing, planting and what seedlings need.
+- **When a job is named.** On the first visit on which it can be done, or on the one before if the next would be too late. A crop that can miss its season is named once more on the last visit before that, as "last chance to sow leeks", because the calendar cannot know that it was sown.
+- **What it cannot do is on the page.** It does not know what is ticked off or changed later, and it cannot know about frost or water, so those jobs are left out. Each week keeps its id from file to file, but by the reports of other developers an iPhone may ignore the new version of an event that it has. So the page asks for a calendar of its own, "Allotment", which is deleted before the next file is added.
+- The file is shared where the browser can share it, because an app on the Home Screen of an iPhone may not be able to save one.
+
 ### 4.8 Crops and the seed box
 
 **Plan has two views** (`PlanScreen`). *My year* opens first. It has a sentence on how far the plan has got ("Your draft has a place for 18 of your 20 crops. Nothing is planned until you use it."), and one button, which is always the next step: "Draft my plan", "Open my draft", "Plan the empty beds" or "Change my plan" (4.10). So a draft that was made before is found again without knowing where it is kept. Under it is the year bed by bed (4.7b), with the plot as it is drafted or planned one tap away, or beside it on a computer. Then come the grow list, the sowing calendar, the rotation and the free ground, each a page of its own. *Crops* has "All crops" and "Your seeds". In the list each crop says whether there is seed for it, and how good that still is. A magnifying glass in the title bar of My year leads to the search. A feature adds a page or a choice with `under` on its `planView`.

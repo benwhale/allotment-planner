@@ -116,7 +116,7 @@ function Reminders({ input }: { input: VisitInput }) {
         </EmptyState>
       ) : (
         <>
-          <Card title={`${plural(visits.length, 'reminder')} in the next year`}>
+          <Card title={`${plural(visits.length, 'reminder')} in a year`}>
             <List label="The first reminders">
               {visits.slice(0, SHOWN).map((visit) => (
                 <ListRow

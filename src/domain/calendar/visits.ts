@@ -9,6 +9,7 @@ import {
   type Job,
   jobTitle,
   jobWords,
+  joined,
   latestDecisions,
   midSentence,
   nextTurn,
@@ -184,12 +185,13 @@ const NAMED = 2;
 
 /** 'Allotment: sow carrots, plant out the leeks and 3 more' */
 export function visitTitle({ jobs }: Visit, names: PlotNames): string {
-  const titles = [...new Set(jobs.map((job) => midSentence(jobTitle(job, names))))];
+  const nameOf = (job: Job) =>
+    `${job.lastChance ? 'last chance to ' : ''}${midSentence(jobTitle(job, names))}`;
+  const titles = [...new Set(jobs.map(nameOf))];
   // One more is as short by its name as by its number.
   const named = titles.length <= NAMED + 1 ? titles : titles.slice(0, NAMED);
   const more = titles.length - named.length;
-  const words = more > 0 ? `${named.join(', ')} and ${more} more` : named.join(', ');
-  return `Allotment: ${words}`;
+  return `Allotment: ${joined(more > 0 ? [...named, `${more} more`] : named)}`;
 }
 
 /** A line for each job: 'Sow carrots. Bed 5, by Sat 20 Jun. Best done 1 to 20 Jun here.' */

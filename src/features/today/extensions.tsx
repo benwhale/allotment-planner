@@ -32,10 +32,10 @@ export const settingsSections: SettingsSection[] = [
 export const planViews: PlanView[] = [
   {
     id: 'reminders',
-    label: 'Reminders on your phone',
+    label: 'Phone reminders',
     order: 47,
     under: 'year',
-    detail: 'Puts the jobs in your phone’s own calendar, which rings once a week',
+    detail: 'The jobs in your phone’s own calendar, once a week',
     Component: RemindersView,
   },
 ];

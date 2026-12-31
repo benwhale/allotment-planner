@@ -77,6 +77,11 @@ describe('visitsAhead', () => {
       expect.not.stringContaining('last chance'),
       expect.stringContaining('last chance, by Wed 12 May'),
     ]);
+    // Whoever has sown them by then can tell that it is not for them.
+    expect(visits.map((visit) => visitTitle(visit, names))).toEqual([
+      'Allotment: sow peas',
+      'Allotment: last chance to sow peas',
+    ]);
   });
 
   it('leaves out what is settled, asked, or hangs on the weather, and waits with what was put off', () => {

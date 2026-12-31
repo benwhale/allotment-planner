@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { heading, listForNextYear, misfits } from './helpers';
+import { heading, listForNextYear, misfits, putAway } from './helpers';
 import { sharpPictures, shoot } from './pictures';
 
 test.use(sharpPictures);
@@ -13,19 +13,23 @@ test('the jobs of the year are saved as a file for the phone’s calendar', asyn
   await page.getByRole('button', { name: 'Use this plan' }).click();
   await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
 
+  await putAway(page, 'Your plan for 2027');
+
   await page.goto('./#/plan');
-  await page.getByRole('button', { name: /^Reminders on your phone/ }).click();
-  await expect(heading(page, 'Reminders on your phone')).toBeVisible();
+  await page.getByRole('button', { name: /^Phone reminders/ }).click();
+  await expect(heading(page, 'Phone reminders')).toBeVisible();
   const first = page.getByRole('list', { name: 'The first reminders' }).getByRole('listitem');
   await expect(first).toHaveCount(3);
-  await expect(first.first()).toContainText('Sat');
+  await expect(first.nth(1)).toContainText('Sat');
   expect(await misfits(page)).toEqual({ small: [], width: page.viewportSize()?.width });
   await shoot(page, 'reminders', info.project.name);
+  await page.getByText('It can’t warn of frost').scrollIntoViewIfNeeded();
+  await shoot(page, 'reminders-end', info.project.name);
 
   await page.getByLabel('Day').selectOption('Sunday');
   await page.getByLabel('Time').selectOption('18:00');
   await page.getByRole('radio', { name: 'Sow and plant' }).check();
-  await expect(first.first()).toContainText('Sun');
+  await expect(first.nth(1)).toContainText('Sun');
   const saving = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save the calendar file' }).click();
   const download = await saving;
