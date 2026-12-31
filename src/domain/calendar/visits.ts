@@ -94,10 +94,15 @@ export function visitsAhead(input: VisitInput, choice: VisitChoice): Visit[] {
   /** The visit on which each planting starts to be hardened off. */
   const hardening = new Map<string | undefined, ISODate>();
 
+  // No visit is in time to start those any more, so there will be nothing to thin or to pick either.
+  const isTooLate = ({ lastChance }: Task) => lastChance && lastChance < (days[0] ?? today);
+  const missed = new Set(
+    input.tasks.filter(isTooLate).map(({ key, plantingId }) => plantingId ?? key),
+  );
+
   for (const one of openJobs(input, choice.jobs, days.at(-1) ?? today)) {
     const { lastChance, kind, plantingId } = one.task;
-    // No visit is in time for it any more.
-    if (lastChance && lastChance < (days[0] ?? today)) continue;
+    if (missed.has(plantingId ?? one.task.key)) continue;
     let day = firstVisit(one, days, today);
     if (!day) continue;
     if (kind === 'harden-off') hardening.set(plantingId, day);
@@ -140,8 +145,10 @@ function openJobs(
     .sort((a, b) => isOut(a) - isOut(b))
     .flatMap((task): Dated[] => {
       // On Today it can be waiting for the weather, and what is decided about it then has that key.
-      const { state, until: putOff = '' } =
-        decided.get(task.key) ?? decided.get(`${task.key}:wait`) ?? {};
+      const [decision] = [decided.get(task.key), decided.get(`${task.key}:wait`)]
+        .filter((one) => one !== undefined)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      const { state, until: putOff = '' } = decision ?? {};
       if (state === 'done' || state === 'dismissed' || isSettledByWarning(task, decided)) return [];
       // Those are questions about what has been, and not jobs.
       if (isAskingAfter(task) || isAskingIf(task)) return [];

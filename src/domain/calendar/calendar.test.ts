@@ -109,6 +109,9 @@ describe('visitsAhead', () => {
     const soon = job('soon', ...window, { lastChance: '2027-01-04' });
     expect(daysFor(input([over, soon]))).toEqual([['2027-01-02', 'soon']]);
     expect(daysFor(input([over, soon]), { ...saturday, weekday: 3 })).toEqual([]);
+    // Nor is there anything to pick of what was never sown.
+    const pick = job('pick', '2027-05-01', '2027-06-01', { kind: 'harvest', plantingId: 'p' });
+    expect(daysFor(input([{ ...over, plantingId: 'p' }, pick]))).toEqual([]);
   });
 
   it('sets no last day for a job that has none', () => {
@@ -134,6 +137,8 @@ describe('visitsAhead', () => {
 
   it('puts off what was put off while it waited for the weather', () => {
     const states = [decision('p:plantOut:wait', { state: 'snoozed', until: '2027-06-05' })];
+    const before = decision('p:plantOut', { state: 'snoozed', until: '2027-05-25', updatedAt: -1 });
+    states.push(before);
     const out = job('p:plantOut', '2027-05-20', '2027-06-20', { kind: 'plant-out' });
     expect(daysFor(input([out], { states }))).toEqual([['2027-06-05', 'p:plantOut']]);
   });
