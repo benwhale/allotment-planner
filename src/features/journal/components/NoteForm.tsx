@@ -2,11 +2,12 @@ import { saved, useSaving } from '@/app/shell';
 import type { ISODate, Note } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { LongTextField } from '@/ui/Fields';
+import { plural } from '@/ui/format';
 import type { JournalRecords, Place } from '../model/entries';
 import { saveNote } from '../writes';
 import { useDraftField, useFormDraft } from './form-draft';
 import { PhotoField, usePhotoDrafts } from './PhotoField';
-import { DayField, PlaceField } from './parts';
+import { AlsoField, DayField, elsewhere, PlaceField } from './parts';
 
 /** Writes a note, or changes one. In the sheet of a bed or tree the place is settled. */
 export function NoteForm({
@@ -25,14 +26,20 @@ export function NoteForm({
   const kept = useFormDraft('note', known, !before);
   const [text, setText] = useDraftField(kept, 'text', before?.text ?? '');
   const [place, setPlace] = useDraftField<Place | null>(kept, 'place', known ?? placeOf(before));
+  const [also, setAlso] = useDraftField<Place[]>(kept, 'also', []);
   const [date, setDate] = useDraftField(kept, 'date', before?.date ?? today);
   const drafts = usePhotoDrafts(kept, before?.photoIds);
   const { photos } = drafts;
   const [isSaving, saveOnce, letAgain] = useSaving();
   const isEmpty = text.trim() === '' && photos.length === 0;
   const save = async () => {
-    const said = before ? 'Note changed' : 'Note saved';
-    const draft = { date, text: text.trim(), place, photos };
+    const others = elsewhere(place, also);
+    const said = before
+      ? 'Note changed'
+      : others.length > 0
+        ? `Note saved in ${plural(others.length + 1, 'place')}`
+        : 'Note saved';
+    const draft = { date, text: text.trim(), place, also: others, photos };
     const isDone = await saved(said, saveNote(said, draft, before));
     letAgain();
     if (!isDone) return;
@@ -49,6 +56,14 @@ export function NoteForm({
       <PhotoField drafts={drafts} />
       {!known && (
         <PlaceField value={place} anywhere="The whole plot" journal={journal} onChange={setPlace} />
+      )}
+      {!before && place && (
+        <AlsoField
+          place={place}
+          value={elsewhere(place, also)}
+          journal={journal}
+          onChange={setAlso}
+        />
       )}
       <DayField label="Date" value={date} today={today} onChange={setDate} />
       <Button

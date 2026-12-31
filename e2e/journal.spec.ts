@@ -172,6 +172,55 @@ test.describe('pictures', () => {
   });
 });
 
+test('one entry is written for several beds, and taken back in one go', async ({ page }) => {
+  await page.goto('./#/today');
+  await button(page, 'Log something you’ve done').click();
+  await button(page, 'Fed or mulched').click();
+  await page.getByRole('checkbox', { name: 'Tick Bed 2' }).check();
+  await page.getByRole('checkbox', { name: 'Tick Bed 3' }).check();
+  // A tap beside the box ticks as well by now.
+  await button(page, /^Bed 4\b/).click();
+  await expect(page.getByRole('checkbox', { name: 'Tick Bed 4' })).toBeChecked();
+  await button(page, 'Go on with 3 beds').click();
+  await button(page, 'Back').click();
+  await expect(page.getByRole('checkbox', { name: 'Tick Bed 3' })).toBeChecked();
+  await button(page, 'Go on with 3 beds').click();
+  await button(page, 'Fed').click();
+  await button(page, 'Tomato feed').click();
+  await button(page, 'Log it for 3 beds').click();
+  await expect(page.getByRole('dialog', { name: /3 beds$/ })).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
+  await page
+    .getByRole('dialog', { name: /3 beds$/ })
+    .getByText('Undo')
+    .click();
+  await page.goto('./#/journal');
+  await expect(page.getByText(/Tomato feed/)).toHaveCount(0);
+});
+
+test('several beds get the same water, on the day it was', async ({ page }) => {
+  await page.goto('./#/log/water');
+  await button(page, 'All beds').click();
+  await button(page, /^Go on with \d+ beds$/).click();
+  await page.getByText('Yesterday', { exact: true }).click();
+  await button(page, /^Log watering for \d+ beds$/).click();
+  await expect(page.getByRole('dialog', { name: /^Watered \d+ beds$/ })).toBeVisible();
+  await expect(page.getByText(/^About .* in all/)).toBeVisible();
+});
+
+test('a note is written for several places at once', async ({ page }) => {
+  await page.goto('./#/log/note');
+  await page.getByLabel('What do you want to remember?').fill('Netted against pigeons');
+  await page.getByLabel('Where').selectOption({ label: 'Bed 3' });
+  await button(page, 'It was in other places too').click();
+  await button(page, 'Bed 4').click();
+  await button(page, 'Save note').click();
+  await expect(said(page, 'Note saved in 2 places')).toBeVisible();
+  await page.goto('./#/journal');
+  await expect(button(page, /^Note on Bed 3/)).toBeVisible();
+  await expect(button(page, /^Note on Bed 4/)).toBeVisible();
+});
+
 test('watering is logged at once from Today, and nothing has to be confirmed', async ({ page }) => {
   await page.goto('./#/today');
   await button(page, 'Log something you’ve done').tap();
