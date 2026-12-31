@@ -10,7 +10,6 @@ import { Chip } from '@/ui/Chip';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { plural } from '@/ui/format';
 import { LogIcon } from '@/ui/icons';
-import { SaveBar } from '@/ui/SaveBar';
 import { TickBox } from '@/ui/TickBox';
 import {
   isFor,
@@ -41,13 +40,6 @@ export function LogScreen() {
     if (depth) navigate(-depth);
     else navigate('/today', { replace: true });
   };
-  const [search, setSearch] = useSearchParams();
-  const beds = journal?.beds;
-  const asked = search.get('beds');
-  const several = useMemo(
-    () => beds?.filter(({ id }) => asked?.split(',').includes(id)) ?? [],
-    [beds, asked],
-  );
   const action = actions.find(({ id }) => id === kind);
   const own = kind && isLogKind(kind) ? LOGS[kind] : undefined;
   if (own) {
@@ -58,31 +50,7 @@ export function LogScreen() {
     );
   }
   if (action) {
-    const { label, Several } = action.log;
-    const isSeveral = Several && several.length > 1;
-    return (
-      <Screen
-        title={label}
-        subtitle={isSeveral ? nameList(several.map(({ name }) => name)) : 'Where was it?'}
-        back={isSeveral ? `/log/${action.id}` : '/log'}
-      >
-        {/* It stays while the beds are used, so that Back finds them ticked. */}
-        <div hidden={isSeveral}>
-          <Places
-            action={action}
-            onDone={leave}
-            onSeveral={(ids) =>
-              setSearch({ beds: ids.join(',') }, { state: depth ? { depth: depth + 1 } : null })
-            }
-          />
-        </div>
-        {isSeveral && (
-          <FromTheTop>
-            <Several beds={several} onDone={leave} />
-          </FromTheTop>
-        )}
-      </Screen>
-    );
+    return <WhereScreen key={action.id} action={action} depth={depth} onDone={leave} />;
   }
   return (
     <Screen title="What did you do?" back="/today">
@@ -90,6 +58,64 @@ export function LogScreen() {
         actions={actions}
         onPick={(id) => navigate(`/log/${id}`, { state: depth ? { depth: depth + 1 } : null })}
       />
+    </Screen>
+  );
+}
+
+/** Where it was: one bed or tree, or several beds and then what is the same for all of them. */
+function WhereScreen({
+  action,
+  depth,
+  onDone,
+}: {
+  action: LoggedAction;
+  depth: number | undefined;
+  onDone: () => void;
+}) {
+  const beds = useJournal()?.beds;
+  const log = useLogAction();
+  const [search, setSearch] = useSearchParams();
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const asked = search.get('beds');
+  const several = useMemo(
+    () => beds?.filter(({ id }) => asked?.split(',').includes(id)) ?? [],
+    [beds, asked],
+  );
+  const { label, Several } = action.log;
+  if (Several && several.length > 1) {
+    return (
+      <Screen
+        title={label}
+        subtitle={nameList(several.map(({ name }) => name))}
+        back={`/log/${action.id}`}
+      >
+        <FromTheTop>
+          <Several beds={several} onDone={onDone} />
+        </FromTheTop>
+      </Screen>
+    );
+  }
+  const chosen = beds?.filter(({ id }) => ticked.has(id)).map(({ id }) => id) ?? [];
+  const [first] = chosen;
+  const goOn = () => {
+    if (chosen.length > 1) {
+      setSearch({ beds: chosen.join(',') }, { state: depth ? { depth: depth + 1 } : null });
+    } else if (first) void log(action, { kind: 'bed', id: first }, onDone);
+  };
+  return (
+    <Screen
+      title={label}
+      subtitle="Where was it?"
+      back="/log"
+      foot={
+        first && (
+          <Button block onClick={goOn}>
+            Go on with {plural(chosen.length, 'bed')}
+          </Button>
+        )
+      }
+    >
+      <Places action={action} ticked={ticked} onTick={setTicked} onDone={onDone} />
     </Screen>
   );
 }
@@ -114,17 +140,18 @@ function FromTheTop({ children }: { children: ReactNode }) {
  */
 function Places({
   action,
+  ticked,
+  onTick,
   onDone,
-  onSeveral,
 }: {
   action: LoggedAction;
+  ticked: ReadonlySet<string>;
+  onTick: (bedIds: ReadonlySet<string>) => void;
   onDone: () => void;
-  onSeveral: (bedIds: readonly string[]) => void;
 }) {
   const journal = useJournal();
   const plot = usePlaced();
   const log = useLogAction();
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   if (!journal || !plot) return <Loading />;
   const beds = isFor(action, 'bed') ? journal.beds : [];
   const trees = isFor(action, 'tree') ? journal.trees : [];
@@ -149,7 +176,7 @@ function Places({
   const tick = (id: string) => {
     const next = new Set(ticked);
     if (!next.delete(id)) next.add(id);
-    setTicked(next);
+    onTick(next);
   };
   const groups = canTick ? bedGroups(beds.map(({ id }) => ({ id, nouns: nounsIn(id) }))) : [];
   const list = (
@@ -175,16 +202,15 @@ function Places({
     </List>
   );
   if (!canTick) return list;
-  const [only] = chosen;
   return (
     <div className="flex flex-col gap-4">
       <fieldset className="min-w-0">
-        <legend className="mb-2">Tap the bed, or tick several to log them in one go.</legend>
+        <legend className="mb-2">Tap the bed, or tick several.</legend>
         <div className="flex flex-wrap gap-2">
           {groups.map(({ label, ids }) => {
             const isOn = ids.length === chosen.length && ids.every((id) => ticked.has(id));
             return (
-              <Chip key={label} selected={isOn} onClick={() => setTicked(new Set(isOn ? [] : ids))}>
+              <Chip key={label} selected={isOn} onClick={() => onTick(new Set(isOn ? [] : ids))}>
                 {label}
               </Chip>
             );
@@ -192,13 +218,6 @@ function Places({
         </div>
       </fieldset>
       {list}
-      {only && (
-        <SaveBar>
-          <Button block onClick={() => (chosen.length > 1 ? onSeveral(chosen) : pick('bed', only))}>
-            Go on with {plural(chosen.length, 'bed')}
-          </Button>
-        </SaveBar>
-      )}
     </div>
   );
 }

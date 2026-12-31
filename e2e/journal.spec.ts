@@ -181,6 +181,10 @@ test('one entry is written for several beds, and taken back in one go', async ({
   // A tap beside the box ticks as well by now.
   await button(page, /^Bed 4\b/).click();
   await expect(page.getByRole('checkbox', { name: 'Tick Bed 4' })).toBeChecked();
+  // In sight above the tabs, however long the list is.
+  const goOn = await button(page, 'Go on with 3 beds').boundingBox();
+  const tabs = await page.getByRole('navigation').first().boundingBox();
+  expect((goOn?.y ?? 0) + (goOn?.height ?? 0)).toBeLessThanOrEqual(tabs?.y ?? 0);
   await button(page, 'Go on with 3 beds').click();
   await button(page, 'Back').click();
   await expect(page.getByRole('checkbox', { name: 'Tick Bed 3' })).toBeChecked();
