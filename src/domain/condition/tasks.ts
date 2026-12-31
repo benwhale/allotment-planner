@@ -83,10 +83,10 @@ function openWindow(windows: readonly DateWindow[], today: ISODate): DateWindow 
 }
 
 /**
- * Soil jobs for every bed: test or lime, manure or compost, cut down a green manure, top up
- * a no-dig bed, and cover ground that would stand empty over winter. None of them asks for digging, because the plot is not
- * dug. A job is listed before its window opens, and goes away once it is logged. Keys stay the same
- * from day to day. Sorted by when each can start.
+ * Soil jobs for every bed: test or lime, manure or compost, cut down a green manure, top up a
+ * no-dig bed, and cover ground that would stand empty over winter. None of them asks for digging,
+ * because the plot is not dug. A job is listed before its window opens, and goes away once it is
+ * logged. Keys stay the same from day to day. Sorted by when each can start.
  */
 export function conditionTasks(ctx: SoilContext<Bed>, today: ISODate): Task[] {
   const { beds, plantings, crops } = ctx;
@@ -449,18 +449,20 @@ function topUpJob(job: Job, feed: readonly Task[]): Task[] {
   // While a green manure stands there is nothing to spread it on.
   if (!needsTopUp(bed, amendments, autumn, today) || job.green) return [];
 
-  const held = ctx.plantings.flatMap((p) => {
+  // What was in the bed before spring held it up until it was cleared.
+  const cleared = ctx.plantings.flatMap((p) => {
     const [wentIn, { clear }] = [wentInOn(p), p.actual];
     const isHere = p.bedId === bed.id && p.deletedAt === null;
-    return isHere && wentIn && wentIn <= spring && clear && clear <= today ? [clear] : [];
+    if (!isHere || !wentIn || wentIn > spring || !clear || clear > today) return [];
+    return [{ region: p.region, from: wentIn, to: clear }];
   });
-  const opens = SANDY.includes(bed.soil) ? `${autumn + 1}-02-01` : `${autumn}-11-01`;
-  let from = held.reduce(later, opens);
-
   const ground = samplePoints(localBedShape(bed.shape));
-  const standing = [...job.growing].sort((a, b) => (a.to ?? '~').localeCompare(b.to ?? '~'));
-  while (takesMost(standing, ground)) {
-    const first = standing.shift();
+  const inTheWay = [...cleared, ...job.growing].sort((a, b) =>
+    (a.to ?? '~').localeCompare(b.to ?? '~'),
+  );
+  let from = SANDY.includes(bed.soil) ? `${autumn + 1}-02-01` : `${autumn}-11-01`;
+  while (takesMost(inTheWay, ground)) {
+    const first = inTheWay.shift();
     // What was sown since spring does without. The next compost comes soon enough after it.
     if (!first?.to || (first.from && first.from > spring)) return [];
     from = later(from, first.to);
@@ -468,7 +470,7 @@ function topUpJob(job: Job, feed: readonly Task[]): Task[] {
 
   const next = job.coming.find((_, i) => {
     const sofar = job.coming.slice(0, i + 1).map(({ planting }) => planting);
-    return takesMost([...standing, ...sofar], ground);
+    return takesMost([...inTheWay.filter(({ to }) => !to || to > today), ...sofar], ground);
   });
   const closes = later(spring, addDays(from, AFTER_CLEARING_DAYS));
   const to = [`${autumn + 1}-07-31`, ...(next ? [addDays(next.from, -1)] : [])].reduce(
@@ -478,13 +480,12 @@ function topUpJob(job: Job, feed: readonly Task[]): Task[] {
   const window = openWindow([{ from, to }], today);
   if (!window || feed.some((f) => f.window.from <= to)) return [];
 
-  const hasRoots = job.coming.some((u) => within(u, today) && u.crop.manure === 'avoid-fresh');
+  // One row stands for all the beds that are due, so every word of it has to fit each of them.
   return [
     make(job, `top-up:${bed.id}:${autumn}`, `Top up the mulch on ${bed.name}`, window, 'compost', [
       text('A no-dig bed gets 2.5 to 5 cm of compost on top each year'),
       text(`At ${TOP_UP_CM} cm, a square metre takes ${topUpLitres(1)} litres`),
-      ...(hasRoots ? [] : [text('Well-rotted manure does as well')]),
-      ...(standing.length > 0 ? [text('Spread it where the ground is clear')] : []),
+      text('Spread it where the ground is clear'),
     ]),
   ];
 }

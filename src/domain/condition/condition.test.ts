@@ -1341,7 +1341,7 @@ describe('the yearly top-up of a no-dig bed', () => {
         to: '2027-03-31',
         action: 'compost',
         key: 'condition:top-up:bed:2026',
-        why: 'A no-dig bed gets 2.5 to 5 cm of compost on top each year. At 2.5 cm, a square metre takes 25 litres. Well-rotted manure does as well.',
+        why: 'A no-dig bed gets 2.5 to 5 cm of compost on top each year. At 2.5 cm, a square metre takes 25 litres. Spread it where the ground is clear.',
       },
     ]);
     expect(topUps('2027-03-31')).toHaveLength(1);
@@ -1402,9 +1402,13 @@ describe('the yearly top-up of a no-dig bed', () => {
   });
 
   it('goes round what stands in a part of the bed', () => {
-    const [job] = topUps('2026-12-31', [beans({}, { region: strip(0, 100) })]);
-    expect(job).toMatchObject({ from: '2026-11-01', to: '2027-03-31' });
-    expect(job?.why).toMatch(/Spread it where the ground is clear\.$/);
+    const winter = { from: '2026-11-01', to: '2027-03-31' };
+    expect(topUps('2026-12-31', [beans({}, { region: strip(0, 100) })])).toMatchObject([winter]);
+    // Clearing a small part in summer does not bring it back.
+    const part = (w: number) =>
+      beans({ actual: { sowDirect: '2026-11-05', clear: '2027-05-05' } }, { region: strip(0, w) });
+    expect(topUps('2027-05-06', [part(30)])).toEqual([]);
+    expect(topUps('2027-05-06', [part(200)])).toMatchObject([{ from: '2027-05-05' }]);
   });
 
   it('is over before the next crop fills the bed', () => {
@@ -1415,7 +1419,6 @@ describe('the yearly top-up of a no-dig bed', () => {
       });
     const [job] = topUps('2026-12-31', [coming()]);
     expect(job?.to).toBe('2027-03-09');
-    expect(job?.why).not.toMatch(/manure/i);
     expect(topUps('2026-12-31', [coming(strip(0, 60))])[0]?.to).toBe('2027-03-31');
   });
 
