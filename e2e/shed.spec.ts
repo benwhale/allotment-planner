@@ -33,6 +33,10 @@ test('prints the jobs of a month, and nothing of the app round them', async ({ p
   await page.getByRole('button', { name: 'Print February' }).click();
   await expect(page.locator('html[data-printed]')).toBeAttached();
 
+  // The dark theme stays on the screen: nothing of it is round the paper.
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'dark';
+  });
   // As a printer has it: the paper starts at the top left, and the title bar and the tabs are gone.
   await page.emulateMedia({ media: 'print' });
   const printed = page.getByRole('article', { name: 'February 2027' });
@@ -45,5 +49,8 @@ test('prints the jobs of a month, and nothing of the app round them', async ({ p
     return [left + window.scrollX, top + window.scrollY];
   });
   expect(corner).toEqual([0, 0]);
+  const root = page.locator('html');
+  await expect(root).toHaveCSS('color-scheme', 'light');
+  await expect(root).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await snap(page, { path: `screenshots/shed-printed-${info.project.name}.png`, fullPage: true });
 });
