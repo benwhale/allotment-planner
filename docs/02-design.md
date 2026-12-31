@@ -484,6 +484,8 @@ Rotation groups use the Okabe–Ito set, each with a letter and a token:
 | `text-title` | 30 / 36 | Screen titles, in Besley |
 | `text-numeral` | 40 / 44 | Large figures, in Besley |
 
+On paper, which is read at arm's length and not in glare, a `Paper` (§5.3) sets its headings at 17 px and its rows at 14 px, also where they are not bold.
+
 Text is left-aligned. No capitals, no letter-spacing, no centred paragraphs. A fact that must be read at a glance, such as a state or an amount to water, is bold beside a stamp or is a figure of 24 px or more. "Semibold" is set to 700, because Fira Sans has no 600 and Besley is drawn at 700.
 
 **Shape.** Corners go by role, not one radius everywhere: `rounded-control` and `rounded-card` are 6 px (blocks, fields, dialogs), `rounded-tag` is 3 px (tick boxes), a stamp's square has square corners like the plate it comes from, `rounded-sheet` is 0 because a sheet is a sheet of paper, and `rounded-full` is only for things that are round, such as a radio button or a water butt. Nothing is pill-shaped. A rule or outline that carries meaning is `--stroke` thick. Spacing is on a 4 px grid.

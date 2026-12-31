@@ -312,6 +312,11 @@
 }
 
 @media print {
+  /* Or a printer that prints backgrounds fills the sheet with that of the dark theme. */
+  html:has([data-paper]) {
+    color-scheme: light !important;
+  }
+
   html:has([data-paper]),
   body:has([data-paper]),
   body *:has([data-paper]) {
