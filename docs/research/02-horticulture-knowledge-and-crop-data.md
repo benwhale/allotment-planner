@@ -131,7 +131,7 @@ Sources: https://forum.charlesdowding.co.uk/community/topic/equidistant-spacing/
 | Cabbage white caterpillars | brassicas | ‡ May–Oct, two broods | — | fine mesh from planting (RHS-shop insect mesh is 0.85 mm); check leaf undersides |
 | Cabbage root fly | brassicas | ‡ late Apr–Sept | — | collars or mesh at planting |
 | Flea beetle | rocket, radish, turnip, young brassicas | ‡ Apr–Aug in dry warm spells | dry heat | ultrafine mesh; water; sow rocket/oriental leaves after midsummer (matches Dowding) |
-| Carrot fly | carrot, parsnip, celery, parsley | eggs late May–June and Aug–Sept; active May–Oct | — | sow after mid-May, harvest before late Aug, or cover completely — RHS found full covering beats barriers; 'Flyaway', 'Resistafly' less susceptible |
+| Carrot fly | carrot, parsnip, celery, parsley | eggs late May–June and Aug–Sept; active May–Oct. Warwick's forecasts have a tenth of the second eggs laid by 20 July on average, and AHDB traces most winter damage to eggs of late July and early August, so the app keeps the mesh on from May to October | — | sow after mid-May, harvest before late Aug, or cover completely — RHS found full covering beats barriers; 'Flyaway', 'Resistafly' less susceptible |
 | Allium leaf miner | leek, onion, garlic | adults Mar–Apr and Sept–Nov; England and parts of Wales | — | mesh during both flights |
 | Leek moth | leeks, onions | larvae May–June and Aug–Oct; southern England, spreading north | — | mesh all season |
 | Late blight | potato, outdoor tomato | from June, earliest in the SW | **Hutton Criteria: two consecutive days each with min temp ≥10 °C and ≥6 h at RH ≥90%** | alert from forecast; at ~25% leaf infection cut haulm, lift 2 weeks later; grow earlies / Sarpo types |
