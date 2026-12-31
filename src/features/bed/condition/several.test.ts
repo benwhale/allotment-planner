@@ -29,7 +29,7 @@ it('mulches several beds in one step, and takes it back in one', async () => {
   const some = ids.slice(0, 2);
   const mulches = async () =>
     Promise.all(ids.map(async (id) => (await on.db.beds.get(id))?.mulch ?? 'none'));
-  const entry = { kind: 'mulch', mulch: 'straw', date: '2027-05-04' } as const;
+  const entry = { kind: 'mulch', mulch: 'straw', date: '2026-05-04' } as const;
   const step = await logForBeds('Mulched', some, entry, on);
   expect(await mulches()).toEqual(['straw', 'straw', 'none']);
   await on.repo.undo({ historyId: step ?? -1 });
