@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSetting } from '@/db';
-import { followPhoto, pictureOf } from '@/services/photos';
 import { Dialog } from '@/ui/Dialog';
+import { followPhoto, pictureOf } from '.';
 
 /** The address of a picture, for as long as it is shown. Null when the device does not have it. */
 function usePicture(source: string | ArrayBuffer): string | null | undefined {
@@ -34,7 +34,7 @@ export function Thumbnail({ source, alt }: { source: string | ArrayBuffer; alt: 
   );
 }
 
-/** The photos of an entry. Each opens large. */
+/** The photos of an entry or a packet. Each opens large. */
 export function Photos({ ids, about }: { ids: readonly string[]; about: string }) {
   const [openId, setOpenId] = useState<string | null>(null);
   if (ids.length === 0) return null;

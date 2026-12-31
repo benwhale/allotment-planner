@@ -68,7 +68,9 @@ src/
   services/         weather/ (client, cache, provider interface),
                     plan/ (what is on the grow list and in the beds, for the screens that plan),
                     water/ (every bed's water, worked out once for the whole app),
-                    backup/ (makes the file and hands it to the phone), sync/ (§8)
+                    backup/ (makes the file and hands it to the phone), sync/ (§8),
+                    photos/ (makes them small, with the field and the row of photos for
+                    whatever has `photoIds`: the journal and the seed box)
   art/              style.ts (the one palette, line weights and sun), glyphs/ (one file per
                     family archetype), textures/, structures/, trees/; see its README.md
   ui/               tokens.css, components, format.ts (lengths and sizes in words)
