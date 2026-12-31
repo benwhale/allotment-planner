@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
 import { aPlanting, leek } from '../schedule/test-crops';
 import { plotTasks } from '../tasks';
-import { aRow, namesOf, outlook, records } from '../tasks/test-plot';
+import { aRow, aTree, namesOf, outlook, records } from '../tasks/test-plot';
 import type { CustomTask, Task, TaskState } from '../types';
 import {
   calendarFile,
@@ -11,6 +11,7 @@ import {
   visitLines,
   visitsAhead,
   visitTitle,
+  yearOfTasks,
 } from '.';
 
 const today = '2027-01-01'; // a Friday
@@ -99,6 +100,83 @@ describe('visitsAhead', () => {
       decision('put-off', { state: 'snoozed', until: '2027-01-15' }),
     ];
     expect(daysFor(input(tasks, { states }))).toEqual([['2027-01-16', 'put-off']]);
+  });
+
+  it('leaves out what no visit is in time for', () => {
+    const window = ['2026-11-01', '2026-12-10'] as const;
+    const over = job('over', ...window, { lastChance: '2026-12-20' });
+    // Tomorrow is Saturday, but a visit on Thursdays is too late.
+    const soon = job('soon', ...window, { lastChance: '2027-01-04' });
+    expect(daysFor(input([over, soon]))).toEqual([['2027-01-02', 'soon']]);
+    expect(daysFor(input([over, soon]), { ...saturday, weekday: 3 })).toEqual([]);
+  });
+
+  it('sets no last day for a job that has none', () => {
+    const row: CustomTask = { ...meta, id: 'c', title: 'Mend the roof' };
+    const tasks = plotTasks(records({ beds: [], customTasks: [row] }), outlook({ today }));
+    const [visit] = visitsAhead(input(tasks, { customTasks: [row] }), saturday);
+    expect(visit && visitLines(visit, names)).toEqual(['Mend the roof. Any time.']);
+  });
+
+  it('has a late job that repeats once on a visit', () => {
+    const row: CustomTask = {
+      ...meta,
+      id: 'c',
+      title: 'Strim',
+      due: '2026-12-27',
+      repeat: 'weekly',
+    };
+    const tasks = plotTasks(records({ beds: [], customTasks: [row] }), outlook({ today }));
+    const days = daysFor(input(tasks, { customTasks: [row] }));
+    expect(days[0]).toEqual(['2027-01-02', 'custom:c:2026-12-27']);
+    expect(days.every((day) => day.length === 2)).toBe(true);
+  });
+
+  it('puts off what was put off while it waited for the weather', () => {
+    const states = [decision('p:plantOut:wait', { state: 'snoozed', until: '2027-06-05' })];
+    const out = job('p:plantOut', '2027-05-20', '2027-06-20', { kind: 'plant-out' });
+    expect(daysFor(input([out], { states }))).toEqual([['2027-06-05', 'p:plantOut']]);
+  });
+
+  it('plants out a week after hardening off starts, at the soonest', () => {
+    const of = { plantingId: 'p' };
+    const tasks = [
+      job('out', '2027-04-01', '2027-04-30', { ...of, kind: 'plant-out' }),
+      job('harden', '2027-03-28', '2027-04-02', { ...of, kind: 'harden-off' }),
+    ];
+    expect(daysFor(input(tasks))).toEqual([
+      ['2027-03-27', 'harden'],
+      ['2027-04-03', 'out'],
+    ]);
+    const late = tasks.map((task) => ({
+      ...task,
+      window: { from: '2026-12-20', to: '2027-01-20' },
+    }));
+    expect(daysFor(input(late))).toEqual([
+      ['2027-01-02', 'harden'],
+      ['2027-01-09', 'out'],
+    ]);
+  });
+
+  it('says what to have ready for what goes into the ground', () => {
+    const reasons: Task['reasons'] = [
+      { kind: 'season', note: 'Best done in May here' },
+      { kind: 'text', text: 'Have insect mesh ready to cover them' },
+    ];
+    const [visit] = visitsAhead(
+      input([job('kale', '2027-05-01', '2027-05-20', { reasons })]),
+      saturday,
+    );
+    expect(visit && visitLines(visit, names)[0]).toContain('Have insect mesh ready to cover them.');
+  });
+
+  it('has this winter’s yearly jobs again next winter', () => {
+    const plot = records({ beds: [], trees: [aTree('t')] });
+    const tasks = yearOfTasks(plot, outlook({ today }));
+    expect(new Set(tasks.map(({ key }) => key)).size).toBe(tasks.length);
+    const visits = visitsAhead(input(tasks, { names: namesOf(plot) }), saturday);
+    const pruning = visits.filter((visit) => /prune/.test(visitTitle(visit, namesOf(plot))));
+    expect(pruning.map(({ date }) => date)).toEqual(['2027-01-02', '2027-11-20']);
   });
 
   it('can be about sowing and planting only', () => {

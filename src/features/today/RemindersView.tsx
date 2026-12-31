@@ -6,10 +6,11 @@ import {
   visitsAhead,
   visitTitle,
   type WhichJobs,
+  yearOfTasks,
 } from '@/domain/calendar';
 import { yearOf } from '@/domain/dates';
 import { capital, plural } from '@/domain/reasons';
-import { dayAhead, plotTasks } from '@/domain/tasks';
+import { dayAhead } from '@/domain/tasks';
 import { canShareFiles, handOver } from '@/services/backup';
 import { useForecasts } from '@/services/forecast';
 import { useFrostDates, usePlotTime } from '@/services/weather';
@@ -53,10 +54,9 @@ function useVisitInput(): VisitInput | undefined {
   return useMemo(() => {
     if (!records?.plot || !forecasts) return undefined;
     const { plot, library, taskStates, customTasks } = records;
-    // Without the weather, because that says nothing about a day that is weeks away.
     const outlook = { library, today, hour, frost, frostSettings: plot.frost, forecasts };
     return {
-      tasks: plotTasks(records, outlook),
+      tasks: yearOfTasks(records, outlook),
       states: taskStates,
       customTasks,
       names: namesIn(records, plot),
@@ -161,6 +161,12 @@ function Reminders({ input }: { input: VisitInput }) {
           </li>
           <li>Add all of the events, and choose the Allotment calendar for them.</li>
         </ol>
+      </Card>
+      <Card title="On other phones">
+        <p>
+          Save the file and open it. If the calendar doesn’t take it, Google Calendar can import it
+          on a computer: under Settings, Import and export.
+        </p>
       </Card>
       <Card title="What it can’t do">
         <ul className="flex list-disc flex-col gap-2 pl-5">

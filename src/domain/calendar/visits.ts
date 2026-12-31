@@ -1,8 +1,10 @@
 /** The jobs of the coming year, shared out over one visit to the plot a week, for a calendar. */
 import { addDays, daysBetween, laterOf } from '../dates';
-import { capital } from '../reasons';
+import { capital, describeReasons } from '../reasons';
 import { isAskingAfter, isAskingIf } from '../schedule';
 import {
+  ANY_TIME_DAYS,
+  customIdOf,
   type Dated,
   isForFrost,
   isSettledByWarning,
@@ -47,7 +49,7 @@ export interface VisitInput {
   hour: number;
 }
 
-const WEEKS = 52;
+export const WEEKS = 52;
 /** With so many days left or fewer it is said that this is the last chance. As on Today. */
 const CLOSING_DAYS = 10;
 
@@ -81,13 +83,30 @@ export function visitsAhead(input: VisitInput, choice: VisitChoice): Visit[] {
   const days = visitDays(choice, today, hour);
   const due = new Map<ISODate, Dated[]>();
   const closing = new Map<ISODate, Dated[]>();
-  const put = (on: Map<ISODate, Dated[]>, day: ISODate, one: Dated) =>
-    on.set(day, [...(on.get(day) ?? []), one]);
+  const put = (on: Map<ISODate, Dated[]>, day: ISODate, one: Dated) => {
+    const there = on.get(day) ?? [];
+    // One that repeats is on a visit once, also when the time before was missed.
+    const id = customIdOf(one.task);
+    if (id === null || !there.some(({ task }) => customIdOf(task) === id)) {
+      on.set(day, [...there, one]);
+    }
+  };
+  /** The visit on which each planting starts to be hardened off. */
+  const hardening = new Map<string | undefined, ISODate>();
 
   for (const one of openJobs(input, choice.jobs, days.at(-1) ?? today)) {
-    const day = firstVisit(one, days, today);
+    const { lastChance, kind, plantingId } = one.task;
+    // No visit is in time for it any more.
+    if (lastChance && lastChance < (days[0] ?? today)) continue;
+    let day = firstVisit(one, days, today);
     if (!day) continue;
-    const { lastChance } = one.task;
+    if (kind === 'harden-off') hardening.set(plantingId, day);
+    const hardened = kind === 'plant-out' && hardening.get(plantingId);
+    if (hardened && day <= hardened) {
+      // Plants need a week or more of it.
+      const next = days.find((visit) => visit > hardened);
+      if (next && (!lastChance || next <= lastChance)) day = next;
+    }
     const last = lastChance && days.findLast((visit) => visit <= lastChance);
     const isLast = lastChance && day <= lastChance && daysBetween(day, lastChance) <= CLOSING_DAYS;
     put(isLast ? closing : due, day, one);
@@ -114,9 +133,15 @@ function openJobs(
   until: ISODate,
 ): Dated[] {
   const decided = latestDecisions(states);
-  return [...tasks.map(withoutWaiting), ...furtherTurns(customTasks, today, until)].flatMap(
-    (task): Dated[] => {
-      const { state, until: putOff = '' } = decided.get(task.key) ?? {};
+  const all = [...tasks.map(withoutWaiting), ...furtherTurns(customTasks, today, until)];
+  const isOut = ({ kind }: Task) => Number(kind === 'plant-out');
+  // Planting out goes by the visit on which the hardening off starts.
+  return all
+    .sort((a, b) => isOut(a) - isOut(b))
+    .flatMap((task): Dated[] => {
+      // On Today it can be waiting for the weather, and what is decided about it then has that key.
+      const { state, until: putOff = '' } =
+        decided.get(task.key) ?? decided.get(`${task.key}:wait`) ?? {};
       if (state === 'done' || state === 'dismissed' || isSettledByWarning(task, decided)) return [];
       // Those are questions about what has been, and not jobs.
       if (isAskingAfter(task) || isAskingIf(task)) return [];
@@ -125,9 +150,11 @@ function openJobs(
       const { from, to } = task.window;
       // What is past its season is not worth picking any more.
       if (task.kind === 'harvest' && to < today) return [];
-      return [{ task, from: laterOf(from, putOff), to }];
-    },
-  );
+      // One without a day has none on any visit.
+      const isAnyTime = task.kind === 'custom' && daysBetween(from, to) >= ANY_TIME_DAYS;
+      const end = isAnyTime ? addDays(until, ANY_TIME_DAYS) : to;
+      return [{ task, from: laterOf(from, putOff), to: end }];
+    });
 }
 
 /**
@@ -142,7 +169,8 @@ function withoutWaiting(task: Task): Task {
   if (!kind) return task;
   const { to } = task.window;
   const title = capital(task.title.replace(/^Wait to /, ''));
-  return { ...task, kind, title, window: { from: to, to } };
+  const key = task.key.replace(/:wait$/, '');
+  return { ...task, key, kind, title, window: { from: to, to } };
 }
 
 /** The user's own jobs that repeat, each time that they come round after the next. */
@@ -199,5 +227,9 @@ export const visitLines = ({ date, jobs }: Visit, names: PlotNames): string[] =>
   jobs.map((job) => {
     const { where, when, why } = jobWords(job, date, names);
     const facts = capital([where, when].filter(Boolean).join(', '));
-    return [`${jobTitle(job, names)}.`, facts && `${facts}.`, why].filter(Boolean).join(' ');
+    // For what goes into the ground there is more to bring along, such as mesh to cover it.
+    const [first] = job.tasks;
+    const reasons = job.tasks.flatMap((task) => task.reasons.map((one) => describeReasons([one])));
+    const all = GROWING.includes(first.kind) ? [...new Set(reasons)].join(' ') : why;
+    return [`${jobTitle(job, names)}.`, facts && `${facts}.`, all].filter(Boolean).join(' ');
   });
