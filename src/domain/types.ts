@@ -631,7 +631,8 @@ export type Problem = z.infer<typeof ProblemSchema>;
 
 /**
  * A date in a plan that stays as it was set, because the user chose it or because it waits for a
- * bed. What it comes to is up to `schedule.expectationOf`.
+ * bed, or with `shiftDays` how far a harvest is moved by warmth. What it comes to is up to
+ * `schedule.expectationOf`.
  */
 export const PinSchema = z.strictObject({
   /** Pricking out and hardening off have no date of their own: they follow the other stages. */
@@ -700,7 +701,7 @@ export const PlantingSchema = stored({
   successionGroupId: Id.optional(),
   successionIndex: z.int().nonnegative().optional(),
   plan: z.partialRecord(StageKeySchema, z.strictObject({ from: ISODateSchema, to: ISODateSchema })),
-  pinned: z.array(PinSchema).optional(), // the dates in plan that stay as set, in the order set
+  pinned: z.array(PinSchema).optional(), // the dates in plan that stay as set, in the order set, and a shifted harvest
   actual: z.partialRecord(StageKeySchema, ISODateSchema),
   /**
    * The dates in `actual` that are only about right, each written out again. An entry counts while

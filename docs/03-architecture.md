@@ -213,7 +213,7 @@ interface Planting extends SyncMeta {
   seasonYear: number;                         // the harvest year it belongs to for rotation
   successionGroupId?: string; successionIndex?: number;
   plan: Partial<Record<StageKey, { from: ISODate; to: ISODate }>>;   // resolved windows, user-editable
-  pinned?: Pin[];                             // the dates in plan that stay as they were set, in the order set (§5.5)
+  pinned?: Pin[];                             // the dates in plan that stay as they were set, in the order set, and a shifted harvest (§5.5)
   actual: Partial<Record<StageKey, ISODate>>;                         // what happened
   about?: Partial<Record<StageKey, ISODate>>; // the dates in actual that are only about right, written out again; ask schedule.isRoughly
   failed?: boolean;                           // status is NOT stored: derive it with schedule.statusOf(planting, today)
