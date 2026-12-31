@@ -53,7 +53,9 @@ describe('settingOut', () => {
       'Where: Between 155 and 295 cm from the west end',
     ]);
     const across = linesFor('beetroot', 'sowDirect', { ...direct, rowDirectionDeg: 90 });
-    expect(across?.[1]).toBe('Rows: 10 rows, the first 15 cm from the west end, then every 30 cm');
+    expect(across?.[1]).toBe(
+      'Rows: 10 rows, about 30 cm apart, from 15 to 285 cm from the west end',
+    );
   });
 
   it('has the depth alone for what does not go into its bed yet', () => {
@@ -101,6 +103,66 @@ describe('settingOut', () => {
     const lines = linesFor('beetroot', 'sowDirect', direct, { bed: { shape } });
     expect(lines?.[1]).toMatch(/^Rows: \d rows, 30 cm apart$/);
     expect(lines).toHaveLength(3);
+  });
+
+  it('does not call the edge of a round bed its middle', () => {
+    const shape = { type: 'circle', cx: 100, cy: 100, r: 100 } as const;
+    const plant = (region?: Planting['region']) =>
+      linesFor(
+        'courgette',
+        'plantOut',
+        { methodId: 'plants', layout: 'single', region },
+        { bed: { shape } },
+      );
+    expect(plant()).toEqual(['Where: In the middle']);
+    expect(plant({ type: 'rect', x: 0, y: 60, w: 80, h: 80 })).toEqual([
+      'Where: One, where the map shows it',
+    ]);
+  });
+
+  it('measures the place of a single plant whichever way its row would run', () => {
+    const region = { type: 'rect', x: 0, y: 0, w: 90, h: 90 } as const;
+    const plant = { methodId: 'plants', region, rowDirectionDeg: 45 } as const;
+    expect(linesFor('courgette', 'plantOut', plant)).toEqual([
+      'Where: 45 cm from the north side and 45 cm from the west end',
+    ]);
+  });
+
+  it('thins as far as the job to thin says, unless the space is the owner’s own', () => {
+    const last = (id: string, over: Partial<Planting> = {}) =>
+      linesFor(id, 'sowDirect', { ...direct, ...over })?.at(-1);
+    expect(last('shallot')).toBe('In the row: Sow thinly, then thin to one every 10 cm');
+    expect(last('shallot', { spacing: { inRowCm: 14, betweenRowCm: 30 } })).toContain('14 cm');
+    expect(last('sweet-pea')).toBe('In the row: One every 20 cm');
+    expect(last('spring-onion')).toBe('In the row: Sow thinly, about one every 2.5 cm');
+  });
+
+  it('gives no gap for clumps, which is that of single plants', () => {
+    expect(linesFor('spring-onion', 'plantOut', { methodId: 'indoor-sow' })?.at(-1)).toBe(
+      'In the row: Plant each clump whole, without splitting it',
+    );
+  });
+
+  it('does not rake in what goes deep', () => {
+    const beans = { methodId: 'autumn-direct-sow', layout: 'broadcast' } as const;
+    expect(linesFor('winter-field-bean', 'sowDirect', beans)).toEqual([
+      'Depth: 5 cm',
+      'Where: Scattered over the ground and covered',
+    ]);
+  });
+
+  it('says so where part of a bed has no straight end to measure from', () => {
+    const points: [number, number][] = [
+      [50, 0],
+      [300, 0],
+      [300, 120],
+      [0, 120],
+    ];
+    const region = { type: 'rect', x: 150, y: 60, w: 150, h: 60 } as const;
+    const bed = { shape: { type: 'polygon', points } as const };
+    expect(linesFor('beetroot', 'sowDirect', { ...direct, region }, { bed })?.[2]).toBe(
+      'Where: In part of the bed, where the map shows them',
+    );
   });
 
   it('is in inches for whoever measures in feet', () => {
