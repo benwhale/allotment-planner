@@ -45,8 +45,17 @@ describe('the words for a crop on the list', () => {
   it('say how much of a bed it takes', () => {
     const words = (id: string, asked: HowMuch, household?: number) =>
       amountWords(crop(id), asked, household);
-    expect(words('tomato', {})).toBe('6 plants, for about 11 kg.');
-    expect(words('tomato', { plants: 1 })).toBe('1 plant, for about 2 kg.');
+    expect(words('tomato', {})).toBe(
+      '6 plants. Half of UK growers get about 4 to 17 kg from that much ground.',
+    );
+    expect(words('tomato', { plants: 1 })).toBe(
+      '1 plant. Half of UK growers get about 0.7 to 2.8 kg from that much ground.',
+    );
+    expect(words('kale', {})).toBe(
+      '4 plants. Half of UK growers get about 0.2 to 1.3 kg from that much ground.',
+    );
+    // They weighed it outdoors only.
+    expect(words('tomato-greenhouse', {})).toBe('6 plants, for about 21 kg.');
     expect(words('courgette', {}, 1)).toBe('2 plants.');
     expect(words('sweetcorn', {})).toBe('12 plants, for about 16 cobs.');
     expect(words('radish', { succession: true })).toMatch(/^40 plants at a time, every /);
@@ -68,7 +77,7 @@ describe('the words for a crop on the list', () => {
     // A number alone would only repeat the one above it.
     expect(besideNumberWords(crop('pumpkin'), {})).toBe('');
     expect(besideNumberWords(tomato, { plants: 8 })).toBe(
-      '8 plants, for about 14 kg. The usual for 2 people is 6.',
+      '8 plants. Half of UK growers get about 6 to 22 kg from that much ground. The usual for 2 people is 6.',
     );
   });
 
