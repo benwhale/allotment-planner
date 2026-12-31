@@ -68,10 +68,15 @@ export function growersGet(
 /** Less than this is not worth a word. */
 const LEAST_KG = 0.25;
 
-/** 'Half of UK growers get about 0.2 to 1.3 kg from that much ground.' Empty where nobody knows. */
-export function growersWords(crop: Pick<Crop, 'id' | 'spacing'>, plants: number): string {
-  const { low, high } = growersGet(crop, plants) ?? {};
-  if (low === undefined || high === undefined || high < LEAST_KG) return '';
+/**
+ * 'Half of UK growers get about 0.2 to 1.3 kg from that much ground.' Empty for next to nothing, and
+ * null where nobody knows.
+ */
+export function growersWords(crop: Pick<Crop, 'id' | 'spacing'>, plants: number): string | null {
+  const weighed = growersGet(crop, plants);
+  if (!weighed) return null;
+  const { low, high } = weighed;
+  if (high < LEAST_KG) return '';
   return `Half of UK growers get about ${rounded(low)} to ${rounded(high)} kg from that much ground.`;
 }
 

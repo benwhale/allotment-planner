@@ -130,7 +130,7 @@ export function amountWords(crop: Crop, asked: HowMuch, household: number | unde
     // How often there is time to sow it again depends on the season, so there is no total for that.
     if (every) return `${count} at a time, ${formatEvery(every.intervalDays)}.`;
     const weighed = growersWords(crop, plants);
-    if (weighed) return `${count}. ${weighed}`;
+    if (weighed !== null) return [`${count}.`, weighed].filter(Boolean).join(' ');
     const all = yieldWords(crop, plants);
     return `${count}${all ? `, for about ${all}` : ''}.`;
   }

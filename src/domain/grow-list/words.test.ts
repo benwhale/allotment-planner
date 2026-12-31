@@ -54,6 +54,7 @@ describe('the words for a crop on the list', () => {
     expect(words('kale', {})).toBe(
       '4 plants. Half of UK growers get about 0.2 to 1.3 kg from that much ground.',
     );
+    expect(words('calabrese', { plants: 1 })).toBe('1 plant.');
     // They weighed it outdoors only.
     expect(words('tomato-greenhouse', {})).toBe('6 plants, for about 21 kg.');
     expect(words('courgette', {}, 1)).toBe('2 plants.');
