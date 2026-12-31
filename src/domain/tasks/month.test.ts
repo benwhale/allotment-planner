@@ -640,6 +640,8 @@ describe('what the plot adds to the reason', () => {
     expect(spread({ date: '2027-10-11' })).toMatch(forBoth);
     const all = [amended('1', {}), amended('2', {})];
     expect(why('get-compost', plotOf({ amendments: all }), '2027-10-10')).toBe(undefined);
+    const dug = plotOf().beds.map((bed, i) => (i === 0 ? { ...bed, noDig: false } : bed));
+    expect(why('get-compost', plotOf({ beds: dug }), '2027-10-10')).toMatch(forOne);
 
     const large = Array.from({ length: 13 }, (_, i) => aBed(String(i)));
     expect(why('get-compost', plotOf({ beds: large as Bed[] }), '2027-10-10')).toMatch(

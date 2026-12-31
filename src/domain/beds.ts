@@ -10,8 +10,10 @@ export const edgingOf = ({
 }: Pick<Bed, 'raised' | 'edging'>): NonNullable<Bed['edging']> => edging;
 
 /**
- * Whether a bed is gardened no-dig, with compost on top each year. Where nobody has said, a bed for
- * vegetables is, and one for crops that stay is not.
+ * Whether a bed is gardened no-dig, with compost on top each year. Where nobody has said, any bed is
+ * but one for crops that stay. One for vegetables still is in a year of rest.
  */
-export const isNoDig = ({ use, noDig = use === 'annual' }: Pick<Bed, 'use' | 'noDig'>): boolean =>
-  noDig;
+export const isNoDig = ({
+  use,
+  noDig = use !== 'perennial',
+}: Pick<Bed, 'use' | 'noDig'>): boolean => noDig;

@@ -9,7 +9,7 @@ import type { MonthDay } from '../../domain/types';
 /** What has to be there, or to be so, for a job to make sense on a plot. */
 export type JobNeed =
   | 'annual-bed'
-  | 'bare-bed' // one that has had no compost or manure since the summer
+  | 'bare-bed' // a no-dig one that has had no compost or manure since the summer
   | 'building'
   | 'butt'
   | 'compost'
