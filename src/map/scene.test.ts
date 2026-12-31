@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { WALK_IN_KINDS } from '../art';
-import { type Structure, StructureSchema } from '../domain/types';
+import { contains, outline } from '../domain/geometry';
+import { type Shape, type Structure, StructureSchema } from '../domain/types';
 import { layoutWith, plantsOf } from './dev/fixtures';
 import { isDeepEqual } from './equal';
 import { isWalkIn } from './hit-test';
@@ -38,6 +39,21 @@ const layout = layoutWith({
 const node = (nodes: readonly SceneNode[], key: string) => nodes.find((n) => n.key === key);
 const keys = (nodes: readonly SceneNode[]) => nodes.map((n) => n.key);
 
+/** Points along a path of lines and quadratic curves. */
+function walk(d: string): [number, number][] {
+  let from: [number, number] = [0, 0];
+  return [...d.matchAll(/([MLQ])([^MLQZ]+)/g)].flatMap(([, way, numbers = '']) => {
+    const [a = 0, b = 0, c = a, e = b] = numbers.trim().split(' ').map(Number);
+    const [x, y] = from;
+    from = [c, e];
+    if (way !== 'Q') return [from];
+    return [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((t): [number, number] => {
+      const [p, q, r] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+      return [p * x + q * a + r * c, p * y + q * b + r * e];
+    });
+  });
+}
+
 describe('buildScene', () => {
   it('draws every record once, bottom band first', () => {
     const { nodes } = buildScene({ layout, date });
@@ -52,8 +68,36 @@ describe('buildScene', () => {
     expect(at('area:area-0')).toBeLessThan(at('structure:structure-0'));
   });
 
+  it('keeps the soil of a bed at ground level inside its edge, also at the corners', () => {
+    const rect = (w: number, h: number) => ({ type: 'rect', x: 0, y: 0, w, h }) as const;
+    const odd = [
+      [-150, -60],
+      [150, -60],
+      [90, 60],
+      [-150, 60],
+    ] as [number, number][];
+    const shapes: Shape[] = [
+      rect(30, 30),
+      rect(300, 120),
+      rect(1000, 130),
+      { ...rect(240, 90), rotationDeg: 30 },
+      { type: 'circle', cx: 0, cy: 0, r: 75 },
+      { type: 'polygon', points: odd },
+    ];
+    for (const shape of shapes) {
+      const { nodes } = buildScene({ layout: layoutWith({ beds: [{ shape }] }), date });
+      const [edge, soil] = [node(nodes, 'bed:bed-0:edge'), node(nodes, 'bed:bed-0')];
+      if (edge?.type !== 'path' || soil?.type !== 'shape') throw new Error('Not drawn');
+      const lip: Shape = { type: 'polygon', points: walk(edge.d) };
+      for (const corner of outline(soil.shape)) expect(contains(lip, corner)).toBe(true);
+    }
+  });
+
   it('lets no thing stand in the shadow of another as high as it is', () => {
-    const hedges = layoutWith({ areas: [{ kind: 'hedge' }, { kind: 'hedge' }], beds: [{}, {}] });
+    const hedges = layoutWith({
+      areas: [{ kind: 'hedge' }, { kind: 'hedge' }],
+      beds: [{ raised: true }, { raised: true }],
+    });
     const { nodes } = buildScene({ layout: hedges, date });
     for (const band of ['beds', 'structures'] as const) {
       const shadows = nodes.filter((n) => n.band === band).map(isShadow);
@@ -72,7 +116,7 @@ describe('buildScene', () => {
           { kind: 'path', surface: 'paving' },
         ],
         structures: [{}],
-        beds: [{}, { edging: 'none' }],
+        beds: [{ raised: true }, {}, { raised: true, edging: 'none' }],
       }),
       date,
     });
@@ -84,12 +128,16 @@ describe('buildScene', () => {
     expect(
       built?.type === 'art' && !('layers' in built.art) && built.art[0].layers.some((l) => l.key),
     ).toBe(true);
-    // The boards have it. A bed without boards has it round its soil, and lies flat.
+    // The boards of a raised bed have it. One at ground level has an edge of soil, and lies flat.
     expect(isKeyed('bed:bed-0:boards')).toBe(true);
-    expect(isKeyed('bed:bed-0')).toBe(false);
-    expect(isKeyed('bed:bed-1')).toBe(true);
+    expect(node(nodes, 'bed:bed-0:edge')).toBeUndefined();
+    expect(node(nodes, 'bed:bed-1:edge')).toBeDefined();
+    expect(isKeyed('bed:bed-1:edge')).toBe(false);
     expect(node(nodes, 'bed:bed-1:boards')).toBeUndefined();
     expect(node(nodes, 'bed:bed-1:shadow')).toBeUndefined();
+    // A mound without boards stands up all the same.
+    expect(node(nodes, 'bed:bed-2:edge')).toBeDefined();
+    expect(node(nodes, 'bed:bed-2:shadow')).toBeDefined();
   });
 
   it('puts plants where they are in a turned bed, and tells what is left of it by the boards', () => {
@@ -445,12 +493,10 @@ describe('extra nodes', () => {
     // The colour is over the boards of its own bed, as the soil was.
     expect(keys(all).indexOf('bed:bed-0')).toBe(keys(nodes).indexOf('bed:bed-0'));
     expect(node(all, 'bed:bed-0')).toMatchObject({ fill: 'var(--moist-wet)' });
-    // The boards have the key line, so a bed without them needs one round its colour.
-    expect(node(all, 'bed:bed-0')).not.toHaveProperty('keyLine');
-    expect(paintBed({ ...bed, edging: 'none' }, 'var(--moist-wet)')).toMatchObject({
-      keyLine: true,
-      shape: bed.shape,
-    });
+    // What is round the soil still shows, with boards or without.
+    expect(paintBed({ ...bed, raised: true }, 'var(--moist-wet)')).toEqual(
+      paintBed(bed, 'var(--moist-wet)'),
+    );
     const zone = keys(all).indexOf('zone');
     expect(all[zone - 1]?.band).toBe('trees');
     expect(all[zone + 1]?.band).toBe('labels');
@@ -542,9 +588,7 @@ describe('reuse', () => {
     const wet = build({ layout, plants, date, bedLooks: { 'bed-1': { moisture: 'wet' } } });
     expect(new Set(madeAgain(wet, before))).toEqual(
       new Set(
-        ['', ':shadow', ':boards', ':empty', ':label', ':marks:soilWet'].map(
-          (part) => `bed:bed-1${part}`,
-        ),
+        ['', ':edge', ':empty', ':label', ':marks:soilWet'].map((part) => `bed:bed-1${part}`),
       ),
     );
 
@@ -555,7 +599,7 @@ describe('reuse', () => {
     const moved = build({ layout: withDrafts(layout, drafts), stored: layout, plants, date });
     expect(new Set(madeAgain(moved, still))).toEqual(
       new Set([
-        ...['', ':shadow', ':boards', ':label', ':marks:soil'].map((part) => `bed:bed-0${part}`),
+        ...['', ':edge', ':label', ':marks:soil'].map((part) => `bed:bed-0${part}`),
         'plants:planting',
       ]),
     );

@@ -595,7 +595,7 @@ describe('PlotMap', () => {
   });
 
   it('keeps every shadow on the plot, and on the same side however the map is turned', () => {
-    const { store, container } = show();
+    const { store, container } = show({ layout: layoutWith({ beds: [{ edging: 'timber' }] }) });
     const shadow = () => container.querySelector('g[clip-path] > path[transform]');
     expect(shadow()?.getAttribute('transform')).toBe('translate(7 9)');
     act(() => store.getState().setTurn(90));

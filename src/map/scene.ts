@@ -17,6 +17,7 @@ import {
   type TextureKey,
   textureFill,
 } from '../art';
+import { edgingOf } from '../domain/beds';
 import {
   centroid,
   contains,
@@ -31,7 +32,7 @@ import type { Area, Bed, ISODate, Plot, Shape, Structure, Surface, Tree } from '
 import { waterWords } from '../ui/Water';
 import { isDeepEqual } from './equal';
 import { canopyOf, isWalkIn } from './hit-test';
-import { grow, shapePath } from './outline';
+import { grow, shapePath, softPath } from './outline';
 import {
   type Band,
   type BedLook,
@@ -75,8 +76,8 @@ const byHeight = (times: number): Vec => ({ x: SHADOW.x * times, y: SHADOW.y * t
 const RAISED = byHeight(1.4);
 const TALL = byHeight(2);
 
-/** The width of the boards round a bed. */
-const BOARD_CM = 5;
+/** The width of what is round the soil of a bed: its boards, or the crumbly edge of the ground. */
+const EDGE_CM = 5;
 /** How far inside an empty bed its dashes run. */
 const EMPTY_INSET_CM = 16;
 
@@ -206,18 +207,12 @@ function shortName(name: string): { short?: string } {
   return short && short !== name ? { short } : {};
 }
 
-/** Boards edge every bed unless its record says that it has none. */
-const boardsOf = (bed: Bed): number => (bed.edging === 'none' ? 0 : BOARD_CM);
-
-/** A bed's soil, inside its boards. */
-export const soilOf = (bed: Bed, shape = bed.shape): Shape => {
-  const boards = boardsOf(bed);
-  return boards > 0 ? grow(shape, -boards) : shape;
-};
+/** A bed's soil, inside its boards or its edge. */
+export const soilOf = (bed: Bed, shape = bed.shape): Shape => grow(shape, -EDGE_CM);
 
 /**
- * For layers: gives a bed's soil one flat colour, in place of the soil. Its boards, its shadow and
- * its plate stay as they are.
+ * For layers: gives a bed's soil one flat colour, in place of the soil. What is round it, its
+ * shadow and its plate stay as they are.
  */
 export const paintBed = (bed: Bed, fill: string): SceneNode => ({
   key: `bed:${bed.id}`,
@@ -225,9 +220,35 @@ export const paintBed = (bed: Bed, fill: string): SceneNode => ({
   type: 'shape',
   shape: soilOf(bed),
   fill,
-  // Without boards, the edge of the soil is the edge of the bed.
-  ...(boardsOf(bed) === 0 && { keyLine: true }),
 });
+
+/**
+ * What is round the soil. Boards and bricks are built: straight, with a key line. Without them the
+ * ground just stops, in an uneven lip of pale crumbs with a dark foot. One of the two tones stands
+ * out from the soil, wet or dry, and from whatever ground the bed lies in.
+ */
+function edgeOf(bed: Bed): SceneNode {
+  const edging = edgingOf(bed);
+  if (edging === 'none') {
+    return {
+      key: `bed:${bed.id}:edge`,
+      band: 'beds',
+      type: 'path',
+      d: softPath(bed.shape),
+      fill: 'var(--map-soil-dry)',
+      stroke: 'var(--map-soil-wet)',
+      strokePx: 1.5,
+    };
+  }
+  return {
+    key: `bed:${bed.id}:boards`,
+    band: 'beds',
+    type: 'shape',
+    shape: bed.shape,
+    fill: edging === 'brick' ? 'var(--map-paving)' : 'var(--map-timber)',
+    keyLine: true,
+  };
+}
 
 type Words = Pick<
   LabelNode,
@@ -283,26 +304,13 @@ const bedMarks = (bed: Bed, look: BedLook): readonly TextureKey[] =>
 
 function bedNodes(bed: Bed, look: BedLook, isFree: boolean, which: Marks): SceneNode[] {
   const key = `bed:${bed.id}`;
-  const boards = boardsOf(bed);
-  const soil = [
+  // A bed at ground level has no height to cast a shadow with, unless something is built round it.
+  const isFlat = !bed.raised && edgingOf(bed) === 'none';
+  return [
+    ...(isFlat ? [] : [shadowOf(key, bed.shape, 'beds', bed.raised ? RAISED : SHADOW)]),
+    edgeOf(bed),
     paintBed(bed, soilTones[look.moisture ?? 'fine']),
     ...marksOf(key, 'beds', soilOf(bed), bedMarks(bed, look), which),
-  ];
-  return [
-    ...(boards > 0
-      ? [
-          shadowOf(key, bed.shape, 'beds', bed.raised ? RAISED : SHADOW),
-          {
-            key: `${key}:boards`,
-            band: 'beds',
-            type: 'shape',
-            shape: bed.shape,
-            fill: bed.edging === 'brick' ? 'var(--map-paving)' : 'var(--map-timber)',
-            keyLine: true,
-          } satisfies SceneNode,
-          ...soil,
-        ]
-      : soil),
     ...(isFree ? [dashesIn(bed, 'var(--map-plate)')] : []),
     {
       key: `${key}:label`,
@@ -313,7 +321,7 @@ function bedNodes(bed: Bed, look: BedLook, isFree: boolean, which: Marks): Scene
       ...shortName(bed.name),
       ...(look.needsWater && { moisture: look.needsWater }),
       within: bed.shape,
-      edgeCm: boards,
+      edgeCm: EDGE_CM,
     },
   ];
 }
