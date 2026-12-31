@@ -4,7 +4,7 @@ import { compostWords, conditionTasks, litresFor, spreads } from '../condition';
 import { addDays, dateInZone, daysBetween, yearOf } from '../dates';
 import { boundsOfPoints, localBedShape, outline, type Vec } from '../geometry';
 import { capital, formatAbout, formatRange, listOf, plural, small } from '../reasons';
-import { wentInOn } from '../rotation';
+import { dueInOn } from '../rotation';
 import {
   type CoverNeed,
   coverNoun,
@@ -19,6 +19,7 @@ import {
 import { comesFrom, isUsable, packetsIn, type SeedBox, wantedTitle, wishesIn } from '../seeds';
 import { type Canes, long } from '../spacing';
 import {
+  isSettledByWarning,
   latestDecisions,
   nameList,
   type Placed,
@@ -26,7 +27,7 @@ import {
   type PlotRecords,
   placePlantings,
 } from '../tasks';
-import type { Bed, DateWindow, ISODate, Plot, Shape, Task } from '../types';
+import type { Bed, DateWindow, ISODate, Plot, Shape, Task, TaskState } from '../types';
 
 export type BuyKind = 'compost' | 'cover' | 'support' | 'plants' | 'boards';
 
@@ -64,7 +65,7 @@ export function shoppingList(records: ShoppingRecords, outlook: Outlook): BuyLin
     const status = statusOf(planting, today, ctx.crop, ctx.variety);
     return planting.bedId !== null && status !== 'failed' && status !== 'cleared';
   });
-  const at: At = { records, outlook, placed, isSettled };
+  const at: At = { records, outlook, placed, decided, isSettled };
   return [
     ...compostLines(at),
     ...coverLines(at),
@@ -83,6 +84,7 @@ interface At {
   outlook: Outlook;
   /** What is in a bed, or is to go into one. */
   placed: readonly Placed[];
+  decided: ReadonlyMap<string, TaskState>;
   /** Whether a job has been done or turned down, so that nothing has to be bought for it. */
   isSettled: (key: string) => boolean;
 }
@@ -119,14 +121,17 @@ function grouped<T>(all: readonly T[], keyOf: (one: T) => string): [T, ...T[]][]
 // ── Compost and manure ───────────────────────────────────────────────────────
 
 /** A line for what can go on in the same month, because it comes in one delivery. */
-function compostLines({ records, outlook: { library, today }, isSettled }: At): BuyLine[] {
+function compostLines({ records, outlook: { library, today }, decided, isSettled }: At): BuyLine[] {
   const { beds, plantings, amendments } = records;
   const on = { beds, plantings, amendments, crops: library.crop };
   const jobs = conditionTasks(on, today).filter((task) => spreads(task) && !isSettled(task.key));
   const month = ({ window: { from } }: Task) => (from > today ? from : today).slice(0, 7);
   // One whose amount nobody can tell has a line of its own, or it would hide the amount of the rest.
   const isKnown = (task: Task) => litresFor(task, on, today) !== null;
-  return grouped(jobs, (t) => `${spreads(t)} ${month(t)} ${isKnown(t)}`).map((tasks) => {
+  // What has been bought does not count towards what is still to buy.
+  const isHad = ({ key }: Task) => decided.get(buyKey(key))?.state === 'done';
+  const batch = (t: Task) => `${spreads(t)} ${month(t)} ${isKnown(t)} ${isHad(t)}`;
+  return grouped(jobs, batch).map((tasks) => {
     const [first, ...others] = tasks;
     const names = tasks.flatMap(({ bedId }) => bedNamed(beds, bedId) ?? []);
     return {
@@ -147,19 +152,40 @@ function compostLines({ records, outlook: { library, today }, isSettled }: At): 
 /** A cover stands clear of low crops, and nobody puts one over beans at their full height. */
 const COVER_HEIGHT_CM = [30, 120] as const;
 
-/** What does the work of another, where a bed wants both. */
+/** What does the work of another, where a crop wants both by the same time. */
 const COVERED_BY: Partial<Record<CoverNeed['type'], CoverNeed['type']>> = {
   netting: 'mesh',
   fleece: 'cloche',
 };
 
+/** A cover that goes on so soon after the other was wanted still does for it. */
+const SOON_ENOUGH_DAYS = 14;
+
+/** Peas want a net against birds from sowing, and mesh only once they flower, so they get both. */
+const isDoneBy = (need: CoverNeed, other: CoverNeed): boolean =>
+  other.type === COVERED_BY[need.type] &&
+  other.window.from <= addDays(need.window.from, SOON_ENOUGH_DAYS);
+
 /** A line for each cover of each bed. One piece does for all that grows there in a year. */
-function coverLines({ records: { beds }, outlook: { today }, placed, isSettled }: At): BuyLine[] {
+function coverLines({
+  records: { beds },
+  outlook: { today },
+  placed,
+  decided,
+  isSettled,
+}: At): BuyLine[] {
   const needs = placed.flatMap((one) => {
     const wanted = coversWanted(one.planting, one.ctx);
     return wanted
-      .filter(({ type }) => !wanted.some((other) => other.type === COVERED_BY[type]))
-      .filter(({ type }) => !isSettled(protectKey(one.planting.id, type)))
+      .filter((need) => !wanted.some((other) => isDoneBy(need, other)))
+      .filter(
+        ({ type }) =>
+          !isSettled(protectKey(one.planting.id, type)) &&
+          !isSettledByWarning(
+            { key: protectKey(one.planting.id, type), plantingId: one.planting.id },
+            decided,
+          ),
+      )
       .filter((need) => need.window.from <= addDays(today, AHEAD_DAYS))
       .map((need) => ({ ...one, need }));
   });
@@ -287,7 +313,7 @@ function boardLines({ records, outlook: { today }, placed }: At): BuyLine[] {
     if (isInUse) return [];
     const [first] = placed
       .filter(({ planting }) => planting.bedId === bed.id)
-      .flatMap(({ planting }) => wentInOn(planting) ?? [])
+      .flatMap(({ planting }) => dueInOn(planting) ?? [])
       .sort();
     const height = bed.soilDepthCm ? `, ${bed.soilDepthCm} cm high` : '';
     return {

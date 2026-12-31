@@ -100,6 +100,19 @@ describe('compost', () => {
   });
 });
 
+describe('compost that was bought in part', () => {
+  it('leaves what is bought out of what is still to buy', () => {
+    const beds = [aBed('1'), aBed('2', { soil: 'sandy-loam' })];
+    const taskStates = [state('buy:condition:top-up:1:2026')];
+    const lines = shoppingList(given({ beds, taskStates }), { ...outlook, today: '2027-02-02' });
+    expect(lines.map((line) => [line.title, isBought(line, taskStates)])).toEqual([
+      ['Compost for Bed 1', true],
+      ['Compost for Bed 2', false],
+    ]);
+    expect(lines[1]?.detail).toBe('About 90 litres, or 2 bags of 50.');
+  });
+});
+
 describe('covers', () => {
   const meshFor = (plantings: Planting[], over: Partial<ShoppingRecords> = {}) =>
     listOf({ plantings, ...over }).filter(({ kind }) => kind === 'cover');
@@ -112,6 +125,22 @@ describe('covers', () => {
     expect(mesh[0]?.window?.from.slice(0, 4)).toBe('2027');
     // Mesh keeps pigeons off as well.
     expect(lines.map(({ title }) => title)).not.toContain('Netting for Bed 1');
+  });
+
+  it('has netting as well where the birds come long before the mesh goes on', () => {
+    const lines = meshFor([inBed('a', 'pea', '1')]);
+    const from = (title: string) => lines.find((line) => line.title === title)?.window?.from;
+    expect(from('Netting for Bed 1')).toBeDefined();
+    const mesh = from('Insect mesh for Bed 1');
+    if (mesh) expect(from('Netting for Bed 1')?.localeCompare(mesh)).toBe(-1);
+  });
+
+  it('goes once the warning of the pest has been answered', () => {
+    const taskStates = [state('alert:cover:cabbage-caterpillars:2027:a')];
+    const titles = (states: TaskState[]) =>
+      meshFor([inBed('a', 'kale', '1')], { taskStates: states }).map(({ title }) => title);
+    expect(titles([])).toContain('Insect mesh for Bed 1');
+    expect(titles(taskStates)).not.toContain('Insect mesh for Bed 1');
   });
 
   it('reaches down to the soil on every side', () => {
@@ -164,6 +193,13 @@ describe('boards', () => {
     expect(boards({ beds: [bed('1', raised)] })).toMatchObject([
       { title: 'Boards for Bed 1', detail: expect.stringMatching(/^About 8\.4 m .*20 cm high/) },
     ]);
+  });
+
+  it('is needed by the first crop that is planned there', () => {
+    const plantings = [inBed('a', 'carrot', '1')];
+    const [line] = boards({ beds: [bed('1', raised)], plantings });
+    expect(line?.window?.from).toBe(plantings[0]?.plan.sowDirect?.from);
+    expect(line?.window).toBeTruthy();
   });
 
   it('leaves out beds that were there from the start, are in use, or have no boards', () => {
