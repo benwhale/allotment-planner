@@ -69,7 +69,7 @@ export interface SheetProps {
 }
 
 export interface SeveralProps {
-  /** Two or more. */
+  /** Those that were ticked: one or more. */
   beds: readonly Bed[];
   /** Call it once everything has been saved. */
   onDone: () => void;

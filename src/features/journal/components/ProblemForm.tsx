@@ -117,9 +117,8 @@ export function ProblemForm({
     if (!place) return;
     const others = elsewhere(place, also).map((other) => ({
       place: other,
-      // Of the bed as a whole here, so of the bed as a whole there.
-      plantingId:
-        plants.length > 0 && !plantingId ? undefined : hostIn(other, problem, plot.placed),
+      // Somebody said that it is the bed as a whole, so it is there as well.
+      plantingId: asked === '' ? undefined : hostIn(other, problem, plot.placed),
     }));
     const said = before
       ? `${title}: changed`

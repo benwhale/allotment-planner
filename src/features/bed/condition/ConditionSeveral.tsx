@@ -21,6 +21,7 @@ import {
   type Entry,
   hasAmount,
   hasMaterial,
+  kindsOf,
   mulchNames,
   phReadings,
   usuals,
@@ -61,6 +62,11 @@ export function ConditionSeveral({ beds, onDone }: SeveralProps) {
 
   const theirs = choice ? beds.filter((bed) => canHave(bed, choice)) : [];
   const others = beds.filter((bed) => !theirs.includes(bed));
+  const already = theirs.filter((bed) =>
+    ledgers
+      .get(bed.id)
+      ?.written.some((line) => line.date === date && choice && kindsOf(choice).includes(line.kind)),
+  );
   const isAnswered = choice && (!choice.asks || said[choice.asks] !== undefined);
   const usual = choice && usuals[choice.kind];
   const say = (part: Said) => setSaid((before) => ({ ...before, ...part }));
@@ -169,7 +175,7 @@ export function ConditionSeveral({ beds, onDone }: SeveralProps) {
       )}
       {choice && hasAmount(choice.kind) && (
         <TextField
-          label="How much on each bed?"
+          label={beds.length === 1 ? 'How much?' : 'How much on each bed?'}
           placeholder="Such as 3 barrows"
           value={said.amount ?? ''}
           onChange={(e) => say({ amount: e.target.value })}
@@ -184,6 +190,12 @@ export function ConditionSeveral({ beds, onDone }: SeveralProps) {
           <AdviceList advice={[one]} today={today} />
         </div>
       ))}
+      {already.length > 0 && (
+        <p>
+          Already logged for that day: {nameList(already.map(({ name }) => name))}. This is added to
+          it.
+        </p>
+      )}
       {choice && others.length > 0 && (
         <p>
           Left out, because there is nothing there for it:{' '}

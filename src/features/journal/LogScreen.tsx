@@ -73,7 +73,6 @@ function WhereScreen({
   onDone: () => void;
 }) {
   const beds = useJournal()?.beds;
-  const log = useLogAction();
   const [search, setSearch] = useSearchParams();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const asked = search.get('beds');
@@ -82,7 +81,7 @@ function WhereScreen({
     [beds, asked],
   );
   const { label, Several } = action.log;
-  if (Several && several.length > 1) {
+  if (Several && several.length > 0) {
     return (
       <Screen
         title={label}
@@ -96,11 +95,8 @@ function WhereScreen({
     );
   }
   const chosen = beds?.filter(({ id }) => ticked.has(id)).map(({ id }) => id) ?? [];
-  const [first] = chosen;
   const goOn = () => {
-    if (chosen.length > 1) {
-      setSearch({ beds: chosen.join(',') }, { state: depth ? { depth: depth + 1 } : null });
-    } else if (first) void log(action, { kind: 'bed', id: first }, onDone);
+    setSearch({ beds: chosen.join(',') }, { state: depth ? { depth: depth + 1 } : null });
   };
   return (
     <Screen
@@ -108,7 +104,7 @@ function WhereScreen({
       subtitle="Where was it?"
       back="/log"
       foot={
-        first && (
+        chosen.length > 0 && (
           <Button block onClick={goOn}>
             Go on with {plural(chosen.length, 'bed')}
           </Button>

@@ -30,7 +30,7 @@ export function useLedger(
 /** For several beds: by the id of each, all that is known about its soil, and what is to go in it. */
 export function useLedgers(
   beds: readonly Bed[],
-): ReadonlyMap<string, { full: Amendment[]; next: Crop[] }> | undefined {
+): ReadonlyMap<string, { written: Amendment[]; full: Amendment[]; next: Crop[] }> | undefined {
   const written = useRows('amendments');
   const sorted = usePlantings();
   const catalogue = useCatalogue();
@@ -44,7 +44,7 @@ export function useLedgers(
         const amendments = written.filter(isHere);
         const full = fullLedger({ beds: [bed], plantings, amendments, crops: catalogue.crop });
         const next = toCome.flatMap((p) => catalogue.crop(p.cropId) ?? []);
-        return [bed.id, { full, next }];
+        return [bed.id, { written: amendments, full, next }];
       }),
     );
   }, [beds, written, sorted, catalogue]);

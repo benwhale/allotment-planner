@@ -202,6 +202,32 @@ test('one entry is written for several beds, and taken back in one go', async ({
   await expect(page.getByText(/Tomato feed/)).toHaveCount(0);
 });
 
+test('a bed that was ticked is asked about, and says what it had that day already', async ({
+  page,
+}) => {
+  await page.goto('./#/log/water');
+  await page.getByRole('checkbox', { name: 'Tick Bed 2' }).check();
+  await button(page, 'Go on with 1 bed').click();
+  await expect(page.getByText('How much did it get?')).toBeVisible();
+  await button(page, 'Log watering for 1 bed').click();
+  await expect(page.getByRole('dialog', { name: 'Watered 1 bed' })).toBeVisible();
+
+  const lime = async () => {
+    await page.goto('./#/log/condition');
+    await page.getByRole('checkbox', { name: 'Tick Bed 2' }).check();
+    await page.getByRole('checkbox', { name: 'Tick Bed 3' }).check();
+    await button(page, 'Go on with 2 beds').click();
+    await button(page, 'Limed').click();
+  };
+  const already = page.getByText(/^Already logged for that day: Beds 2 and 3\./);
+  await lime();
+  await expect(already).toHaveCount(0);
+  await button(page, 'Log it for 2 beds').click();
+  await expect(heading(page, 'Today')).toBeVisible();
+  await lime();
+  await expect(already).toBeVisible();
+});
+
 test('several beds get the same water, on the day it was', async ({ page }) => {
   await page.goto('./#/log/water');
   await button(page, 'All beds').click();

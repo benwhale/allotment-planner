@@ -66,11 +66,18 @@ export function WaterSeveral({ beds, onDone }: SeveralProps) {
   };
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-lead font-semibold">How much did each bed get?</p>
+      <p className="text-lead font-semibold">
+        {beds.length === 1 ? 'How much did it get?' : 'How much did each bed get?'}
+      </p>
       <WaterAmount value={poured[0]} defaults={defaults} onChange={setChoice} />
       <WaterSource butts={water.butts} value={buttId} onChange={(id) => setAsked({ buttId: id })} />
       <DayChoice date={date} today={today} onChange={setDate} />
-      {isKnown && <p role="status">That is {aboutLitres(litres)} in all.</p>}
+      {isKnown && (
+        <p role="status">
+          That is {aboutLitres(litres)}
+          {beds.length > 1 && ' in all'}.
+        </p>
+      )}
       {already.length > 0 && (
         <p>
           Already watered that day: {nameList(already.map(({ name }) => name))}. This is added to
