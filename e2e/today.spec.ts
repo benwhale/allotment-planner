@@ -10,7 +10,7 @@ import {
   sheet,
   sheetAtRest,
 } from './helpers';
-import { sharpPictures, snap } from './pictures';
+import { sharpPictures, shoot, snap } from './pictures';
 import { plotFrom } from './things';
 
 test.use(sharpPictures);
@@ -712,4 +712,31 @@ test('with nothing left that has no day, Today has no row for it, and its page s
   await page.goto('./#/today');
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^No hurry/ })).toBeHidden();
+});
+
+test('picks what fits in the time there is', async ({ page }, info) => {
+  await openToday(page, JUNE);
+  await button(page, 'Pick jobs for the time you have').tap();
+  const strip = page.getByRole('group', { name: 'How long do you have?' });
+  await strip.getByText('1 hour', { exact: true }).tap();
+  const sum = page.getByText(/ takes? about .*(minutes|hours?)\./);
+  await expect(sum).toBeVisible();
+  await expect(button(page, /^Show \d+ more jobs?$/)).toHaveCount(0);
+  await button(page, /^Show \d+ jobs? left for another day$/).tap();
+  const left = page.getByRole('list', { name: 'Left for another day' });
+  await expect(left.getByRole('listitem').first()).toBeVisible();
+  expect(await misfits(page)).toEqual({ width: page.viewportSize()?.width, small: [] });
+  await strip.scrollIntoViewIfNeeded();
+  await shoot(page, 'today-an-hour', info.project.name);
+  await snap(page, {
+    path: `screenshots/today-an-hour-all-${info.project.name}.png`,
+    fullPage: true,
+  });
+  const words = await sum.textContent();
+
+  await visitToday(page, JUNE);
+  await expect(page.getByText(words ?? '')).toBeVisible();
+  // The next day starts without it.
+  await visitToday(page, '2026-06-19');
+  await expect(button(page, 'Pick jobs for the time you have')).toBeVisible();
 });

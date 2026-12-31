@@ -1109,6 +1109,39 @@ describe('coming back after a while', () => {
     ]);
   });
 
+  it('keeps to the jobs that there is time for, and does not fill up again', async () => {
+    comeOn('2026-12-28');
+    await aBedOfOurs();
+    for (const title of ['A', 'B', 'C', 'D'])
+      await repo.add('customTasks', { title, due: '2026-12-28' });
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick jobs for the time you have' }));
+    fireEvent.click(screen.getByRole('radio', { name: '30 min' }));
+    expect(await screen.findByText('2 jobs take about 30 minutes.')).toBeTruthy();
+    expect(screen.getAllByRole('checkbox', { name: /^Done: / })).toHaveLength(2);
+    expect(screen.getAllByText(/About 15 minutes\.$/)).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /^Show \d+ jobs left for another day$/ }));
+    const left = within(screen.getByRole('list', { name: 'Left for another day' }));
+    expect(left.getAllByText(/there is no room for that/)).toHaveLength(2);
+
+    // The app is closed and opened again.
+    cleanup();
+    await open();
+    const boxes = await screen.findAllByRole('checkbox', { name: /^Done: / });
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) fireEvent.click(box);
+    expect(
+      await screen.findByText('That was all. Choose again if you have longer.', undefined, {
+        timeout: 5000,
+      }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: '30 min' }));
+    expect(await screen.findByText('2 jobs take about 30 minutes.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'All' }));
+    await waitFor(() => expect(screen.queryByText(/take about/)).toBeNull());
+    expect(screen.getAllByRole('checkbox', { name: /^Done: / })).toHaveLength(3);
+  });
+
   it('does not say that a crop which was picked came to nothing', () => {
     const crop = builtInCatalogue.crop('beetroot') as Crop;
     const row = { id: 'p', actual: {}, plan: {} } as Planting;

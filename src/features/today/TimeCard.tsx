@@ -1,5 +1,4 @@
 import {
-  frostMinutes,
   hasChoice,
   jobTitle,
   jobWords,
@@ -9,7 +8,7 @@ import {
   visitWords,
   waitWords,
 } from '@/domain/tasks';
-import { Card, List, ListRow } from '@/ui/Card';
+import { List, ListRow } from '@/ui/Card';
 import { plural } from '@/ui/format';
 import { More } from '@/ui/More';
 import { SegmentedControl } from '@/ui/SegmentedControl';
@@ -29,29 +28,29 @@ export function TimeCard() {
   const round = useRound();
   if (!visit && !hasChoice({ agenda, water: round.all })) return null;
 
-  const strip = (value: string | undefined) => (
-    <SegmentedControl
-      label="How long do you have?"
-      showLabel
-      value={value}
-      options={[...TIMES, ALL]}
-      onChange={(chosen) => choose(chosen === ALL.value ? null : Number(chosen))}
-    />
-  );
-  if (!visit) return <More label="Pick jobs for the time you have">{strip(ALL.value)}</More>;
-
   const water = { beds: round.stops.length, units: round.units };
-  const left = visitLeft(visit.agenda, frost, water, records, plot.defaults);
-  const isDone = left.beds + left.jobs + left.crops === 0 && frostMinutes(frost) === 0;
+  const left = visit && visitLeft(visit.agenda, frost, water, records, plot.defaults);
+  const isDone = left && !left.isFrost && left.beds + left.jobs + left.crops === 0;
+  // With nothing chosen, the same time can be chosen again.
+  const chosen = isDone ? undefined : String(visit?.minutes ?? ALL.value);
   return (
-    <Card title="In the time you have">
+    <More label="Pick jobs for the time you have" isOpen={visit !== null}>
       <div className="flex flex-col gap-3">
-        {/* With nothing chosen, the same time can be chosen again. */}
-        {strip(isDone ? undefined : String(visit.minutes))}
-        <p>{visitWords(left, visit.minutes)}</p>
-        <Left beds={round.next.map(({ bedId }) => bedId)} />
+        <SegmentedControl
+          label="How long do you have?"
+          showLabel
+          value={chosen}
+          options={[...TIMES, ALL]}
+          onChange={(value) => choose(value === ALL.value ? null : Number(value))}
+        />
+        {visit && left && (
+          <>
+            <p>{visitWords(left, visit.minutes)}</p>
+            <Left beds={round.next.map(({ bedId }) => bedId)} />
+          </>
+        )}
       </div>
-    </Card>
+    </More>
   );
 }
 
