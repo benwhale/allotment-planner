@@ -718,7 +718,11 @@ test('picks what fits in the time there is', async ({ page }, info) => {
   await openToday(page, JUNE);
   await button(page, 'Pick jobs for the time you have').tap();
   const strip = page.getByRole('group', { name: 'How long do you have?' });
-  await strip.getByText('1 hour', { exact: true }).tap();
+  // The strip is where the button was, and an iPhone takes two taps at once in one place for a zoom.
+  await expect(async () => {
+    await strip.getByText('1 hour', { exact: true }).tap();
+    await expect(strip.getByRole('radio', { name: '1 hour' })).toBeChecked({ timeout: 500 });
+  }).toPass();
   const sum = page.getByText(/ takes? about .*(minutes|hours?)\./);
   await expect(sum).toBeVisible();
   await expect(button(page, /^Show \d+ more jobs?$/)).toHaveCount(0);
