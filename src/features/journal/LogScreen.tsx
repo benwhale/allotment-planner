@@ -125,7 +125,7 @@ function FromTheTop({ children }: { children: ReactNode }) {
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
     top.current?.focus({ preventScroll: true });
-    top.current?.scrollIntoView({ block: 'end' });
+    top.current?.closest('main')?.scrollIntoView({ block: 'start' });
   }, []);
   return (
     <div ref={top} tabIndex={-1} className="outline-none">
