@@ -4,6 +4,7 @@ import { HarvestCard } from './HarvestCard';
 import { JobsCard } from './JobsCard';
 import { MonthCard, MonthLine } from './MonthCard';
 import { MonthSection } from './MonthSection';
+import { SheetCard } from './SheetCard';
 import { StartCard } from './StartCard';
 import { SummaryCard } from './SummaryCard';
 import { TodayPanel } from './TodayScreen';
@@ -18,6 +19,7 @@ export const todayCards: TodayCard[] = [
   { id: 'water', order: 30, Component: WaterCard },
   { id: 'jobs', order: 40, Component: JobsCard },
   { id: 'harvest', order: 50, Component: HarvestCard },
+  { id: 'sheet', order: 54, Component: SheetCard },
   { id: 'month', order: 58, Component: MonthCard, Line: MonthLine },
   { id: 'start', order: 90, Component: StartCard },
 ];
