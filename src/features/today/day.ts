@@ -150,7 +150,7 @@ export function useWorkedOutDay(): Day | undefined {
   return useMemo(() => (day && !isEarly ? { ...day, ...beds } : undefined), [day, isEarly, beds]);
 }
 
-function namesIn(
+export function namesIn(
   { beds, trees, plantings, library }: Records,
   { northBearingDeg }: Pick<Plot, 'northBearingDeg'>,
 ): PlotNames {

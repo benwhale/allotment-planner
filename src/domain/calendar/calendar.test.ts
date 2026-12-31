@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { addDays } from '../dates';
+import { aPlanting, leek } from '../schedule/test-crops';
+import { plotTasks } from '../tasks';
+import { aRow, namesOf, outlook, records } from '../tasks/test-plot';
+import type { CustomTask, Task, TaskState } from '../types';
+import {
+  calendarFile,
+  type VisitChoice,
+  type VisitInput,
+  visitLines,
+  visitsAhead,
+  visitTitle,
+} from '.';
+
+const today = '2027-01-01'; // a Friday
+const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+const names = namesOf(records());
+const saturday: VisitChoice = { weekday: 5, hour: 9, jobs: 'all' };
+
+const job = (key: string, from: string, to: string, over: Partial<Task> = {}): Task => ({
+  key,
+  kind: 'sow-direct',
+  title: `Sow ${key}`,
+  window: { from, to },
+  bedId: '1',
+  reasons: [],
+  ...over,
+});
+const input = (tasks: Task[], over: Partial<VisitInput> = {}): VisitInput => ({
+  tasks,
+  states: [],
+  customTasks: [],
+  names,
+  today,
+  hour: 12,
+  ...over,
+});
+/** The days on which each job is named. */
+const daysFor = (given: VisitInput, choice = saturday) =>
+  visitsAhead(given, choice).map(({ date, jobs }) => [
+    date,
+    ...jobs.flatMap((j) => j.tasks.map((t) => t.key)),
+  ]);
+const decision = (taskKey: string, over: Partial<TaskState>): TaskState => ({
+  ...meta,
+  id: taskKey,
+  taskKey,
+  state: 'done',
+  ...over,
+});
+
+describe('visitsAhead', () => {
+  it('names a job on the first visit on which it can be done, and leaves out empty weeks', () => {
+    const tasks = [
+      job('peas', '2027-03-01', '2027-03-31'),
+      job('late', '2026-12-01', '2026-12-20'),
+    ];
+    expect(daysFor(input(tasks))).toEqual([
+      ['2027-01-02', 'late'],
+      ['2027-03-06', 'peas'],
+    ]);
+  });
+
+  it('goes back to the visit before when the next one is too late', () => {
+    // From a Sunday to a Wednesday.
+    expect(daysFor(input([job('peas', '2027-03-07', '2027-03-10')]))).toEqual([
+      ['2027-03-06', 'peas'],
+    ]);
+  });
+
+  it('reminds once more before the last chance, and says so', () => {
+    const peas = job('peas', '2027-03-01', '2027-04-30', { lastChance: '2027-05-12' });
+    const visits = visitsAhead(input([peas]), saturday);
+    expect(visits.map((visit) => visit.date)).toEqual(['2027-03-06', '2027-05-08']);
+    expect(visits.map((visit) => visitLines(visit, names)[0])).toEqual([
+      expect.not.stringContaining('last chance'),
+      expect.stringContaining('last chance, by Wed 12 May'),
+    ]);
+  });
+
+  it('leaves out what is settled, asked, or hangs on the weather, and waits with what was put off', () => {
+    const tasks = [
+      job('done', '2027-01-01', '2027-02-01'),
+      job('put-off', '2027-01-01', '2027-02-01'),
+      job('crop:over', '2027-01-01', '2027-02-01'),
+      job('crop:missed', '2027-01-01', '2027-02-01'),
+      job('water', '2027-01-01', '2027-02-01', { kind: 'water' }),
+      job('frost', '2027-01-01', '2027-02-01', { kind: 'care', title: 'Protect from frost' }),
+      job('eaten', '2026-10-01', '2026-11-01', { kind: 'harvest' }),
+    ];
+    const states = [
+      decision('done', {}),
+      decision('put-off', { state: 'snoozed', until: '2027-01-15' }),
+    ];
+    expect(daysFor(input(tasks, { states }))).toEqual([['2027-01-16', 'put-off']]);
+  });
+
+  it('can be about sowing and planting only', () => {
+    const tasks = [
+      job('peas', '2027-01-01', '2027-02-01'),
+      job('prune', '2027-01-01', '2027-02-01', { kind: 'tree-care' }),
+    ];
+    expect(daysFor(input(tasks), { ...saturday, jobs: 'growing' })).toEqual([
+      ['2027-01-02', 'peas'],
+    ]);
+  });
+
+  it('starts today only while the hour is still to come', () => {
+    const friday = { ...saturday, weekday: 4 };
+    const tasks = [job('peas', '2027-01-01', '2027-02-01')];
+    expect(daysFor(input(tasks, { hour: 8 }), friday)[0]?.[0]).toBe('2027-01-01');
+    expect(daysFor(input(tasks, { hour: 9 }), friday)[0]?.[0]).toBe('2027-01-08');
+  });
+
+  it('has every turn of a job that repeats, for a year and no longer', () => {
+    const row: CustomTask = {
+      ...meta,
+      id: 'c',
+      title: 'Strim',
+      due: '2027-01-10',
+      repeat: 'monthly',
+    };
+    const plot = records({ beds: [], customTasks: [row] });
+    const given = input(plotTasks(plot, outlook({ today })), { customTasks: [row] });
+    const days = daysFor(given);
+    expect(days).toHaveLength(12);
+    expect(days[0]).toEqual(['2027-01-16', 'custom:c:2027-01-10']);
+    expect(days[1]).toEqual(['2027-02-13', 'custom:c:2027-02-10']);
+    expect(days.every(([day = '']) => day < addDays(today, 366))).toBe(true);
+  });
+
+  it('has the sowing and the planting of a crop, each in its time', () => {
+    const plot = records({ plantings: [aRow(aPlanting(leek, { id: 'leek', bedId: '1' }))] });
+    const visits = visitsAhead(
+      input(plotTasks(plot, outlook({ today })), { names: namesOf(plot) }),
+      { ...saturday, jobs: 'growing' },
+    );
+    const titles = visits.map((visit) => visitTitle(visit, namesOf(plot)));
+    expect(titles[0]).toMatch(/^Allotment: sow leeks/);
+    expect(titles.some((title) => title.includes('plant out the leeks'))).toBe(true);
+  });
+});
+
+describe('calendarFile', () => {
+  const lots = ['peas', 'beans; broad', 'chard', 'kale'].map((key) =>
+    job(key, '2027-03-01', '2027-03-31', {
+      title: `Sow ${key} – près du mûrier, ${'x'.repeat(30)}`,
+    }),
+  );
+  const visits = visitsAhead(input(lots), saturday);
+  const now = Date.parse('2027-01-01T12:00:00Z');
+  const file = calendarFile(visits, { hour: 9, names, today, now });
+  const unfolded = file.replace(/\r\n /g, '');
+
+  it('has one event a visit, which rings when it starts', () => {
+    expect(file.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(file.match(/BEGIN:VALARM/g)).toHaveLength(1);
+    expect(unfolded).toContain('UID:visit-2027-03-01@allotment-planner\r\n');
+    expect(unfolded).toContain('DTSTART:20270306T090000\r\n');
+    expect(unfolded).toContain('DTSTAMP:20270101T120000Z\r\n');
+    expect(unfolded).toContain('TRIGGER:PT0S\r\n');
+    expect(unfolded).toContain(' and 2 more\r\n');
+  });
+
+  it('keeps to the format: short lines, and no bare commas or line ends in a text', () => {
+    const lines = file.split('\r\n');
+    expect(Math.max(...lines.map((line) => new TextEncoder().encode(line).length))).toBeLessThan(
+      76,
+    );
+    expect(file.replaceAll('\r\n', '')).not.toMatch(/[\r\n]/);
+    const description = unfolded.split('\r\n').find((line) => line.startsWith('DESCRIPTION:•'));
+    expect(description).toContain('beans\\; broad');
+    expect(description).toContain('mûrier\\,');
+    expect(description?.match(/• /g)).toHaveLength(4);
+  });
+
+  it('keeps the id of a week when another day is chosen, with a higher number', () => {
+    const sunday = visitsAhead(input(lots), { ...saturday, weekday: 6 });
+    const later = calendarFile(sunday, { hour: 9, names, today, now: now + 60_000 });
+    const [before, after] = [file, later].map((text) => ({
+      id: /UID:.*/.exec(text)?.[0],
+      number: Number(/SEQUENCE:(\d+)/.exec(text)?.[1]),
+    }));
+    expect(after?.id).toBe(before?.id);
+    expect(after?.number).toBeGreaterThan(before?.number ?? 0);
+  });
+});
