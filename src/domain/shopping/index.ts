@@ -174,7 +174,7 @@ function coverLines({ records: { beds }, outlook: { today }, placed, isSettled }
     return {
       keys: [buyKey(`${need.type}:${bed.id}:${yearOf(when.from)}`)],
       kind: 'cover',
-      title: `${capital(coverNoun(need.type))} for ${bed.name}`,
+      title: `${capital(coverNoun(need.type).replace(/^a /, ''))} for ${bed.name}`,
       detail: `${size}for the ${listOf(crops, 'and')}. ${why.join('. ')}.`,
       window: when,
     };

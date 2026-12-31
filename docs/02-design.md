@@ -293,6 +293,12 @@ Rules for the seed box:
 - **"No hurry"**, behind the last row of Today, shows at most one seed card at a time, and only when it helps: "Before you order seed" between November and January, with the crops on the list, and "From your seed box" in the first two weeks of the season of a packet that the plan does not use. Either can be put away for the season.
 - Left out on purpose: prices, suppliers' catalogues, barcode scanning and ordering.
 
+### 4.8b What to buy besides seed
+
+A page of My year (`#/plan/shopping`), and one tap from Replace in the seed box. It has what the plan needs in the next twelve months, under a heading for each kind, and the kind that is needed first is at the top: compost and manure in litres and in bags of 50, covers with their size, canes and other supports with the canes added up, young plants, and boards for a new raised bed. Each line says what it is for and the week it is needed: "Insect mesh for Bed 8. About 4 by 3 m, for the calabrese and kale. Needed in the week of 29 Mar."
+
+A tick means that you have it. The line stays where it is until the page is left, and after that it stands under "Got already", where the tick can be taken out. What a job was ticked off for is not on the list, nor is what the bed has already. "Copy list" gives plain text. The job of topping up the mulch says the amount in bags as well, for the beds that are chosen, and so does "Get in compost for the beds". Left out on purpose: prices and shops.
+
 ### 4.9 Watching growth, forecasting harvest and adjusting the plan
 
 The evidence and the per-crop numbers are in [`research/10-growth-stages-and-harvest-prediction.md`](research/10-growth-stages-and-harvest-prediction.md). The idea in one line: **the forecast counts from the latest thing the grower has seen**, so it gets firmer as the season goes on, and the final call is a ten-second readiness test, not a date.

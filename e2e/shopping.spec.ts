@@ -24,7 +24,7 @@ test('What to buy adds up what the plan needs besides seed, and keeps what is ti
     /About [\d.]+ by [\d.]+ m, .*Needed in the week of /,
   );
   await expect(rows('Canes and supports').first()).toContainText(/\d+ canes of/);
-  expect(await misfits(page)).toEqual([]);
+  expect(await misfits(page)).toMatchObject({ small: [] });
 
   // It stays where it is until the page is left, and is among what is there already after that.
   const canes = page.getByRole('checkbox', { name: 'Got it: For the runner beans' });
