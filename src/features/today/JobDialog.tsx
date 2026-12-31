@@ -22,6 +22,7 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
 import { NothingDialog } from './NothingDialog';
+import { SettingOutLines } from './SettingOutLines';
 import { doneWords, laterWords, seeSpace, whereWords } from './said';
 import { save } from './save';
 import { useDateProblem } from './use-date-problem';
@@ -204,6 +205,7 @@ export function JobDialog({
         <p>
           <Words {...words} why={describeReasons(first.reasons, reasonNames) || words.why} />
         </p>
+        <SettingOutLines tasks={tasks.length > 1 ? chosen : tasks} />
         {tasks.length > 1 && (
           <fieldset>
             <legend className="mb-2 text-small font-semibold">Where</legend>
