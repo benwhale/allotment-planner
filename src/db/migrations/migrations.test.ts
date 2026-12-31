@@ -175,5 +175,7 @@ it('adds a table for thermometer readings and leaves the rain gauge alone', asyn
   await db.coldReadings.put({ ...cold, minC: -3.5, areaMinC: -1 });
   const [kept] = await db.coldReadings.where({ plotId: 'plot' }).toArray();
   expect(ColdReadingSchema.parse(kept)).toEqual({ ...cold, minC: -3.5, areaMinC: -1 });
+  const backwards = { ...kept, since: '2026-12-08' };
+  expect(ColdReadingSchema.safeParse(backwards).success).toBe(false);
   db.close();
 });

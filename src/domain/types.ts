@@ -831,6 +831,9 @@ export const ColdReadingSchema = stored({
    * the service reaches back only three months. Absent when it was not known.
    */
   areaMinC: z.number().optional(),
+}).refine(({ since, date }) => since < date, {
+  error: 'It was read before it was set back',
+  path: ['since'],
 });
 export type ColdReading = z.infer<typeof ColdReadingSchema>;
 
