@@ -1,10 +1,10 @@
 import Dexie from 'dexie';
 import { expect, it, onTestFinished } from 'vitest';
-import { BedSchema, PlantingSchema } from '../../domain/types';
+import { BedSchema, PlantingSchema, SeedPacketSchema } from '../../domain/types';
 import { aBed } from '../../test/db';
 import { createDb, databaseName, recordTables } from '../schema';
 import { type Migration, migrations } from '.';
-import { earlierPlaces } from './015-earlier-places';
+import { earlierPlaces } from './016-earlier-places';
 
 it('numbers versions 1, 2, 3 …', () => {
   expect(migrations.map((m) => m.version)).toEqual(migrations.map((_, i) => i + 1));
@@ -155,6 +155,26 @@ it('keeps the beds of a device from before no-dig was said', async () => {
   expect(kept).toEqual(row);
   const now = { ...kept, noDig: false };
   expect(BedSchema.parse(now)).toEqual(now);
+  db.close();
+});
+
+it('keeps the seed packets of a device from before they had photos', async () => {
+  const name = 'migrations-packet-photos';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 15),
+  );
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  const row = { ...meta, cropId: 'leek', varietyName: 'Musselburgh', packedYear: 2026 };
+  await old.table('seedPackets').put(row);
+  old.close();
+
+  const db = createDb(name);
+  const kept = await db.seedPackets.get('a');
+  expect(kept).toEqual(row);
+  const now = { ...kept, photoIds: ['b'] };
+  expect(SeedPacketSchema.parse(now)).toEqual(now);
   db.close();
 });
 

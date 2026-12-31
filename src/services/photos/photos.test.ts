@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restorePhotos } from '@/db';
+import { restorePhotos, shownPhotos } from '@/db';
 import { testDb } from '@/test/db';
 import { fitted } from '.';
 import { crc32, readZip, writeZip } from './zip';
@@ -69,5 +69,21 @@ describe('restorePhotos', () => {
     expect(await restorePhotos(db, [row])).toBe(0);
     await repo.add('notes', { date: '2027-07-01', text: '', photoIds: [result.id] });
     expect(await restorePhotos(db, [row])).toBe(1);
+  });
+
+  it('counts a seed packet as an entry that shows it', async () => {
+    const { db, repo } = testDb();
+    const photo = { jpeg: bytes('x').buffer, width: 4, height: 3, takenAt: 0 };
+    const { result } = await repo.add('photos', photo);
+    const packet = await repo.add('seedPackets', {
+      cropId: 'leek',
+      varietyName: 'Musselburgh',
+      photoIds: [result.id],
+    });
+    expect([...(await shownPhotos(db))]).toEqual([result.id]);
+    await repo.remove('photos', result.id);
+    expect(await restorePhotos(db, [{ ...result, ...photo }])).toBe(1);
+    await repo.remove('seedPackets', packet.result.id);
+    expect([...(await shownPhotos(db))]).toEqual([]);
   });
 });
