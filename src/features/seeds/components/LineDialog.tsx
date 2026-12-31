@@ -36,7 +36,7 @@ export function LineDialog({
   const buy = async () => {
     const said = `${title} added to the box`;
     onClose();
-    const { packetId, historyId } = await savePacket(said, boughtFor(line, box));
+    const { packetId, historyId } = await savePacket(said, { packet: boughtFor(line, box) });
     say(said, historyId, {
       otherAction: { label: 'Change it', run: () => navigate(pathToEditPacket(packetId)) },
     });

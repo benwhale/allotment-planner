@@ -2,6 +2,8 @@
 import { type Repo, repo, type Tx } from '@/db';
 import { type Amount, leftAs, startedFrom, type Used } from '@/domain/seeds';
 import type { ISODate, New, SeedPacket, TaskState } from '@/domain/types';
+import type { NewPhoto } from '@/services/photos';
+import { dropPhotos, type PhotoDraft, savePhotos } from '@/services/photos/drafts';
 
 type On = { repo: Repo };
 
@@ -10,16 +12,24 @@ export interface Saved {
   historyId: number | null;
 }
 
+/** What the form of a packet says. */
+export interface Filled {
+  packet: New<SeedPacket>;
+  photos?: readonly PhotoDraft[];
+}
+
 /** Adds a packet, or changes one. */
 export async function savePacket(
   label: string,
-  packet: New<SeedPacket>,
-  packetId?: string,
+  { packet, photos = [] }: Filled,
+  before?: SeedPacket,
   on: On = { repo },
 ): Promise<Saved> {
-  const { result, historyId } = await on.repo.transaction(label, (tx) =>
-    packetId ? tx.update('seedPackets', packetId, packet) : tx.add('seedPackets', packet),
-  );
+  const { result, historyId } = await on.repo.transaction(label, async (tx) => {
+    const photoIds = await savePhotos(tx, photos, before?.photoIds);
+    const fields = { ...packet, photoIds };
+    return before ? tx.update('seedPackets', before.id, fields) : tx.add('seedPackets', fields);
+  });
   return { packetId: result.id, historyId };
 }
 
@@ -31,8 +41,27 @@ async function change(label: string, on: On, run: (tx: Tx) => Promise<unknown>) 
   return historyId;
 }
 
+/** Its photos go with it, and Undo brings back both. */
 export const removePacket = (label: string, { id }: SeedPacket, on: On = { repo }) =>
-  change(label, on, (tx) => tx.remove('seedPackets', id));
+  change(label, on, async (tx) => {
+    await dropPhotos(tx, (await tx.get('seedPackets', id))?.photoIds);
+    await tx.remove('seedPackets', id);
+  });
+
+/** Adds photos to those that a packet has. */
+export const addPhotos = (
+  label: string,
+  { id }: SeedPacket,
+  photos: readonly NewPhoto[],
+  on: On = { repo },
+) =>
+  change(label, on, async (tx) => {
+    const packet = await tx.get('seedPackets', id);
+    if (!packet) return;
+    const photoIds = [...(packet.photoIds ?? [])];
+    for (const photo of photos) photoIds.push((await tx.add('photos', photo)).id);
+    await tx.update('seedPackets', id, { photoIds });
+  });
 
 /** Says how much is left in it. */
 export const saveAmount = (

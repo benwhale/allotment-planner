@@ -5,6 +5,7 @@ import { referenceFrost } from '@/domain/schedule';
 import { type Packet, packetsIn } from '@/domain/seeds';
 import { aBed, aPlot, testDb } from '@/test/db';
 import {
+  addPhotos,
   dismiss,
   removePacket,
   saveAmount,
@@ -21,7 +22,7 @@ async function setUp() {
   const rows = async <T extends RecordTable>(table: T) =>
     (await on.db.table<RecordOf<T>, string>(table).toArray()).filter((r) => r.deletedAt === null);
   const leeks = { cropId: 'leek', varietyName: 'Musselburgh', unit: 'seeds', count: 40 } as const;
-  const { packetId, historyId } = await savePacket('Add', leeks, undefined, on);
+  const { packetId, historyId } = await savePacket('Add', { packet: leeks }, undefined, on);
   const packet = async () => {
     const row = (await rows('seedPackets')).find(({ id }) => id === packetId);
     if (!row) throw new Error('No packet');
@@ -36,7 +37,12 @@ describe('a packet', () => {
     const { on, rows, packet, packetId, historyId, undo } = await setUp();
     const before = await packet();
     const changed = { cropId: 'leek', varietyName: 'Porbella', unit: 'seeds' } as const;
-    const step = await savePacket('Change', { ...changed, count: undefined }, packetId, on);
+    const step = await savePacket(
+      'Change',
+      { packet: { ...changed, count: undefined } },
+      before,
+      on,
+    );
     expect(step.packetId).toBe(packetId);
     expect(await packet()).toMatchObject(changed);
     expect(await packet()).not.toHaveProperty('count');
@@ -44,6 +50,33 @@ describe('a packet', () => {
     expect(await packet()).toMatchObject({ varietyName: before.varietyName, count: 40 });
     expect(await undo(historyId)).toMatchObject({ ok: true });
     expect(await rows('seedPackets')).toEqual([]);
+  });
+
+  it('keeps its photos, lets go of one that is taken away, and takes them along', async () => {
+    const { on, rows, packet, undo } = await setUp();
+    const aPhoto = () => ({ jpeg: new ArrayBuffer(1), width: 3, height: 4, takenAt: 0 });
+    const shown = async () => (await rows('photos')).map(({ id }) => id).sort();
+    await addPhotos('Front', await packet(), [aPhoto()], on);
+    await addPhotos('Back', await packet(), [aPhoto()], on);
+    const [front = '', back = ''] = (await packet()).photoIds ?? [];
+    expect(await shown()).toEqual([front, back].sort());
+
+    // What says nothing about the photos leaves them.
+    await saveAmount('Some', await packet(), 'some', today, on);
+    expect((await packet()).photoIds).toEqual([front, back]);
+
+    const { cropId, varietyName } = await packet();
+    const photos = [{ id: back }, { key: 'new', photo: aPhoto() }];
+    await savePacket('Change', { packet: { cropId, varietyName }, photos }, await packet(), on);
+    const kept = (await packet()).photoIds ?? [];
+    expect(kept).toEqual([back, expect.any(String)]);
+    expect(await shown()).toEqual([...kept].sort());
+
+    const step = await removePacket('Remove', await packet(), on);
+    expect(await shown()).toEqual([]);
+    await undo(step);
+    expect((await packet()).photoIds).toEqual(kept);
+    expect(await shown()).toEqual([...kept].sort());
   });
 
   it('is used up on a day, and not any more once some of it is found', async () => {

@@ -1,6 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import { countWord, packetState, stocksOf, stockWord, whyWords } from '@/domain/seeds';
-import type { Crop, New, SeedPacket } from '@/domain/types';
+import type { Crop, SeedPacket } from '@/domain/types';
+import type { PhotoDraft } from '@/services/photos/drafts';
+import { PhotoField, usePhotoDrafts } from '@/services/photos/PhotoField';
 import { Chip, ChipRow } from '@/ui/Chip';
 import { TextField } from '@/ui/Fields';
 import { More } from '@/ui/More';
@@ -17,6 +19,7 @@ import {
   yearsFor,
 } from '../model/draft';
 import { AMOUNTS } from '../model/words';
+import type { Filled } from '../writes';
 import { CropTile } from './CropTile';
 
 /** What is on a packet. Everything but its variety is filled in already, and most of it is hidden. */
@@ -35,11 +38,14 @@ export function PacketForm({
   initial: Draft;
   onChangeCrop?: ReactNode;
   /** The buttons at the end, which are given what the form says, and whether that can be saved. */
-  actions: (packet: New<SeedPacket>, isReady: boolean) => ReactNode;
+  actions: (filled: Filled, isReady: boolean) => ReactNode;
 }) {
   const { today, frost } = box;
   const [draft, setDraft] = useState(initial);
   const [varieties] = useState(() => chosenFirst(crop, initial.varietyName));
+  const drafts = usePhotoDrafts(
+    useState<PhotoDraft[]>(() => (before?.photoIds ?? []).map((id) => ({ id }))),
+  );
   const change = (part: Partial<Draft>) => setDraft((was) => ({ ...was, ...part }));
   const { varietyName, stock, year, amount } = draft;
   const chosen = varietyNamed(crop, varietyName);
@@ -115,6 +121,10 @@ export function PacketForm({
         options={before ? AMOUNTS : AMOUNTS.filter(({ value }) => value !== 'empty')}
         onChange={(next) => change({ amount: next })}
       />
+      <div className="flex flex-col gap-2">
+        <h3 className="font-sans text-small font-semibold">Photos of the packet</h3>
+        <PhotoField drafts={drafts} />
+      </div>
       <More
         label="Sow-by date, count, supplier or notes"
         isOpen={before !== undefined && hasMore(draft)}
@@ -147,7 +157,9 @@ export function PacketForm({
           onChange={(e) => change({ notes: e.target.value })}
         />
       </More>
-      <div className="flex flex-col gap-3">{actions(packet, !badCount)}</div>
+      <div className="flex flex-col gap-3">
+        {actions({ packet, photos: drafts.photos }, !badCount && !drafts.isBusy)}
+      </div>
     </>
   );
 }

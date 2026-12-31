@@ -10,6 +10,8 @@ import {
   startOf,
   whyWords,
 } from '@/domain/seeds';
+import { PhotoButton, usePhotoPicker } from '@/services/photos/PhotoField';
+import { Photos } from '@/services/photos/Photos';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { Stepper } from '@/ui/Fields';
@@ -20,7 +22,7 @@ import { draftOf } from '../model/draft';
 import { AMOUNTS, HOW_TO_TEST, packetTitle, planWords } from '../model/words';
 import { pathToCrop, pathToEditPacket, pathToPlant } from '../paths';
 import { say } from '../say';
-import { removePacket, saveAmount, saveCount, saveTested } from '../writes';
+import { addPhotos, removePacket, saveAmount, saveCount, saveTested } from '../writes';
 
 /** Everything about one packet: how good it is and why, when to sow it, and how much is left. */
 export function PacketDialog({
@@ -38,6 +40,9 @@ export function PacketDialog({
   const title = packetTitle(crop, packet);
   const isGone = isUsedUp(packet);
   const start = startOf(kept, frost, today);
+
+  const photoIds = packet.photoIds ?? [];
+  const picker = usePhotoPicker((photos) => addPhotos(`${title}: photo added`, packet, photos));
 
   const test = async () => {
     const said = `${title} is still fine`;
@@ -114,6 +119,10 @@ export function PacketDialog({
               onChange={(amount) => void saveAmount(title, packet, amount, today)}
             />
           )}
+        </div>
+        <div className="flex flex-col items-start">
+          <Photos ids={photoIds} about={title} />
+          <PhotoButton picker={picker} hasPhotos={photoIds.length > 0} />
         </div>
         {packet.quantity && <p>{packet.quantity}</p>}
         {packet.supplier && <p>From {packet.supplier}.</p>}

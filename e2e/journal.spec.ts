@@ -114,7 +114,7 @@ test('a note is written in the journal, found by its bed, and its photo goes to 
   await expect(button(page, /^Note on Bed 3/)).toBeHidden();
 
   await page.goto('./#/settings');
-  await expect(page.getByText(/^The journal has 1 photo,/)).toBeVisible();
+  await expect(page.getByText(/^You have 1 photo,/)).toBeVisible();
   const saving = page.waitForEvent('download');
   await button(page, 'Save photos').click();
   const path = await (await saving).path();
