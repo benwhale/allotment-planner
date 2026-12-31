@@ -143,26 +143,34 @@ export async function writeBackup(
   });
 }
 
+/** Every table whose rows have `photoIds`. A photo that none of them shows is let go of. */
+const photoTables = (db: AllotmentDb) => [
+  db.notes,
+  db.problemLogs,
+  db.observations,
+  db.seedPackets,
+];
+
 /**
- * The photos that the entries of the journal show, wherever the pictures are. Or, with a time, those
- * of entries that were deleted before it.
+ * The photos that the journal and the seed packets show, wherever the pictures are. Or, with a time, those
+ * of entries and packets that were deleted before it.
  */
 export async function shownPhotos(db: AllotmentDb, deletedBefore?: number): Promise<Set<string>> {
   const isMeant = ({ deletedAt }: { deletedAt: number | null }) =>
     deletedBefore === undefined
       ? deletedAt === null
       : deletedAt !== null && deletedAt < deletedBefore;
-  const tables = [db.notes, db.problemLogs, db.observations];
+  const tables = photoTables(db);
   const found = await Promise.all(tables.map((table) => table.filter(isMeant).toArray()));
   return new Set(found.flat().flatMap((row) => row.photoIds ?? []));
 }
 
 /**
  * Puts photos from a file back under their own ids. One that the device has already stays as is, and
- * one that was deleted here only comes back if an entry still shows it.
+ * one that was deleted here only comes back if an entry or a packet still shows it.
  */
 export async function restorePhotos(db: AllotmentDb, photos: readonly Photo[]): Promise<number> {
-  return db.transaction('rw', [db.photos, db.notes, db.problemLogs, db.observations], async () => {
+  return db.transaction('rw', [db.photos, ...photoTables(db)], async () => {
     const shown = await shownPhotos(db);
     const known = await db.photos.bulkGet(photos.map(({ id }) => id));
     const missing = photos.filter(
