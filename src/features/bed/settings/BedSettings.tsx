@@ -75,7 +75,12 @@ export function BedSettings({ target }: SheetProps) {
         ]}
         onChange={(depth) => save({ soilDepthCm: depth === 'open' ? null : Number(depth) })}
       />
-      <SwitchRow label="Raised bed" checked={bed.raised} onChange={(raised) => save({ raised })} />
+      <SwitchRow
+        label="Raised bed"
+        detail="The map draws it with boards round it."
+        checked={bed.raised}
+        onChange={(raised) => save({ raised })}
+      />
       <SelectField
         label="Cover"
         value={bed.cover}

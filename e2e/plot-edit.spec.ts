@@ -283,9 +283,22 @@ test('a shed and a water butt are put on the plot, and stay there', async ({ pag
   await expect(thing(page, 'Shed')).toBeVisible();
 });
 
+test('a bed can be added raised, and set to ground level later', async ({ page }) => {
+  await startEditing(page);
+  await add(page, 'Raised bed', 'Bed 10');
+  await press(page, 'Done');
+  await expect(bar(page)).toBeHidden();
+  await thing(page, 'Bed 10').press('Enter');
+  await openSection(page, 'Bed settings');
+  const raised = sheet(page).getByRole('switch', { name: 'Raised bed' });
+  await expect(raised).toBeChecked();
+  await raised.click();
+  await expect(raised).not.toBeChecked();
+});
+
 test('a new bed is like the others, and a copy stands beside the first', async ({ page }) => {
   await startEditing(page);
-  await add(page, 'Bed', 'Bed 10');
+  await add(page, 'Ground-level bed', 'Bed 10');
   const { across, down } = await numbers(page);
   expect([across, down].sort()).toEqual([120, 300]);
 
@@ -396,7 +409,7 @@ test('two quick taps are one, also where other buttons come up', async ({ page }
   await expect(list).toBeVisible();
   await expect(sheet(page)).toHaveCount(1);
   await sheetAtRest(page);
-  await tapTwice(page, list.getByRole('button', { name: /^Bed\b/ }));
+  await tapTwice(page, list.getByRole('button', { name: /^Ground-level bed\b/ }));
   await expect(sheet(page).getByRole('heading', { name: 'Bed 11', exact: true })).toBeVisible();
   await expect(thing(page, 'Bed 11')).toHaveAttribute('aria-pressed', 'true');
   await expect(thing(page, 'Bed 12')).toBeHidden();

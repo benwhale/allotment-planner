@@ -53,7 +53,10 @@ describe('buildScene', () => {
   });
 
   it('lets no thing stand in the shadow of another as high as it is', () => {
-    const hedges = layoutWith({ areas: [{ kind: 'hedge' }, { kind: 'hedge' }], beds: [{}, {}] });
+    const hedges = layoutWith({
+      areas: [{ kind: 'hedge' }, { kind: 'hedge' }],
+      beds: [{ raised: true }, { raised: true }],
+    });
     const { nodes } = buildScene({ layout: hedges, date });
     for (const band of ['beds', 'structures'] as const) {
       const shadows = nodes.filter((n) => n.band === band).map(isShadow);
@@ -72,7 +75,7 @@ describe('buildScene', () => {
           { kind: 'path', surface: 'paving' },
         ],
         structures: [{}],
-        beds: [{}, { edging: 'none' }],
+        beds: [{ raised: true }, {}, { raised: true, edging: 'none' }],
       }),
       date,
     });
@@ -84,12 +87,16 @@ describe('buildScene', () => {
     expect(
       built?.type === 'art' && !('layers' in built.art) && built.art[0].layers.some((l) => l.key),
     ).toBe(true);
-    // The boards have it. A bed without boards has it round its soil, and lies flat.
+    // The boards of a raised bed have it. One at ground level has an edge of soil, and lies flat.
     expect(isKeyed('bed:bed-0:boards')).toBe(true);
-    expect(isKeyed('bed:bed-0')).toBe(false);
-    expect(isKeyed('bed:bed-1')).toBe(true);
+    expect(node(nodes, 'bed:bed-0:edge')).toBeUndefined();
+    expect(node(nodes, 'bed:bed-1:edge')).toBeDefined();
+    expect(isKeyed('bed:bed-1:edge')).toBe(false);
     expect(node(nodes, 'bed:bed-1:boards')).toBeUndefined();
     expect(node(nodes, 'bed:bed-1:shadow')).toBeUndefined();
+    // A mound without boards stands up all the same.
+    expect(node(nodes, 'bed:bed-2:edge')).toBeDefined();
+    expect(node(nodes, 'bed:bed-2:shadow')).toBeDefined();
   });
 
   it('puts plants where they are in a turned bed, and tells what is left of it by the boards', () => {
@@ -445,12 +452,10 @@ describe('extra nodes', () => {
     // The colour is over the boards of its own bed, as the soil was.
     expect(keys(all).indexOf('bed:bed-0')).toBe(keys(nodes).indexOf('bed:bed-0'));
     expect(node(all, 'bed:bed-0')).toMatchObject({ fill: 'var(--moist-wet)' });
-    // The boards have the key line, so a bed without them needs one round its colour.
-    expect(node(all, 'bed:bed-0')).not.toHaveProperty('keyLine');
-    expect(paintBed({ ...bed, edging: 'none' }, 'var(--moist-wet)')).toMatchObject({
-      keyLine: true,
-      shape: bed.shape,
-    });
+    // What is round the soil still shows, with boards or without.
+    expect(paintBed({ ...bed, raised: true }, 'var(--moist-wet)')).toEqual(
+      paintBed(bed, 'var(--moist-wet)'),
+    );
     const zone = keys(all).indexOf('zone');
     expect(all[zone - 1]?.band).toBe('trees');
     expect(all[zone + 1]?.band).toBe('labels');
@@ -542,9 +547,7 @@ describe('reuse', () => {
     const wet = build({ layout, plants, date, bedLooks: { 'bed-1': { moisture: 'wet' } } });
     expect(new Set(madeAgain(wet, before))).toEqual(
       new Set(
-        ['', ':shadow', ':boards', ':empty', ':label', ':marks:soilWet'].map(
-          (part) => `bed:bed-1${part}`,
-        ),
+        ['', ':edge', ':empty', ':label', ':marks:soilWet'].map((part) => `bed:bed-1${part}`),
       ),
     );
 
@@ -555,7 +558,7 @@ describe('reuse', () => {
     const moved = build({ layout: withDrafts(layout, drafts), stored: layout, plants, date });
     expect(new Set(madeAgain(moved, still))).toEqual(
       new Set([
-        ...['', ':shadow', ':boards', ':label', ':marks:soil'].map((part) => `bed:bed-0${part}`),
+        ...['', ':edge', ':label', ':marks:soil'].map((part) => `bed:bed-0${part}`),
         'plants:planting',
       ]),
     );

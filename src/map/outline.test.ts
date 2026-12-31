@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { area, bounds, contains, distanceToShape, outline } from '../domain/geometry';
 import type { Shape } from '../domain/types';
-import { cornersOf, grow, leanOf, shapePath } from './outline';
+import { cornersOf, grow, leanOf, shapePath, softPath } from './outline';
 
 const rect = { type: 'rect', x: 0, y: 0, w: 20, h: 10 } as const;
 const lShape: Shape = {
@@ -27,6 +27,32 @@ describe('shapePath', () => {
 
   it('turns about the middle', () => {
     expect(shapePath({ ...rect, rotationDeg: 90 })).toBe('M15 -5L15 15L5 15L5 -5Z');
+  });
+});
+
+describe('softPath', () => {
+  const pointsOf = (d: string) => {
+    const numbers = (d.match(/-?[\d.]+/g) ?? []).map(Number);
+    return numbers.flatMap((x, i) => (i % 2 === 0 ? [{ x, y: numbers[i + 1] as number }] : []));
+  };
+
+  it('stays in a thin band along the edge of the shape', () => {
+    const bed: Shape = { type: 'rect', x: 100, y: 50, w: 300, h: 120, rotationDeg: 30 };
+    const round: Shape = { type: 'circle', cx: 300, cy: 200, r: 75 };
+    for (const shape of [bed, round]) {
+      for (const p of pointsOf(softPath(shape))) {
+        expect(contains(grow(shape, 0.1), p)).toBe(true);
+        // Only a corner is cut off by more than a bump.
+        expect(contains(grow(shape, -10), p)).toBe(false);
+      }
+    }
+    // It rounds the inner corner of an L as well, by a few centimetres.
+    for (const p of pointsOf(softPath(lShape))) expect(contains(grow(lShape, 6), p)).toBe(true);
+  });
+
+  it('is the same each time, and has no straight line in it', () => {
+    expect(softPath(lShape)).toBe(softPath(lShape));
+    expect(softPath(lShape)).toMatch(/^M[^L]*Z$/);
   });
 });
 

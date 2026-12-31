@@ -56,7 +56,9 @@ describe('what can be added', () => {
 });
 
 describe('a new bed', () => {
-  const bed = (layout: MapLayout) => all(layout)[0] as Kind;
+  const labelled = (layout: MapLayout, label: string) =>
+    all(layout).find((kind) => kind.label === label) as Kind;
+  const bed = (layout: MapLayout) => labelled(layout, 'Ground-level bed');
 
   it('is 3 by 1.2 metres on an empty plot, in the soil of the plot', () => {
     expect(bounds(bed(layoutOf()).shape)).toMatchObject({ w: 300, h: 120 });
@@ -67,9 +69,27 @@ describe('a new bed', () => {
     const rows = beds(rect(300, 120, 90), rect(240, 90, 90), rect(240, 90, 90), rect(500, 90));
     const like = { soil: 'clay', raised: true, edging: 'timber', soilDepthCm: 30 } as const;
     Object.assign(rows[2] as object, like, { cover: 'net', mulch: 'straw', use: 'resting' });
-    const { shape, fields } = bed(layoutOf(rows));
+    const { shape, fields } = labelled(layoutOf(rows), 'Raised bed');
     expect(shape).toMatchObject({ w: 240, h: 90, rotationDeg: 90 });
     expect(fields).toMatchObject({ ...like, cover: 'open', mulch: 'none', use: 'annual' });
+    // Only one of the four is raised, so the other shapes are at ground level.
+    expect(labelled(layoutOf(rows), 'Round bed').fields).toMatchObject({ raised: false });
+  });
+
+  it('is offered at ground level and raised, whichever the others are', () => {
+    const rows = beds(rect(240, 90), rect(240, 90));
+    const raised = labelled(layoutOf(rows), 'Raised bed');
+    expect(raised.shape).toMatchObject({ w: 240, h: 90 });
+    expect(raised.fields).toMatchObject({ raised: true });
+    expect(bed(layoutOf(rows)).fields).toMatchObject({ raised: false });
+    // What a raised bed is filled with is not what the ground is.
+    const filled = { raised: true, edging: 'timber', soil: 'clay', soilDepthCm: 30 } as const;
+    for (const row of rows) Object.assign(row, filled);
+    const { fields } = bed(layoutOf(rows));
+    expect(fields).toMatchObject({ raised: false, soil: 'loam', soilDepthCm: null });
+    expect(fields).not.toHaveProperty('edging');
+    // The other shapes are made like most beds.
+    expect(labelled(layoutOf(rows), 'Round bed').fields).toMatchObject(filled);
   });
 
   it('goes by the last of the most common size', () => {

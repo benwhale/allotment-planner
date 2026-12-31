@@ -66,15 +66,7 @@ function shadowsOnPlot({ layout, nodes }: Drawn, month: number, hour: number): S
   const onGround = (
     <OnGround within={shapePath(plotShape(layout.plot))} thin={thin} dense={dense} />
   );
-  const onBeds = (
-    <OnBeds
-      within={outlinesOf(soils)}
-      // Those with boards have no line round their soil.
-      lines={outlinesOf(soils.filter((soil) => 'keyLine' in soil))}
-      thin={thin}
-      dense={dense}
-    />
-  );
+  const onBeds = <OnBeds within={outlinesOf(soils)} thin={thin} dense={dense} />;
   return [
     { key: 'sun:ground', band: 'areas', type: 'custom', content: onGround },
     ...soils,
@@ -114,7 +106,7 @@ function OnGround({ within, thin, dense }: ShadeProps) {
 }
 
 /** Flat shade, and lines of it where some of the sun comes through between the branches. */
-function OnBeds({ within, lines, thin, dense }: ShadeProps & { lines: string }) {
+function OnBeds({ within, thin, dense }: ShadeProps) {
   const [clip, hatch] = [useId(), useId()];
   const turn = useMapStore((s) => s.turn);
   return (
@@ -136,7 +128,6 @@ function OnBeds({ within, lines, thin, dense }: ShadeProps & { lines: string }) 
         <path d={thin} fill={`url(#${hatch})`} />
         <path d={dense} fill={sunInks.shade} />
       </g>
-      <path className="map-key" d={lines} fill="none" />
     </>
   );
 }

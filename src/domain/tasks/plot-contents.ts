@@ -1,5 +1,6 @@
 /** What a plot has that asks for upkeep, in the words that go into the title of a job. */
 import type { JobNeed } from '../../data/tables/general-jobs';
+import { edgingOf } from '../beds';
 import { ledgerFor } from '../condition';
 import { addDays, dateInZone, yearOf } from '../dates';
 import { areaWords, nameOf, structureWords } from '../names';
@@ -176,8 +177,7 @@ function lacksSeed({ records, outlook: { library, frost, today } }: InSeason): b
   return replaceList(box).length === 0;
 }
 
-/** Nobody has to say what the sides of a raised bed are made of. Boards are the usual thing. */
-const hasBoards = ({ raised, edging = raised ? 'timber' : 'none' }: Bed) => edging === 'timber';
+const hasBoards = (bed: Bed) => edgingOf(bed) === 'timber';
 
 const isGrass = ({ kind, surface }: Area) => kind === 'grass' || surface === 'grass';
 /** As the map draws it, where nobody has said what a path is made of. */

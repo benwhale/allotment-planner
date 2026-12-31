@@ -30,6 +30,44 @@ export function shapePath(shape: Shape, cornerCm = 0): string {
     .concat('Z');
 }
 
+/** How far apart the bumps of a soft edge are, and how far they go in. */
+const BUMP_CM = 22;
+const BUMP_IN_CM = 2;
+
+/** Between 0 and 1, and the same each time for the same number. */
+const uneven = (i: number) => Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
+
+/**
+ * A shape as path data, the way a spade leaves it: rounded corners and a slightly uneven edge. It
+ * keeps inside the shape, but for the inner corner of an L, which is rounded too.
+ */
+export function softPath(shape: Shape): string {
+  const outer = outline(shape);
+  const inner = outline(grow(shape, -BUMP_IN_CM));
+  const ring = outer.flatMap((a, i) => {
+    const next = (i + 1) % outer.length;
+    const [b, c, d] = [outer[next], inner[i], inner[next]] as [Vec, Vec, Vec];
+    const steps = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / BUMP_CM));
+    // Half a step from each corner, so that none is left.
+    return Array.from({ length: steps }, (_, k) => {
+      const t = (k + 0.5) / steps;
+      const deep = uneven(i * 31 + k);
+      const between = (from: number, to: number) => from + (to - from) * t;
+      const [x, y] = [between(a.x, b.x), between(a.y, b.y)];
+      return {
+        x: x + (between(c.x, d.x) - x) * deep,
+        y: y + (between(c.y, d.y) - y) * deep,
+      };
+    });
+  });
+  const half = (p: Vec, q: Vec) => `${n((p.x + q.x) / 2)} ${n((p.y + q.y) / 2)}`;
+  const start = half(ring.at(-1) as Vec, ring[0] as Vec);
+  const curves = ring.map(
+    (p, i) => `Q${n(p.x)} ${n(p.y)} ${half(p, ring[(i + 1) % ring.length] as Vec)}`,
+  );
+  return `M${start}${curves.join('')}Z`;
+}
+
 /** A pointed corner reaches no further than this many times the distance the edges move. */
 const LONGEST_POINT = 2;
 
