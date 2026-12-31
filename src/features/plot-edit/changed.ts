@@ -1,10 +1,14 @@
 /** Whether a bed was really moved or resized, and when, or whether only its drawing was put right. */
 import { toastUndo } from '@/app/shell';
-import { addDays } from '@/domain/dates';
-import { formatDay } from '@/domain/reasons';
+import { addDays, yearOf } from '@/domain/dates';
+import { monthName } from '@/domain/reasons/format';
 import type { Bed, ISODate } from '@/domain/types';
 import { change } from './edits';
 import type { Thing } from './thing';
+
+/** '15 June 2026' */
+export const fullDay = (date: ISODate): string =>
+  `${Number(date.slice(8))} ${monthName(date)} ${yearOf(date)}`;
 
 /** The days on which the last change can have been: after the one before it, and not to come. */
 export function daysFor({ earlier = [] }: Pick<Bed, 'earlier'>, today: ISODate) {
@@ -20,7 +24,7 @@ export function changedOn({ earlier = [] }: Pick<Bed, 'earlier'>, until: ISODate
 export async function sayWhen(thing: Thing, until: ISODate): Promise<void> {
   const earlier = changedOn(thing.record as Bed, until);
   const historyId = await change(thing, { earlier }, `Say when ${thing.name} changed`);
-  toastUndo(`${thing.name} changed on ${formatDay(until)}`, historyId, {
+  toastUndo(`${thing.name} changed on ${fullDay(until)}`, historyId, {
     detail: 'Days before that show it as it was.',
   });
 }

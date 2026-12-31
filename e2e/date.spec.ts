@@ -1,6 +1,15 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { Planting } from '../src/domain/types';
-import { heading, mapAtRest, misfits, sheet, sheetAtRest, showLayer, tab } from './helpers';
+import {
+  heading,
+  mapAtRest,
+  misfits,
+  openSection,
+  sheet,
+  sheetAtRest,
+  showLayer,
+  tab,
+} from './helpers';
 import { sharpPictures, shoot } from './pictures';
 import { plotFrom, plotWith, shed } from './things';
 
@@ -109,6 +118,57 @@ test('the plot is on another day, and lies where it did', async ({ page }) => {
   await expect(bed(page, /^Bed 5, Broad beans/)).toBeVisible();
   await expect(tab(page, 'Today')).toBeVisible();
   expect(await places()).toEqual(before);
+});
+
+test('a bed that is moved lies where it was on the days before', async ({ page }, { project }) => {
+  await plotFrom(page, ({ beds }) => {
+    for (const bed of beds ?? []) bed.createdAt = 0;
+  });
+  await mapAtRest(page);
+  const place = async (name: RegExp) => {
+    await mapAtRest(page);
+    return boxOf(bed(page, name));
+  };
+  const before = await place(/^Bed 5\b/);
+
+  await button(page, 'Edit layout').click();
+  await bed(page, /^Bed 5\b/).press('Enter');
+  await expect(sheet(page).getByRole('heading', { name: 'Bed 5' })).toBeVisible();
+  await sheetAtRest(page);
+  await openSection(page, 'Size and place');
+  const left = sheet(page).getByRole('textbox', { name: /^From the left/ });
+  await left.fill(String(Number(await left.inputValue()) + 1));
+  await left.press('Enter');
+  await openSection(page, 'When it changed');
+  await expect(sheet(page).getByText('Days before 15 June 2026 show this bed')).toBeVisible();
+  await shoot(page, 'when-a-bed-changed', project.name);
+  expect((await misfits(page)).small).toEqual([]);
+  await page.goBack();
+  await button(page, 'Done').click();
+  await mapAtRest(page);
+  await page.goto('./#/plot');
+  await page.reload();
+  const after = await place(/^Bed 5\b/);
+  expect(Math.abs(after.x - before.x) + Math.abs(after.y - before.y)).toBeGreaterThan(10);
+
+  await openStrip(page);
+  await tapStrip(page, 2.25);
+  await expect(heading(page, '9 March 2026')).toBeVisible();
+  expect(await place(/^Bed 5\b/)).toEqual(before);
+
+  // It was drawn in the wrong place, so it was never there.
+  await button(page, 'Back to today').click();
+  await button(page, 'Edit layout').click();
+  await bed(page, /^Bed 5\b/).press('Enter');
+  await openSection(page, 'When it changed');
+  await button(page, 'I only put the drawing right').click();
+  await expect(page.getByText('Drawing of Bed 5 put right')).toBeVisible();
+  await page.goto('./#/plot');
+  await page.reload();
+  await openStrip(page);
+  await tapStrip(page, 2.25);
+  await expect(heading(page, '9 March 2026')).toBeVisible();
+  expect(await place(/^Bed 5\b/)).toEqual(after);
 });
 
 test('a pull at the strip goes through the year at once', async ({ page }) => {

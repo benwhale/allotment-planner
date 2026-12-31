@@ -251,6 +251,24 @@ describe('two devices', () => {
     expect((await pc.db.plantings.get(crop.id))?.region).toMatchObject({ x: 220 });
   });
 
+  it('agree on where a bed was, and leave a crop from then its ground', async () => {
+    const { phone, pc, service, bed, crop } = await twoDevices();
+    for (const { clock } of [phone, pc]) clock.now += 10 * 86_400_000;
+    await pc.repo.update('plantings', crop.id, { actual: { clear: '2027-04-15' } });
+    // The left 120 cm go, and with them the ground of that crop.
+    const shape = { type: 'rect' as const, x: 120, y: 0, w: 180, h: 120 };
+    await phone.repo.update('beds', bed.id, { shape });
+    await pc.repo.update('beds', bed.id, { notes: 'Stony' });
+    await service.sync(pc);
+    for (const device of [phone, pc, phone]) await service.sync(device);
+    expect(await contents(phone)).toEqual(await contents(pc));
+    expect(await pc.db.beds.get(bed.id)).toMatchObject({
+      shape,
+      earlier: [{ until: '2027-04-20', shape: bed.shape, corner: { x: -120, y: 0 } }],
+      notes: 'Stony',
+    });
+  });
+
   it('do so whichever of them syncs first', async () => {
     const { phone, pc, plot, bed, settle, service } = await twoDevices();
     await pc.repo.update('beds', bed.id, {

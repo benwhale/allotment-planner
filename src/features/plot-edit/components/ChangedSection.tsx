@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import type { SheetProps } from '@/app/extensions';
 import { useToday } from '@/app/shell';
-import { yearOf } from '@/domain/dates';
-import { formatDay } from '@/domain/reasons';
 import type { Bed, ISODate } from '@/domain/types';
 import { ChipChoice } from '@/ui/ChipChoice';
 import { TextField } from '@/ui/Fields';
-import { daysFor, sayPutRight, sayWhen } from '../changed';
+import { daysFor, fullDay, sayPutRight, sayWhen } from '../changed';
 import { useThing } from '../use-thing';
 
 /** For a bed that has been moved, turned or resized: earlier days show it as it was until then. */
@@ -19,7 +17,7 @@ export function ChangedSection({ target }: SheetProps) {
   const last = bed?.earlier?.at(-1);
   if (!thing || !bed || !last) return null;
   const { min, max } = daysFor(bed, today);
-  const day = `${formatDay(last.until)} ${yearOf(last.until)}`;
+  const day = fullDay(last.until);
   const isGood = typed !== '' && typed <= max && (!min || typed >= min);
   const error =
     typed === '' || isGood
@@ -39,7 +37,7 @@ export function ChangedSection({ target }: SheetProps) {
       <ChipChoice
         label="Is that right?"
         options={[
-          { id: 'day', label: `It changed on ${formatDay(last.until)}` },
+          { id: 'day', label: `It changed on ${day}` },
           { id: 'other', label: 'On another day' },
           { id: 'drawing', label: 'I only put the drawing right' },
         ]}
