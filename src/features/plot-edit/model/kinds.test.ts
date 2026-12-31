@@ -88,6 +88,11 @@ describe('a new bed', () => {
     const { fields } = bed(layoutOf(rows));
     expect(fields).toMatchObject({ raised: false, soil: 'loam', soilDepthCm: null });
     expect(fields).not.toHaveProperty('edging');
+    for (const row of rows) Object.assign(row, { raised: false });
+    expect(bed(layoutOf(rows)).fields).not.toHaveProperty('edging');
+    for (const row of rows) Object.assign(row, { raised: true, edging: 'none' });
+    expect(labelled(layoutOf(rows), 'Raised bed').fields).not.toHaveProperty('edging');
+    for (const row of rows) Object.assign(row, filled);
     // The other shapes are made like most beds.
     expect(labelled(layoutOf(rows), 'Round bed').fields).toMatchObject(filled);
   });

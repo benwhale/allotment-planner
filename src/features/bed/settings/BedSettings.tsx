@@ -77,7 +77,7 @@ export function BedSettings({ target }: SheetProps) {
       />
       <SwitchRow
         label="Raised bed"
-        detail="The map draws it with boards round it."
+        detail="The map shows it standing above the ground."
         checked={bed.raised}
         onChange={(raised) => save({ raised })}
       />

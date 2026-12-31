@@ -50,7 +50,7 @@ describe('softPath', () => {
     for (const p of pointsOf(softPath(lShape))) expect(contains(grow(lShape, 6), p)).toBe(true);
   });
 
-  it('is the same each time, and has no straight line in it', () => {
+  it('is the same each time, and has no straight line along a bed', () => {
     expect(softPath(lShape)).toBe(softPath(lShape));
     expect(softPath(lShape)).toMatch(/^M[^L]*Z$/);
   });

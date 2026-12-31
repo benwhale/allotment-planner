@@ -33,9 +33,16 @@ export function shapePath(shape: Shape, cornerCm = 0): string {
 /** How far apart the bumps of a soft edge are, and how far they go in. */
 const BUMP_CM = 22;
 const BUMP_IN_CM = 2;
+/** How far from a corner its curve begins. A right angle then loses less than the soil is in from it. */
+const SOFT_CORNER_CM = 14;
 
 /** Between 0 and 1, and the same each time for the same number. */
 const uneven = (i: number) => Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
+
+const between = (p: Vec, q: Vec, t: number): Vec => ({
+  x: p.x + (q.x - p.x) * t,
+  y: p.y + (q.y - p.y) * t,
+});
 
 /**
  * A shape as path data, the way a spade leaves it: rounded corners and a slightly uneven edge. It
@@ -44,28 +51,31 @@ const uneven = (i: number) => Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453)
 export function softPath(shape: Shape): string {
   const outer = outline(shape);
   const inner = outline(grow(shape, -BUMP_IN_CM));
-  const ring = outer.flatMap((a, i) => {
-    const next = (i + 1) % outer.length;
-    const [b, c, d] = [outer[next], inner[i], inner[next]] as [Vec, Vec, Vec];
-    const steps = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / BUMP_CM));
-    // Half a step from each corner, so that none is left.
-    return Array.from({ length: steps }, (_, k) => {
-      const t = (k + 0.5) / steps;
-      const deep = uneven(i * 31 + k);
-      const between = (from: number, to: number) => from + (to - from) * t;
-      const [x, y] = [between(a.x, b.x), between(a.y, b.y)];
-      return {
-        x: x + (between(c.x, d.x) - x) * deep,
-        y: y + (between(c.y, d.y) - y) * deep,
-      };
-    });
-  });
-  const half = (p: Vec, q: Vec) => `${n((p.x + q.x) / 2)} ${n((p.y + q.y) / 2)}`;
-  const start = half(ring.at(-1) as Vec, ring[0] as Vec);
-  const curves = ring.map(
-    (p, i) => `Q${n(p.x)} ${n(p.y)} ${half(p, ring[(i + 1) % ring.length] as Vec)}`,
-  );
-  return `M${start}${curves.join('')}Z`;
+  const at = ({ x, y }: Vec) => `${n(x)} ${n(y)}`;
+  return outer
+    .map((a, i) => {
+      const next = (i + 1) % outer.length;
+      const [b, c, d] = [outer[next], inner[i], inner[next]] as [Vec, Vec, Vec];
+      const long = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const corner = Math.min(SOFT_CORNER_CM / long, 0.5);
+      const [start, end] = [between(a, b, corner), between(a, b, 1 - corner)];
+      const count = Math.round((long * (1 - corner * 2)) / BUMP_CM);
+      const bumps = Array.from({ length: count }, (_, k) => {
+        const t = corner + ((k + 0.5) / count) * (1 - corner * 2);
+        return between(between(a, b, t), between(c, d, t), uneven(i * 31 + k));
+      });
+      const side = bumps.map((p, k) => {
+        const after = bumps[k + 1];
+        return `Q${at(p)} ${at(after ? between(p, after, 0.5) : end)}`;
+      });
+      const turn = between(b, d, uneven(next * 17));
+      const onNext = outer[(next + 1) % outer.length] as Vec;
+      const nextLong = Math.hypot(onNext.x - b.x, onNext.y - b.y) || 1;
+      const to = between(b, onNext, Math.min(SOFT_CORNER_CM / nextLong, 0.5));
+      return `${i === 0 ? `M${at(start)}` : ''}${side.join('') || `L${at(end)}`}Q${at(turn)} ${at(to)}`;
+    })
+    .join('')
+    .concat('Z');
 }
 
 /** A pointed corner reaches no further than this many times the distance the edges move. */

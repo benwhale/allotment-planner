@@ -186,7 +186,8 @@ export function kindsFor({ plot, beds }: MapLayout): KindGroup[] {
         soil: like?.soil ?? plot.defaults.soil,
         soilDepthCm: like?.soilDepthCm ?? null,
         raised,
-        ...(like?.edging && { edging: like.edging }),
+        // Ground level is without sides, and raised is with them, whatever the usual one has.
+        ...(raised && like?.edging && like.edging !== 'none' && { edging: like.edging }),
         cover: 'open',
         mulch: 'none',
         exposure: usual?.exposure ?? 'normal',

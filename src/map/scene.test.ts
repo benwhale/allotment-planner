@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { WALK_IN_KINDS } from '../art';
-import { type Structure, StructureSchema } from '../domain/types';
+import { contains, outline } from '../domain/geometry';
+import { type Shape, type Structure, StructureSchema } from '../domain/types';
 import { layoutWith, plantsOf } from './dev/fixtures';
 import { isDeepEqual } from './equal';
 import { isWalkIn } from './hit-test';
@@ -38,6 +39,21 @@ const layout = layoutWith({
 const node = (nodes: readonly SceneNode[], key: string) => nodes.find((n) => n.key === key);
 const keys = (nodes: readonly SceneNode[]) => nodes.map((n) => n.key);
 
+/** Points along a path of lines and quadratic curves. */
+function walk(d: string): [number, number][] {
+  let from: [number, number] = [0, 0];
+  return [...d.matchAll(/([MLQ])([^MLQZ]+)/g)].flatMap(([, way, numbers = '']) => {
+    const [a = 0, b = 0, c = a, e = b] = numbers.trim().split(' ').map(Number);
+    const [x, y] = from;
+    from = [c, e];
+    if (way !== 'Q') return [from];
+    return [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((t): [number, number] => {
+      const [p, q, r] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+      return [p * x + q * a + r * c, p * y + q * b + r * e];
+    });
+  });
+}
+
 describe('buildScene', () => {
   it('draws every record once, bottom band first', () => {
     const { nodes } = buildScene({ layout, date });
@@ -50,6 +66,31 @@ describe('buildScene', () => {
     // A stump in a hedge can be seen.
     const at = (key: string) => keys(nodes).indexOf(key);
     expect(at('area:area-0')).toBeLessThan(at('structure:structure-0'));
+  });
+
+  it('keeps the soil of a bed at ground level inside its edge, also at the corners', () => {
+    const rect = (w: number, h: number) => ({ type: 'rect', x: 0, y: 0, w, h }) as const;
+    const odd = [
+      [-150, -60],
+      [150, -60],
+      [90, 60],
+      [-150, 60],
+    ] as [number, number][];
+    const shapes: Shape[] = [
+      rect(30, 30),
+      rect(300, 120),
+      rect(1000, 130),
+      { ...rect(240, 90), rotationDeg: 30 },
+      { type: 'circle', cx: 0, cy: 0, r: 75 },
+      { type: 'polygon', points: odd },
+    ];
+    for (const shape of shapes) {
+      const { nodes } = buildScene({ layout: layoutWith({ beds: [{ shape }] }), date });
+      const [edge, soil] = [node(nodes, 'bed:bed-0:edge'), node(nodes, 'bed:bed-0')];
+      if (edge?.type !== 'path' || soil?.type !== 'shape') throw new Error('Not drawn');
+      const lip: Shape = { type: 'polygon', points: walk(edge.d) };
+      for (const corner of outline(soil.shape)) expect(contains(lip, corner)).toBe(true);
+    }
   });
 
   it('lets no thing stand in the shadow of another as high as it is', () => {
