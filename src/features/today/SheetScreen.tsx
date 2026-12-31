@@ -25,7 +25,7 @@ const ROOM_TO_WRITE = 36;
 /** The jobs of a month as they will be on paper, with a button that prints them. */
 export function SheetScreen() {
   const { date: today } = usePlotTime();
-  const { months, likely } = sheetMonths(today);
+  const { months, likely } = useMemo(() => sheetMonths(today), [today]);
   const [chosen, setChosen] = useState<ISODate>(likely.first);
   // At midnight on the last of the month, the one that was chosen can be gone.
   const month = months.find(({ first }) => first === chosen) ?? likely;
@@ -88,8 +88,8 @@ const Places = ({ places, hasLines }: { places: readonly SheetPlace[]; hasLines:
     </PaperSection>
   ));
 
-/** So wide that the names of the beds are read as easily on paper, where it is a little wider. */
-const MAP_PX = 300;
+/** It is drawn for this width, so that there is room for longer names, and shown somewhat smaller. */
+const MAP_PX = 400;
 
 /** Which bed is which, the way round that the map on the screen is. */
 function SmallMap({ layout, date }: { layout: Layout; date: ISODate }) {
