@@ -6,6 +6,7 @@ import {
   type JobSource,
   stepText,
 } from '../../data/tables/general-jobs';
+import { TOP_UP_CM, topUpLitres } from '../condition';
 import { addDays, monthOf, onYear, yearOf } from '../dates';
 import { areaM2 } from '../geometry';
 import { capital, formatRange, monthName, plural } from '../reasons';
@@ -124,8 +125,6 @@ const onceFirst = (a: MonthJob, b: MonthJob) => Number(a.isMonthly) - Number(b.i
 
 // ── What the plot adds to the reason ─────────────────────────────────────────
 
-/** The least that a no-dig bed gets in a year, in cm. One of them is 10 litres on a square metre. */
-const COMPOST_CM = 2.5;
 /** Later than this, there is little left of a dry day. */
 const LATE_HOUR = 15;
 const FORECAST_DAYS = 7;
@@ -136,9 +135,9 @@ const facts: Record<NonNullable<GeneralJob['fact']>, (at: InSeason) => string> =
   compost: (at) => {
     const beds = bareBeds(at);
     const area = beds.reduce((sum, bed) => sum + areaM2(bed.shape), 0);
-    const litres = plural(roughly(area * COMPOST_CM * 10), 'litre');
+    const litres = plural(roughly(topUpLitres(area)), 'litre');
     const take = beds.length === 1 ? 'takes' : 'take';
-    return `At ${COMPOST_CM} cm, ${plural(beds.length, 'bed')} ${take} about ${litres}.`;
+    return `At ${TOP_UP_CM} cm, ${plural(beds.length, 'bed')} ${take} about ${litres}.`;
   },
   'dry-day': ({ outlook: { weather = [], today, hour = 0 } }) => {
     const from = hour < LATE_HOUR ? today : addDays(today, 1);

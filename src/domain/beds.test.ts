@@ -15,10 +15,10 @@ describe('no-dig', () => {
     expect(isNoDig({ use: 'perennial', noDig: true })).toBe(true);
   });
 
-  it('is usual for vegetables only, where nobody has said', () => {
-    expect(isNoDig({ use: 'annual' })).toBe(true);
-    for (const use of ['perennial', 'nursery', 'fallow'] as const) {
-      expect(isNoDig({ use }), use).toBe(false);
+  it('is usual where nobody has said, but for crops that stay', () => {
+    for (const use of ['annual', 'nursery', 'fallow'] as const) {
+      expect(isNoDig({ use }), use).toBe(true);
     }
+    expect(isNoDig({ use: 'perennial' })).toBe(false);
   });
 });

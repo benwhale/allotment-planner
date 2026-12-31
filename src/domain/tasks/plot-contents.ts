@@ -1,7 +1,7 @@
 /** What a plot has that asks for upkeep, in the words that go into the title of a job. */
 import type { JobNeed } from '../../data/tables/general-jobs';
 import { edgingOf } from '../beds';
-import { ledgerFor } from '../condition';
+import { needsTopUp } from '../condition';
 import { addDays, dateInZone, yearOf } from '../dates';
 import { areaWords, nameOf, structureWords } from '../names';
 import { small } from '../reasons';
@@ -70,17 +70,11 @@ const word = (name: string, isThere: boolean): string[] => (isThere ? [name] : [
 
 const annualBeds = ({ beds }: PlotContents): Bed[] => beds.filter((bed) => bed.use === 'annual');
 
-/** The beds for annual crops that have had no compost or manure since the summer. */
-export function bareBeds({ records, outlook, season }: InSeason): Bed[] {
-  const since = `${yearOf(season.from)}-08-01`;
-  return annualBeds(records).filter(
-    (bed) =>
-      !ledgerFor(bed.id, records.amendments, outlook.today).some(
-        ({ date, kind, mulch }) =>
-          date >= since && (kind === 'compost' || kind === 'manure' || mulch === 'compost'),
-      ),
+/** The no-dig beds that have had no compost or manure since the summer. */
+export const bareBeds = ({ records, outlook, season }: InSeason): Bed[] =>
+  records.beds.filter((bed) =>
+    needsTopUp(bed, records.amendments, yearOf(season.from), outlook.today),
   );
-}
 
 /** Brassicas that pigeons go for, which are the ones that stand all winter, and a fruit cage. */
 function nettedInWinter({ records, outlook: { library, today } }: InSeason): string[] {

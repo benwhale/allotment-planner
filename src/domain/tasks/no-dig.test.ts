@@ -112,7 +112,7 @@ describe('nothing asks for digging', () => {
   });
 
   it('among the jobs for the soil of a bed, at any time of the year', () => {
-    const beds: Bed[] = [aBed('1'), aBed('2'), aBed('3', { soil: 'clay' })];
+    const beds: Bed[] = [aBed('1'), aBed('2'), aBed('3', { soil: 'clay' }), aBed('4')];
     const sown = { ...meta, id: 'rye', bedId: '1', date: '2027-09-15' };
     const amendments: Amendment[] = [
       { ...sown, kind: 'green-manure-sown', material: 'Grazing rye' },
@@ -146,11 +146,13 @@ describe('nothing asks for digging', () => {
         today,
       )) {
         seen.add(title);
-        expect(`${title}. ${describeReasons(reasons)}`).not.toMatch(DIGS);
+        const text = `${title}. ${describeReasons(reasons)}`;
+        expect(text.replace(/no-dig/gi, '')).not.toMatch(DIGS);
       }
     }
     // It has seen the ones that did ask for it.
     expect([...seen]).toContain('Cut down the green manure in Bed 1');
+    expect([...seen].some((title) => title.startsWith('Top up the mulch on'))).toBe(true);
     expect([...seen].some((title) => /^Add (manure|compost) to Bed/.test(title))).toBe(true);
   });
 });

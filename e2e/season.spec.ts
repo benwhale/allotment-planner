@@ -25,8 +25,11 @@ const job = (page: Page, name: RegExp) => page.getByRole('checkbox', { name });
 async function tick(page: Page, name: RegExp) {
   await expect(heading(page, 'Today')).toBeVisible();
   const more = page.getByRole('button', { name: /^Show \d+ more job/ });
-  await expect(job(page, name).or(more).first()).toBeVisible();
-  if (!(await job(page, name).isVisible())) await more.click();
+  // The list is drawn again as more records and the weather come in, which can take the button away.
+  await expect(async () => {
+    if (!(await job(page, name).isVisible())) await more.click({ timeout: 1000 });
+    await expect(job(page, name)).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await job(page, name).click();
   await expect(job(page, name)).toHaveCount(0);
 }
