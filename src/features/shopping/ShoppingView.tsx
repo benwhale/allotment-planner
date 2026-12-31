@@ -1,5 +1,5 @@
 import { Copy, ShoppingBasket } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { saved } from '@/app/shell';
 import {
@@ -8,6 +8,7 @@ import {
   canesWords,
   isBought,
   neededWords,
+  shoppingList,
   shoppingText,
 } from '@/domain/shopping';
 import { Button } from '@/ui/Button';
@@ -32,14 +33,15 @@ export function ShoppingView() {
   return shopping ? <Loaded shopping={shopping} /> : <Loading />;
 }
 
-function Loaded({ shopping: { lines, taskStates, today } }: { shopping: Shopping }) {
+function Loaded({ shopping: { records, outlook } }: { shopping: Shopping }) {
   const navigate = useNavigate();
+  const { taskStates } = records;
+  const { today } = outlook;
   // What was there already stands at the end. What is ticked now stays where it is until the page is
   // left, as on paper, so that nothing moves under a thumb that is about to tick the next one.
-  const [before] = useState(
-    () => new Set(lines.filter((line) => isBought(line, taskStates)).map(({ keys }) => keys[0])),
-  );
-  const isHad = (line: BuyLine) => before.has(line.keys[0]) && isBought(line, taskStates);
+  const [before] = useState(taskStates);
+  const lines = useMemo(() => shoppingList(records, outlook, before), [records, outlook, before]);
+  const isHad = (line: BuyLine) => isBought(line, before) && isBought(line, taskStates);
   const open = lines.filter((line) => !isHad(line));
   const toBuy = lines.filter((line) => !isBought(line, taskStates));
   const kinds = [...new Set(open.map(({ kind }) => kind))];

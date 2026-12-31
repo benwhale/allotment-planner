@@ -56,8 +56,16 @@ type Outlook = Pick<PlotOutlook, 'library' | 'today' | 'frost'>;
 /** Things are bought for the year ahead, as seed is. */
 const AHEAD_DAYS = 365;
 
-/** Everything the plan needs in the next twelve months, what is needed first at the top. */
-export function shoppingList(records: ShoppingRecords, outlook: Outlook): BuyLine[] {
+/**
+ * Everything the plan needs in the next twelve months, what is needed first at the top. What was
+ * bought `before` has lines of its own. A page gives the ticks that were there when it was opened, so
+ * that its lines stay the same while it is being ticked off.
+ */
+export function shoppingList(
+  records: ShoppingRecords,
+  outlook: Outlook,
+  before: ShoppingRecords['taskStates'] = records.taskStates,
+): BuyLine[] {
   const { today } = outlook;
   const decided = latestDecisions(records.taskStates);
   const isSettled = (key: string) => ['done', 'dismissed'].includes(decided.get(key)?.state ?? '');
@@ -65,7 +73,7 @@ export function shoppingList(records: ShoppingRecords, outlook: Outlook): BuyLin
     const status = statusOf(planting, today, ctx.crop, ctx.variety);
     return planting.bedId !== null && status !== 'failed' && status !== 'cleared';
   });
-  const at: At = { records, outlook, placed, decided, isSettled };
+  const at: At = { records, outlook, placed, decided, before: latestDecisions(before), isSettled };
   return [
     ...compostLines(at),
     ...coverLines(at),
@@ -85,6 +93,8 @@ interface At {
   /** What is in a bed, or is to go into one. */
   placed: readonly Placed[];
   decided: ReadonlyMap<string, TaskState>;
+  /** The same, as it was when the list was opened. */
+  before: ReadonlyMap<string, TaskState>;
   /** Whether a job has been done or turned down, so that nothing has to be bought for it. */
   isSettled: (key: string) => boolean;
 }
@@ -121,7 +131,7 @@ function grouped<T>(all: readonly T[], keyOf: (one: T) => string): [T, ...T[]][]
 // ── Compost and manure ───────────────────────────────────────────────────────
 
 /** A line for what can go on in the same month, because it comes in one delivery. */
-function compostLines({ records, outlook: { library, today }, decided, isSettled }: At): BuyLine[] {
+function compostLines({ records, outlook: { library, today }, before, isSettled }: At): BuyLine[] {
   const { beds, plantings, amendments } = records;
   const on = { beds, plantings, amendments, crops: library.crop };
   const jobs = conditionTasks(on, today).filter((task) => spreads(task) && !isSettled(task.key));
@@ -129,7 +139,7 @@ function compostLines({ records, outlook: { library, today }, decided, isSettled
   // One whose amount nobody can tell has a line of its own, or it would hide the amount of the rest.
   const isKnown = (task: Task) => litresFor(task, on, today) !== null;
   // What has been bought does not count towards what is still to buy.
-  const isHad = ({ key }: Task) => decided.get(buyKey(key))?.state === 'done';
+  const isHad = ({ key }: Task) => before.get(buyKey(key))?.state === 'done';
   const batch = (t: Task) => `${spreads(t)} ${month(t)} ${isKnown(t)} ${isHad(t)}`;
   return grouped(jobs, batch).map((tasks) => {
     const [first, ...others] = tasks;

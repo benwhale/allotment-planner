@@ -110,6 +110,15 @@ describe('compost that was bought in part', () => {
       ['Compost for Bed 2', false],
     ]);
     expect(lines[1]?.detail).toBe('About 90 litres, or 2 bags of 50.');
+
+    // Ticking the other one as well does not make one line of the two while the page is open.
+    const both = [...taskStates, state('buy:condition:top-up:2:2026')];
+    const after = shoppingList(
+      given({ beds, taskStates: both }),
+      { ...outlook, today: '2027-02-02' },
+      taskStates,
+    );
+    expect(after.map(({ keys }) => keys)).toEqual(lines.map(({ keys }) => keys));
   });
 });
 
