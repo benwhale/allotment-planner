@@ -78,6 +78,22 @@ describe('the earlier places of a bed', () => {
     expect(await db.plantings.get(id)).not.toHaveProperty('needsConfirm');
   });
 
+  it.each(['changed', 'undone'])('trims a crop whose clearing is %s after all', async (how) => {
+    const { crop, move, repo, db } = await oldBed();
+    const id = await crop(box(0, 0, 300, 120));
+    const actual = { clear: '2027-04-15' };
+    const { historyId } = await repo.update('plantings', id, { actual }, 'Clear');
+    await move(box(250, 100, 150, 120));
+    expect((await db.plantings.get(id))?.region).toEqual(box(-150, 0, 300, 120));
+    if (how === 'undone' && historyId) {
+      expect(await repo.undo({ historyId })).toMatchObject({ ok: true });
+    } else await repo.update('plantings', id, { actual: { clear: '2027-05-20' } });
+    expect(await db.plantings.get(id)).toMatchObject({
+      region: box(0, 0, 150, 120),
+      needsConfirm: true,
+    });
+  });
+
   it('still trims a crop that is there', async () => {
     const { crop, move, db } = await oldBed();
     const id = await crop(box(0, 0, 300, 120));

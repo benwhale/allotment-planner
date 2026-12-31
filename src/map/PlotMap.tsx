@@ -110,6 +110,11 @@ export function PlotMap({
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
   const date = useFollowing(store((s) => s.date) ?? today, mode === 'date');
+  // Who looks at another day sees the beds as they lay then. Sketching a season is on another day too,
+  // but is work on the beds as they are, and so is giving a crop its ground.
+  const toolId = store((s) => s.toolId);
+  const isThen =
+    mode === 'date' && !tools.some((tool) => tool.id === toolId && tool.mode !== 'date');
   const hasGrid = store((s) => s.hasGrid) || mode === 'edit';
   const hasNames = store((s) => s.hasNames);
   const turn = store((s) => s.turn);
@@ -151,8 +156,7 @@ export function PlotMap({
     ),
     orderedSources.every((s) => told[s.id]?.date === toldOf),
   );
-  // The beds as they lay on that day.
-  const storedThen = layoutOn(stored, shown.date);
+  const storedThen = isThen ? layoutOn(stored, shown.date) : stored;
   const layout = useMemo(() => withDrafts(storedThen, drafts), [storedThen, drafts]);
   const activeLayers = useMemo(
     () => layers.filter((l) => l.kind === 'always' || l.id === layerId).sort(byOrder),
@@ -462,7 +466,7 @@ export function PlotMap({
         <SourceHost
           key={source.id}
           source={source}
-          layout={layoutOn(stored, date)}
+          layout={isThen ? layoutOn(stored, date) : stored}
           date={date}
           onReport={reportLooks}
         />

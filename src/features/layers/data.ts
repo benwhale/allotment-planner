@@ -77,5 +77,6 @@ export function useDrawnDate(): ISODate {
 /** The plot with its beds as they lay on that day. */
 export function useDrawnLayout(): Layout | null | undefined {
   const [layout, date] = [useLayout(), useDrawnDate()];
-  return layout && layoutOn(layout, date);
+  const isThen = useMapStore((s) => s.mode === 'date');
+  return layout && isThen ? layoutOn(layout, date) : layout;
 }

@@ -445,6 +445,13 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       }
     };
 
+    /** A crop that was not cleared before its bed changed after all is on the bed as it is now. */
+    const refitReturned = async (crop: Planting, previous: Planting) => {
+      const bed = crop.bedId ? await db.beds.get(crop.bedId) : undefined;
+      if (!bed || !wasOverBefore(previous, bed) || wasOverBefore(crop, bed)) return;
+      await refitRestored(crop);
+    };
+
     /** A planting that undo brings back may find its bed smaller than it was. */
     const refitRestored = async (planting: Planting, isForBed = false) => {
       const bed = planting.bedId ? await db.beds.get(planting.bedId) : undefined;
@@ -508,6 +515,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       refitPlantings,
       refitRestored,
       refitEarlier,
+      refitReturned,
       withEarlier,
       refreshLastHarvest,
       remeasureHistory,
@@ -588,6 +596,7 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
           if (table === 'plantings') {
             const [crop, old] = [row, previous] as unknown as [Planting, Planting];
             if (!sameGround(crop, old)) await work.keepBedsOf(old, crop);
+            await work.refitReturned(crop, old);
           }
           if (table === 'amendments') {
             const [line, old] = [row, previous] as unknown as [Amendment, Amendment];
@@ -728,6 +737,10 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       }
       // The bed of a crop that gets earlier ground back may have changed meanwhile.
       if (hasNewGround(row) && !placed.has(id)) await work.refitRestored(is as Planting);
+      if (table === 'plantings' && was && is) {
+        const crop = await db.plantings.get(id);
+        if (crop) await work.refitReturned(crop, was as Planting);
+      }
       if (table === 'harvests') {
         await work.refreshLastHarvest(
           (was as Harvest | null) ?? undefined,
