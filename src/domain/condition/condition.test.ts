@@ -10,7 +10,7 @@ import {
 } from '../../test/growing';
 import { addDays } from '../dates';
 import { describeReasons } from '../reasons';
-import type { Amendment, Crop, Planting } from '../types';
+import type { Amendment, Bed, Crop, Planting } from '../types';
 import {
   amendmentRules,
   conditionOf,
@@ -592,6 +592,8 @@ describe('fullLedger', () => {
 });
 
 describe('conditionTasks', () => {
+  // One that is not no-dig, so that the yearly top-up is no part of it. That has tests of its own.
+  const bed = testBed('bed', { name: 'Bed 4', noDig: false });
   const tasks = (
     today: string,
     plantings: Planting[],
@@ -1284,7 +1286,11 @@ describe('conditionTasks', () => {
       testPlanting('Rhubarb bed', 'rhubarb', 2026),
     ];
     const titles = tasks('2026-12-23', now, [], starterBeds()).map((t) => t.title);
-    expect(titles).toEqual([2, 3, 4, 5, 7, 9].map((n) => `Cover Bed ${n} for the winter`));
+    const empty = [2, 3, 4, 5, 7, 9];
+    expect(titles).toEqual(empty.map((n) => `Top up the mulch on Bed ${n}`));
+    const dug = starterBeds().map((b) => ({ ...b, noDig: false }));
+    const covers = tasks('2026-12-23', now, [], dug).map((t) => t.title);
+    expect(covers).toEqual(empty.map((n) => `Cover Bed ${n} for the winter`));
     // In the new year the leeks are still there.
     expect(tasks('2027-01-05', now, [], starterBeds())).toHaveLength(6);
   });
@@ -1299,5 +1305,137 @@ describe('conditionTasks', () => {
     expect(cover('2026-12-23')).not.toBe(cover('2027-12-23'));
     const all = tasks('2026-12-23', potatoes).map((t) => t.key);
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe('the yearly top-up of a no-dig bed', () => {
+  const jobs = (
+    today: string,
+    plantings: Planting[] = [],
+    amendments: Amendment[] = [],
+    over: Partial<Bed> = {},
+  ) =>
+    conditionTasks(
+      { beds: [{ ...bed, ...over }], plantings, amendments, crops: testCrops },
+      today,
+    ).map(({ title, window, action, key, reasons }) => ({
+      ...{ title, ...window, key, why: describeReasons(reasons) },
+      action: action && 'amendment' in action ? action.amendment : undefined,
+    }));
+  const topUps = (...args: Parameters<typeof jobs>) =>
+    jobs(...args).filter(({ key }) => key.startsWith('condition:top-up:'));
+  const strip = (x: number, w: number) => ({ type: 'rect' as const, x, y: 0, w, h: 120 });
+  const beans = (clear: Partial<Planting>, over: Partial<Planting> = {}) =>
+    testPlanting('bed', 'broad-bean', 2027, {
+      actual: { sowDirect: '2026-11-05' },
+      ...clear,
+      ...over,
+    });
+  const until = (day: string) => ({ plan: { clear: { from: day, to: day } } });
+
+  it('comes in winter, and stands in for covering the bed', () => {
+    expect(jobs('2026-12-31')).toEqual([
+      {
+        title: 'Top up the mulch on Bed 4',
+        from: '2026-11-01',
+        to: '2027-03-31',
+        action: 'compost',
+        key: 'condition:top-up:bed:2026',
+        why: 'A no-dig bed gets 2.5 to 5 cm of compost on top each year. At 2.5 cm, a square metre takes 25 litres. Spread it where the ground is clear.',
+      },
+    ]);
+    expect(topUps('2027-03-31')).toHaveLength(1);
+    expect(topUps('2027-04-01')).toEqual([]);
+    expect(topUps('2027-11-01')[0]?.key).toBe('condition:top-up:bed:2027');
+    // There is still time for a green manure before it.
+    expect(jobs('2026-09-10').map((t) => t.title)).toEqual([
+      'Sow a green manure in Bed 4',
+      'Top up the mulch on Bed 4',
+    ]);
+  });
+
+  it('is only for beds that are no-dig, and not for crops that stay', () => {
+    expect(topUps('2026-12-31', [], [], { noDig: false })).toEqual([]);
+    expect(topUps('2026-12-31', [], [], { use: 'perennial' })).toEqual([]);
+    expect(topUps('2026-12-31', [], [], { use: 'perennial', noDig: true })).toEqual([]);
+    expect(topUps('2026-12-31', [], [], { use: 'fallow' })).toHaveLength(1);
+  });
+
+  it('is done once there is compost or manure on the bed', () => {
+    const spread = (...of: Parameters<typeof line>) => topUps('2026-12-31', [], [line(...of)]);
+    expect(spread('manure', '2026-11-01')).toEqual([]);
+    expect(spread('compost', '2026-06-01')).toEqual([]);
+    expect(spread('mulch', '2026-11-01', { mulch: 'compost' })).toEqual([]);
+    expect(spread('mulch', '2026-11-01', { mulch: 'straw' })).toHaveLength(1);
+    expect(spread('compost', '2026-05-31')).toHaveLength(1);
+  });
+
+  it('waits for late winter on sandy soil, which is covered until then', () => {
+    expect(jobs('2026-12-31', [], [], { soil: 'sand' })).toMatchObject([
+      { title: 'Cover Bed 4 for the winter' },
+      { title: 'Top up the mulch on Bed 4', from: '2027-02-01', to: '2027-03-31' },
+    ]);
+  });
+
+  it('waits for what fills the bed, also when that is after the spring', () => {
+    const june = { from: '2027-06-30', to: '2027-07-28' };
+    expect(topUps('2026-12-31', [beans(until('2027-06-30'))])).toMatchObject([june]);
+    // Nobody knows when they will be over, until they are.
+    expect(topUps('2026-12-31', [beans({})])).toEqual([]);
+    const cleared = beans({ actual: { sowDirect: '2026-11-05', clear: '2027-06-30' } });
+    expect(topUps('2027-07-02', [cleared])).toMatchObject([june]);
+    // That is the compost for the winter after as well.
+    const spread = [line('compost', '2027-07-02')];
+    expect(topUps('2027-07-03', [cleared], spread)).toEqual([]);
+    expect(topUps('2027-12-01', [cleared], spread)).toEqual([]);
+    expect(topUps('2028-12-01', [cleared], spread)).toHaveLength(1);
+  });
+
+  it('does not come in summer for what was sown since spring', () => {
+    const peas = testPlanting('bed', 'broad-bean', 2027, {
+      actual: { sowDirect: '2027-04-05' },
+      ...until('2027-07-01'),
+    });
+    expect(topUps('2027-05-01', [peas])).toEqual([]);
+    const over = { ...peas, actual: { sowDirect: '2027-04-05', clear: '2027-07-01' } };
+    expect(topUps('2027-07-02', [over])).toEqual([]);
+  });
+
+  it('goes round what stands in a part of the bed', () => {
+    const winter = { from: '2026-11-01', to: '2027-03-31' };
+    expect(topUps('2026-12-31', [beans({}, { region: strip(0, 100) })])).toMatchObject([winter]);
+    // Clearing a small part in summer does not bring it back.
+    const part = (w: number) =>
+      beans({ actual: { sowDirect: '2026-11-05', clear: '2027-05-05' } }, { region: strip(0, w) });
+    expect(topUps('2027-05-06', [part(30)])).toEqual([]);
+    expect(topUps('2027-05-06', [part(200)])).toMatchObject([{ from: '2027-05-05' }]);
+  });
+
+  it('is over before the next crop fills the bed', () => {
+    const coming = (region?: Planting['region']) =>
+      testPlanting('bed', 'carrot', 2027, {
+        plan: { sowDirect: { from: '2027-03-10', to: '2027-03-20' } },
+        ...(region && { region }),
+      });
+    const [job] = topUps('2026-12-31', [coming()]);
+    expect(job?.to).toBe('2027-03-09');
+    expect(topUps('2026-12-31', [coming(strip(0, 60))])[0]?.to).toBe('2027-03-31');
+  });
+
+  it('is one job with the manure for a hungry crop', () => {
+    const potatoes = testPlanting('bed', 'potato', 2027, {
+      plan: { plantOut: { from: '2027-04-05', to: '2027-04-05' } },
+    });
+    const all = jobs('2026-12-31', [potatoes]);
+    expect(all.map((t) => t.title)).toEqual(['Add manure to Bed 4']);
+    expect(all[0]?.why).toMatch(/It is the yearly top-up of a no-dig bed too/);
+    expect(jobs('2026-12-31', [potatoes], [], { noDig: false })[0]?.why).not.toMatch(/no-dig/);
+  });
+
+  it('waits until a green manure is cut down', () => {
+    const rye = line('green-manure-sown', '2026-09-10', { material: 'Rye' });
+    expect(topUps('2027-03-05', [], [rye])).toEqual([]);
+    const cut = line('green-manure-dug-in', '2027-03-04');
+    expect(topUps('2027-03-05', [], [rye, cut])).toHaveLength(1);
   });
 });

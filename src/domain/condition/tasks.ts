@@ -1,9 +1,9 @@
 /** Seasonal jobs that get each bed's soil ready for what is planned in it. */
 import { addDays, monthOf, onYear, yearOf } from '../dates';
-import type { Vec } from '../geometry';
+import { localBedShape, samplePoints, type Vec } from '../geometry';
 import { formatAbout, formatMonth } from '../reasons/format';
 import { apart } from '../rotation/check';
-import { dueInOn, groundUseOn } from '../rotation/ground';
+import { dueInOn, groundUseOn, wentInOn } from '../rotation/ground';
 import type {
   Amendment,
   Bed,
@@ -45,6 +45,7 @@ import {
   LIME_MANURE_GAP_DAYS,
   MANURE_BEFORE_ROOTS_DAYS,
 } from './rules';
+import { needsTopUp, TOP_UP_CM, topUpLitres } from './top-up';
 
 /** How far ahead a crop has to be planned before its soil jobs appear. */
 const LOOK_AHEAD_DAYS = 365;
@@ -82,10 +83,10 @@ function openWindow(windows: readonly DateWindow[], today: ISODate): DateWindow 
 }
 
 /**
- * Soil jobs for every bed: test or lime, manure or compost, cut down a green manure, and cover
- * ground that would stand empty over winter. None of them asks for digging, because the plot is not
- * dug. A job is listed before its window opens, and goes away once it is logged. Keys stay the same
- * from day to day. Sorted by when each can start.
+ * Soil jobs for every bed: test or lime, manure or compost, cut down a green manure, top up a
+ * no-dig bed, and cover ground that would stand empty over winter. None of them asks for digging,
+ * because the plot is not dug. A job is listed before its window opens, and goes away once it is
+ * logged. Keys stay the same from day to day. Sorted by when each can start.
  */
 export function conditionTasks(ctx: SoilContext<Bed>, today: ISODate): Task[] {
   const { beds, plantings, crops } = ctx;
@@ -101,9 +102,14 @@ export function conditionTasks(ctx: SoilContext<Bed>, today: ISODate): Task[] {
       if (bed.use === 'perennial') return cut;
       const lime = limeJob(job);
       const feed = feedJob(job, lime[0]);
-      // Manure or compost spread by the end of January protects the soil as well.
-      const winter = winterJob(job).filter((w) => !feed.some((f) => f.window.from <= w.window.to));
-      return [...cut, ...lime, ...feed, ...winter];
+      const topUp = topUpJob(job, feed);
+      // Manure or compost spread by the end of January protects the soil as well. There is still
+      // time for a green manure before that.
+      const spread = [...feed, ...topUp];
+      const winter = winterJob(job).filter(
+        (w) => !spread.some((s) => s.window.from <= w.window.to),
+      );
+      return [...cut, ...lime, ...feed, ...topUp, ...winter];
     })
     .sort((a, b) => a.window.from.localeCompare(b.window.from));
 
@@ -382,6 +388,8 @@ function feedJob(job: Job, lime: Task | undefined): Task[] {
       (u) => u.crop.manure === 'avoid-fresh' && u.from < addDays(when.to, MANURE_BEFORE_ROOTS_DAYS),
     );
     const compost = roots !== undefined || isNearLime(job, when, lime);
+    const autumn = yearOf(when.from) - (monthOf(when.from) >= 8 ? 0 : 1);
+    const isTopUp = needsTopUp(bed, amendments, autumn, today);
     return [
       make(
         job,
@@ -399,7 +407,11 @@ function feedJob(job: Job, lime: Task | undefined): Task[] {
                 ? 'Not manure, because of the lime'
                 : 'Garden compost does as well',
           ),
-          ...(isFedByPlant(use.crop) ? [text('A bucketful for each plant is enough')] : []),
+          ...(isTopUp
+            ? [text('It is the yearly top-up of a no-dig bed too, so spread it 2.5 to 5 cm deep')]
+            : isFedByPlant(use.crop)
+              ? [text('A bucketful for each plant is enough')]
+              : []),
         ],
         use,
       ),
@@ -417,6 +429,65 @@ function isNearLime({ ledger, today }: Job, { from, to }: DateWindow, lime?: Tas
     lime.window.from < addDays(to, LIME_MANURE_GAP_DAYS) &&
     from < addDays(lime.window.to, LIME_MANURE_GAP_DAYS)
   );
+}
+
+// ── Top up ───────────────────────────────────────────────────────────────────
+
+/** A bed that was full all winter gets its compost when it is cleared, within so many days. */
+const AFTER_CLEARING_DAYS = 28;
+
+/**
+ * The compost that a no-dig bed gets once a year, between the last picking of autumn and the
+ * clearing of the winter crops in spring. It goes on when most of the ground is clear, so a bed that
+ * is full of broad beans gets it after them. Manure or compost for a hungry crop does as well, so
+ * there is one job and not two.
+ */
+function topUpJob(job: Job, feed: readonly Task[]): Task[] {
+  const { ctx, bed, amendments, today } = job;
+  const autumn = monthOf(today) >= 8 ? yearOf(today) : yearOf(today) - 1;
+  const spring = `${autumn + 1}-03-31`;
+  // While a green manure stands there is nothing to spread it on.
+  if (!needsTopUp(bed, amendments, autumn, today) || job.green) return [];
+
+  // What was in the bed before spring held it up until it was cleared.
+  const cleared = ctx.plantings.flatMap((p) => {
+    const [wentIn, { clear }] = [wentInOn(p), p.actual];
+    const isHere = p.bedId === bed.id && p.deletedAt === null;
+    if (!isHere || !wentIn || wentIn > spring || !clear || clear > today) return [];
+    return [{ region: p.region, from: wentIn, to: clear }];
+  });
+  const ground = samplePoints(localBedShape(bed.shape));
+  const inTheWay = [...cleared, ...job.growing].sort((a, b) =>
+    (a.to ?? '~').localeCompare(b.to ?? '~'),
+  );
+  let from = SANDY.includes(bed.soil) ? `${autumn + 1}-02-01` : `${autumn}-11-01`;
+  while (takesMost(inTheWay, ground)) {
+    const first = inTheWay.shift();
+    // What was sown since spring does without. The next compost comes soon enough after it.
+    if (!first?.to || (first.from && first.from > spring)) return [];
+    from = later(from, first.to);
+  }
+
+  const next = job.coming.find((_, i) => {
+    const sofar = job.coming.slice(0, i + 1).map(({ planting }) => planting);
+    return takesMost([...inTheWay.filter(({ to }) => !to || to > today), ...sofar], ground);
+  });
+  const closes = later(spring, addDays(from, AFTER_CLEARING_DAYS));
+  const to = [`${autumn + 1}-07-31`, ...(next ? [addDays(next.from, -1)] : [])].reduce(
+    sooner,
+    closes,
+  );
+  const window = openWindow([{ from, to }], today);
+  if (!window || feed.some((f) => f.window.from <= to)) return [];
+
+  // One row stands for all the beds that are due, so every word of it has to fit each of them.
+  return [
+    make(job, `top-up:${bed.id}:${autumn}`, `Top up the mulch on ${bed.name}`, window, 'compost', [
+      text('A no-dig bed gets 2.5 to 5 cm of compost on top each year'),
+      text(`At ${TOP_UP_CM} cm, a square metre takes ${topUpLitres(1)} litres`),
+      text('Spread it where the ground is clear'),
+    ]),
+  ];
 }
 
 // ── Winter ───────────────────────────────────────────────────────────────────

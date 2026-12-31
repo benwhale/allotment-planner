@@ -1,7 +1,15 @@
 import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
 import type { FrostSeen } from '../src/domain/types';
 import type { MadeUpDay } from '../src/test/weather';
-import { heading, misfits, serveWeather, setLocation, sheet, sheetAtRest } from './helpers';
+import {
+  heading,
+  misfits,
+  openSection,
+  serveWeather,
+  setLocation,
+  sheet,
+  sheetAtRest,
+} from './helpers';
 import { sharpPictures, snap } from './pictures';
 import { plotFrom } from './things';
 
@@ -317,15 +325,25 @@ test('a job for the month is ticked off or hidden for good, and comes back from 
   await expect(weeds).toBeVisible();
 });
 
-test('covering beds for the winter asks for how many, and with what', async ({ page }) => {
+test('no-dig beds get a top-up in winter, and one that is not is covered', async ({ page }) => {
   await openToday(page, '2026-11-09');
-  await jobBox(page, 'Cover 6 beds for the winter').tap();
-  const dialog = page.getByRole('dialog');
+  await button(page, /^Top up the mulch on 6 beds/).tap();
+  const dialog = page.getByRole('dialog', { name: /^(Top up|Cover)/ });
+  await expect(dialog).toContainText('A no-dig bed gets 2.5 to 5 cm of compost on top each year');
   await dialog.getByRole('button', { name: 'Bed 9' }).tap();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).tap();
+  await expect(said(page, 'Done: top up the mulch on 5 beds')).toBeVisible();
+  await expect(jobBox(page, 'Top up the mulch on Bed 9')).toBeVisible();
+
+  await page.goto('./#/plot');
+  await button(page, /^Bed 9\b/).press('Enter');
+  await openSection(page, 'Bed settings');
+  await page.getByRole('switch', { name: 'No-dig' }).tap();
+  await page.goto('./#/today');
+  await jobBox(page, 'Cover Bed 9 for the winter').tap();
   await dialog.getByText('Straw', { exact: true }).tap();
   await dialog.getByRole('button', { name: 'Done', exact: true }).tap();
-  await expect(said(page, 'Done: cover 5 beds for the winter')).toBeVisible();
-  await expect(jobBox(page, 'Cover Bed 9 for the winter')).toBeVisible();
+  await expect(said(page, 'Done: cover Bed 9 for the winter')).toBeVisible();
 });
 
 test('a harvest is logged in two taps', async ({ page }) => {

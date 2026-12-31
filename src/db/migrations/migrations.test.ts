@@ -1,6 +1,6 @@
 import Dexie from 'dexie';
 import { expect, it, onTestFinished } from 'vitest';
-import { PlantingSchema } from '../../domain/types';
+import { BedSchema, PlantingSchema } from '../../domain/types';
 import { aBed } from '../../test/db';
 import { createDb, databaseName, recordTables } from '../schema';
 import { type Migration, migrations } from '.';
@@ -134,5 +134,25 @@ it('keeps the plantings of a device from before rough dates and causes', async (
   expect(kept).toEqual(row);
   const now = { ...kept, about: { clear: '2026-07-14' }, failedWhy: { cause: 'disease' } };
   expect(PlantingSchema.parse(now)).toEqual(now);
+  db.close();
+});
+
+it('keeps the beds of a device from before no-dig was said', async () => {
+  const name = 'migrations-no-dig';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 14),
+  );
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  const row = { ...aBed('plot'), ...meta };
+  await old.table('beds').put(row);
+  old.close();
+
+  const db = createDb(name);
+  const kept = await db.beds.get('a');
+  expect(kept).toEqual(row);
+  const now = { ...kept, noDig: false };
+  expect(BedSchema.parse(now)).toEqual(now);
   db.close();
 });

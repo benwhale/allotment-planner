@@ -87,7 +87,7 @@ afterEach(async () => {
 
 describe('something added', () => {
   it('stands where the user is looking, clear of the rest, chosen and named', async () => {
-    await add(await kind('Bed'));
+    await add(await kind('Ground-level bed'));
     const { record, name, shape } = await chosen();
     expect(name).toBe('Bed 2');
     expect(record).toMatchObject({ z: 5, use: 'annual', soil: 'loam' });
@@ -117,7 +117,7 @@ describe('something added', () => {
 
   it('is on the plot, also when the map shows what is beside it', async () => {
     useMapStore.setState({ centre: () => ({ x: -500, y: 5000 }) });
-    await add(await kind('Bed'));
+    await add(await kind('Ground-level bed'));
     expect((await chosen()).shape).toEqual(rect(0, 680, 300, 120));
   });
 
@@ -133,7 +133,7 @@ describe('something added', () => {
 
   it('counts what the buttons did just before', async () => {
     adjust(await thing(targets.bed), 'move', (now) => translate(now, 0, 200));
-    await add(await kind('Bed'));
+    await add(await kind('Ground-level bed'));
     expect((await chosen()).shape).toEqual(rect(550, 340, 300, 120));
     expect(await steps()).toEqual(['Move Bed 1', 'Add Bed 2']);
   });

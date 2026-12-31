@@ -172,26 +172,30 @@ export function usualBed(beds: readonly Bed[]): (Bed & { shape: Rect }) | undefi
 /** Everything that can be added, in the order in which a plot is usually drawn. */
 export function kindsFor({ plot, beds }: MapLayout): KindGroup[] {
   const usual = usualBed(beds);
-  /** Made like the usual one, but empty and open. */
-  const fields: Omit<New<Bed>, Placed> = {
-    use: 'annual',
-    soil: usual?.soil ?? plot.defaults.soil,
-    soilDepthCm: usual?.soilDepthCm ?? null,
-    raised: usual?.raised ?? false,
-    ...(usual?.edging && { edging: usual.edging }),
-    cover: 'open',
-    mulch: 'none',
-    exposure: usual?.exposure ?? 'normal',
-    slope: usual?.slope ?? false,
+  /** Like the usual one of its sort, but empty and open. What it is filled with goes by the sort. */
+  const bed = (label: string, raised: boolean, ownShape?: Shape): Kind => {
+    const like = usualBed(beds.filter((one) => one.raised === raised));
+    const { w, h, rotationDeg } = (like ?? usual)?.shape ?? rect(300, 120);
+    return {
+      kind: 'bed',
+      label,
+      name: 'Bed 1',
+      shape: ownShape ?? { ...rect(w, h), ...(rotationDeg && { rotationDeg }) },
+      fields: {
+        use: 'annual',
+        soil: like?.soil ?? plot.defaults.soil,
+        soilDepthCm: like?.soilDepthCm ?? null,
+        raised,
+        // Ground level is without sides, and raised is with them, whatever the usual one has.
+        ...(raised && like?.edging && like.edging !== 'none' && { edging: like.edging }),
+        cover: 'open',
+        mulch: 'none',
+        exposure: usual?.exposure ?? 'normal',
+        slope: usual?.slope ?? false,
+      },
+    };
   };
-  const bed = (label: string, shape: Shape): Kind => ({
-    kind: 'bed',
-    label,
-    name: 'Bed 1',
-    shape,
-    fields,
-  });
-  const { w, h, rotationDeg } = usual?.shape ?? rect(300, 120);
+  const isUsuallyRaised = beds.filter(({ raised }) => raised).length > beds.length / 2;
   const sort = (id: Sort): Kind => {
     const { word, isRound: _, ...rest } = sorts[id];
     return { ...rest, label: word, name: word };
@@ -200,10 +204,11 @@ export function kindsFor({ plot, beds }: MapLayout): KindGroup[] {
     {
       title: 'Beds',
       kinds: [
-        bed('Bed', { ...rect(w, h), ...(rotationDeg && { rotationDeg }) }),
-        bed('L-shaped bed', ell),
-        bed('Round bed', round(150)),
-        bed('Odd-shaped bed', odd),
+        bed('Ground-level bed', false),
+        bed('Raised bed', true),
+        bed('L-shaped bed', isUsuallyRaised, ell),
+        bed('Round bed', isUsuallyRaised, round(150)),
+        bed('Odd-shaped bed', isUsuallyRaised, odd),
       ],
     },
     {

@@ -1,6 +1,7 @@
 import type { SheetProps } from '@/app/extensions';
 import { soils } from '@/data/tables/soil';
 import { type RecordPatch, repo, useRow, useRows, useSetting } from '@/db';
+import { isNoDig } from '@/domain/beds';
 import { type KeptFor, keptFor } from '@/domain/grow-list/beds';
 import type { Bed } from '@/domain/types';
 import { Loading } from '@/ui/EmptyState';
@@ -75,7 +76,22 @@ export function BedSettings({ target }: SheetProps) {
         ]}
         onChange={(depth) => save({ soilDepthCm: depth === 'open' ? null : Number(depth) })}
       />
-      <SwitchRow label="Raised bed" checked={bed.raised} onChange={(raised) => save({ raised })} />
+      <SwitchRow
+        label="Raised bed"
+        detail="The map shows it standing above the ground."
+        checked={bed.raised}
+        onChange={(raised) => save({ raised })}
+      />
+      <SwitchRow
+        label="No-dig"
+        detail={
+          bed.use === 'perennial'
+            ? 'Crops that stay have mulching among their own jobs.'
+            : 'Today asks for a top-up of compost once a year.'
+        }
+        checked={isNoDig(bed)}
+        onChange={(noDig) => save({ noDig })}
+      />
       <SelectField
         label="Cover"
         value={bed.cover}
