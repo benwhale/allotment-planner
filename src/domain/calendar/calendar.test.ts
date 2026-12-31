@@ -125,13 +125,13 @@ describe('visitsAhead', () => {
     const given = input(plotTasks(plot, outlook({ today })), { customTasks: [row] });
     const days = daysFor(given);
     expect(days).toHaveLength(12);
-    expect(days[0]).toEqual(['2027-01-16', 'custom:c:2027-01-10']);
-    expect(days[1]).toEqual(['2027-02-13', 'custom:c:2027-02-10']);
+    expect(days[0]).toEqual(['2027-01-09', 'custom:c:2027-01-10']);
+    expect(days[1]).toEqual(['2027-02-06', 'custom:c:2027-02-10']);
     expect(days.every(([day = '']) => day < addDays(today, 366))).toBe(true);
   });
 
   it('has the sowing and the planting of a crop, each in its time', () => {
-    const plot = records({ plantings: [aRow(aPlanting(leek, { id: 'leek', bedId: '1' }))] });
+    const plot = records({ plantings: [aRow(aPlanting(leek, { bedId: '1' }))] });
     const visits = visitsAhead(
       input(plotTasks(plot, outlook({ today })), { names: namesOf(plot) }),
       { ...saturday, jobs: 'growing' },
