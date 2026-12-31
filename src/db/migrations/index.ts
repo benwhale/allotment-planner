@@ -11,6 +11,7 @@ import { treesInTheJournal } from './010-trees-in-the-journal';
 import { plantNumbers } from './011-plant-numbers';
 import { sync } from './012-sync';
 import { honestRecords } from './013-honest-records';
+import { noDigBeds } from './014-no-dig-beds';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -43,4 +44,5 @@ export const migrations: readonly Migration[] = [
   plantNumbers,
   sync,
   honestRecords,
+  noDigBeds,
 ];

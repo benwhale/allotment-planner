@@ -150,6 +150,7 @@ type Shape =
 interface Bed extends SyncMeta {
   plotId: string; name: string; shape: Shape; z: number;
   use: 'annual' | 'perennial' | 'nursery' | 'fallow';
+  noDig?: boolean;                    // compost goes on top each year; absent = yes for 'annual', no for the rest
   soil: SoilType;                     // 'sand' | 'sandy-loam' | 'loam' | 'clay-loam' | 'clay' | 'silt' | 'compost-mix'
   soilDepthCm: number | null;         // null = open ground
   raised: boolean; edging?: 'timber' | 'none' | 'brick';

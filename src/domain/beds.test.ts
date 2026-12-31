@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { edgingOf } from './beds';
+import { describe, expect, it } from 'vitest';
+import { edgingOf, isNoDig } from './beds';
 
 it('takes a raised bed to have boards and one at ground level none, unless it is said', () => {
   expect(edgingOf({ raised: true })).toBe('timber');
@@ -7,4 +7,18 @@ it('takes a raised bed to have boards and one at ground level none, unless it is
   expect(edgingOf({ raised: true, edging: 'none' })).toBe('none');
   expect(edgingOf({ raised: true, edging: 'brick' })).toBe('brick');
   expect(edgingOf({ raised: false, edging: 'timber' })).toBe('timber');
+});
+
+describe('no-dig', () => {
+  it('is what the owner says', () => {
+    expect(isNoDig({ use: 'annual', noDig: false })).toBe(false);
+    expect(isNoDig({ use: 'perennial', noDig: true })).toBe(true);
+  });
+
+  it('is usual for vegetables only, where nobody has said', () => {
+    expect(isNoDig({ use: 'annual' })).toBe(true);
+    for (const use of ['perennial', 'nursery', 'fallow'] as const) {
+      expect(isNoDig({ use }), use).toBe(false);
+    }
+  });
 });
