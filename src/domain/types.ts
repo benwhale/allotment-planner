@@ -784,6 +784,7 @@ export const SeedPacketSchema = stored({
   unit: z.enum(['seeds', 'g', 'sets', 'tubers', 'cloves', 'plants']).optional(),
   testedOn: ISODateSchema.optional(), // passed a germination test on this day
   finishedOn: ISODateSchema.optional(), // used up
+  photoIds: z.array(Id).optional(), // the front and the back of it, say
   notes: z.string().optional(),
 }).refine((p) => p.count === undefined || p.unit !== undefined, {
   error: 'Say what is counted',
