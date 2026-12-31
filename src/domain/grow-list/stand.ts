@@ -1,7 +1,8 @@
 /** How a crop would stand in a bed: when each of its sowings goes in, and the ground they share. */
 import { daysBetween } from '../dates';
-import { asPlanned, type CropChoice, firstStage, successionPlan } from '../schedule';
-import type { Crop, CropMethod, FrostDates, ISODate } from '../types';
+import { asPlanned, type CropChoice, firstStage, midpoint, successionPlan } from '../schedule';
+import type { Crop, CropMethod, DateWindow, FrostDates, ISODate } from '../types';
+import type { Warmth } from '../weather/warmth';
 import { type Dates, isTooLate } from './index';
 import {
   type Chance,
@@ -17,6 +18,7 @@ import {
 
 /** How often a crop is sown, and how many times in all. */
 export interface Repeat {
+  /** Days between the pickings. Where warmth is not known, the sowings are as far apart. */
   everyDays: number;
   times: number;
 }
@@ -30,12 +32,21 @@ export function usualRepeat({ succession }: Pick<Crop, 'succession'>): Repeat {
 /** Closer together than this, sowings cannot be asked for. */
 export const LEAST_DAYS = 3;
 
-/** How many days there are between repeat sowings. Undefined when there are no two of them. */
-export function daysApart(
-  sowings: readonly Pick<Dates, 'plan'>[],
-  method: CropMethod,
-): number | undefined {
-  const starts = sowings.flatMap(({ plan }) => plan[firstStage(method)]?.from ?? []);
+type Sown = Pick<Dates, 'plan'> & Partial<Dates>;
+
+/** Whether repeat sowings are spaced by warmth, so that it is the pickings that come evenly. */
+export const isSpacedByWarmth = (sowings: readonly Sown[]): boolean =>
+  sowings.slice(1).some(({ pinned }) => pinned?.some(({ stage }) => stage === 'firstHarvest'));
+
+/**
+ * How many days there are between repeat sowings, or between their pickings where they are spaced by
+ * those. Undefined when there are no two of them.
+ */
+export function daysApart(sowings: readonly Sown[], method: CropMethod): number | undefined {
+  const middle = (when: DateWindow | undefined) => (when ? midpoint(when) : []);
+  const starts = isSpacedByWarmth(sowings)
+    ? sowings.flatMap(({ plan }) => middle(plan.firstHarvest))
+    : sowings.flatMap(({ plan }) => plan[firstStage(method)]?.from ?? []);
   const [first = '', last = first] = [starts[0], starts.at(-1)];
   if (starts.length < 2) return undefined;
   return Math.max(LEAST_DAYS, Math.round(daysBetween(first, last) / (starts.length - 1)));
@@ -69,7 +80,9 @@ export function standIn(
   const before = isLate ? [] : kept.map((dates) => keptIn(choice, dates, place));
   const settled = dated ?? before[0];
   const first = settled ? slotFor(choice, settled, place) : firstSlot(choice, place, chance);
-  const all = repeated(first.dated, { choice, frost: place.frost, before, repeat });
+  const { frost, warmth } = place;
+  const apart = daysApart(isLate ? [] : kept, choice.method);
+  const all = repeated(first.dated, { choice, frost, warmth, before, apart, repeat });
   const sowings = all.map((one) => slotFor(choice, one, place));
   const whole = together(first, sowings, place);
   return { whole, sowings, space: chance.spaceOf(whole) };
@@ -94,28 +107,40 @@ export function repeated(
   {
     choice,
     frost,
+    warmth,
     before,
+    apart,
     repeat,
   }: {
     choice: CropChoice;
     frost: FrostDates;
+    warmth?: Warmth | null | undefined;
+    /** Those that have dates already, and how far apart those are. */
     before: readonly Dated[];
+    apart?: number | undefined;
     repeat: Repeat | undefined;
   },
 ): Dated[] {
   const start = first.plan[firstStage(choice.method)]?.from;
   if (!repeat || !start) return [first];
   const { everyDays, times } = repeat;
-  const options = { firstSow: start, intervalDays: everyDays, count: times };
-  const { sowings } = successionPlan(choice, frost, options);
   // Some can have dates already. The first can also have been done, or be tied to the day that the
   // ground comes free.
   const isFixed = first.pinned.length > 0 || Object.keys(first.actual).length > 0;
   // Once they are to be further apart than they were, or closer together, only the first stays.
-  const apart = daysApart(before, choice.method) ?? everyDays;
-  const kept = before.slice(0, apart === everyDays ? times : 1);
+  const kept = before.slice(0, (apart ?? everyDays) === everyDays ? times : 1);
   const known = kept.length > 0 ? kept : isFixed ? [first] : [];
-  return [...known, ...sowings.slice(known.length).map(({ plan }) => planned(plan))];
+  // More of those that are so many days apart go on in the same way.
+  const goesByDays = kept.length > 1 && !isSpacedByWarmth(kept);
+  const { sowings } = successionPlan(choice, frost, {
+    firstSow: start,
+    intervalDays: everyDays,
+    count: times,
+    warmth: goesByDays ? null : warmth,
+    first: first.plan,
+  });
+  const others = sowings.slice(known.length);
+  return [...known, ...others.map(({ plan, pinned }) => planned(plan, pinned))];
 }
 
 function together(first: Slot, sowings: readonly Slot[], { bed }: Place): Slot {

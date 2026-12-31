@@ -9,6 +9,7 @@ import {
   firstStage,
   frostUnderCover,
   groundPeriod,
+  isLikeOutside,
   methodOf,
   midpoint,
   planForGap,
@@ -17,6 +18,7 @@ import {
 } from '../schedule';
 import type { Packet } from '../seeds';
 import type { Bed, Crop, CropMethod, FrostDates, GrowItem, ISODate, Variety } from '../types';
+import type { Warmth } from '../weather/warmth';
 
 /** What stays for years has gone by then. */
 export const FOR_GOOD: ISODate = '9999-12-31';
@@ -83,16 +85,21 @@ const MOST_LOST = 0.4;
 export function timingOf(
   { item, crop, variety }: Wanted,
   cover: Bed['cover'],
-  { frost: open, today }: { frost: FrostDates; today: ISODate },
+  {
+    frost: open,
+    today,
+    warmth: outside,
+  }: { frost: FrostDates; today: ISODate; warmth?: Warmth | null | undefined },
 ): Timing {
   const frost = frostUnderCover(open, cover);
+  const warmth = isLikeOutside(cover) ? outside : null;
   const { seasonYear, succession, start, methodId } = item;
   const outlook = outlookFor({ crop, variety }, item, frost, today);
   const repeat = succession ? usualRepeat(crop) : undefined;
 
   const chance = (method: CropMethod, first: Dated, holdDays = 0) => {
     const choice: CropChoice = { crop, variety, method };
-    const sowings = repeated(first, { choice, frost, before: [], repeat });
+    const sowings = repeated(first, { choice, frost, warmth, before: [], repeat });
     const stays = sowings.map((dated) => {
       const ground = groundPeriod(
         { ...dated, methodId: method.id },
