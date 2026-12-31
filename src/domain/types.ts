@@ -280,6 +280,7 @@ export const BedSchema = stored({
   shape: ShapeSchema,
   z: z.number(),
   use: z.enum(['annual', 'perennial', 'nursery', 'fallow']),
+  noDig: z.boolean().optional(), // absent = as `isNoDig` in domain/beds.ts takes it from the use
   soil: SoilTypeSchema,
   soilDepthCm: PositiveCm.nullable(), // null = open ground
   raised: z.boolean(),

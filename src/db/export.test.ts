@@ -219,6 +219,15 @@ describe('backup', () => {
     expect(problem(backup, migrations.slice(0, 10))).toBe('newer-version');
   });
 
+  it('keeps whether a bed is no-dig, and tells an older app that it is newer', async () => {
+    const { db, repo } = testDb();
+    const { result: plot } = await repo.add('plots', aPlot());
+    await repo.add('beds', { ...aBed(plot.id), noDig: false });
+    const backup = JSON.stringify(await exportBackup(db, 0));
+    expect(readBackup(backup).rows.beds).toMatchObject([{ noDig: false }]);
+    expect(problem(backup, migrations.slice(0, 13))).toBe('newer-version');
+  });
+
   it('brings an older backup up to date with the same steps as the database', async () => {
     const { db } = await usedDb();
     const old = await exportBackup(db, 0);
