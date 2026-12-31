@@ -24,7 +24,7 @@ const ALL = { value: 'all', label: 'All' };
 
 /** Asks how long somebody has. The blocks after it then have only what fits. */
 export function TimeCard() {
-  const { agenda, visit, choose, frost, records, plot } = useDay();
+  const { agenda, visit, choose, frost, records, plot, names } = useDay();
   const round = useRound();
   if (!visit && !hasChoice({ agenda, water: round.all })) return null;
 
@@ -46,7 +46,13 @@ export function TimeCard() {
         {visit && left && (
           <>
             <p>{visitWords(left, visit.minutes)}</p>
-            <Left beds={round.next.map(({ bedId }) => bedId)} />
+            <Left
+              beds={round.next.map((bed) => {
+                const name = names.bed(bed.bedId) ?? 'a bed';
+                // The last one of the round may get only some of its water.
+                return round.stops.some((stop) => stop.bed === bed) ? `the rest of ${name}` : name;
+              })}
+            />
           </>
         )}
       </div>
@@ -65,10 +71,7 @@ function Left({ beds }: { beds: readonly string[] }) {
     <More label={`Show ${plural(count, 'job')} left for another day`}>
       <List label="Left for another day">
         {beds.length > 0 && (
-          <ListRow
-            title={`Water ${nameList(beds.map((id) => names.bed(id) ?? 'a bed'))}`}
-            detail="Other beds need it more."
-          />
+          <ListRow title={`Water ${nameList(beds)}`} detail="What needs it most comes first." />
         )}
         {jobs.map(({ job, why }) => {
           const { where } = jobWords(job, today, names);
