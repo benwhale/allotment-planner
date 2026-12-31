@@ -1,4 +1,5 @@
 /** Plantings in plain sentences. */
+import { daysBetween } from '@/domain/dates';
 import {
   aboutWords,
   dayWords,
@@ -13,6 +14,7 @@ import { formatRange, monthName } from '@/domain/reasons/format';
 import {
   cropCount,
   cropNoun,
+  firstStage,
   harvestWords,
   isPerennial,
   STAGES,
@@ -25,7 +27,13 @@ import { formatLength, type LengthUnit, plural } from '@/ui/format';
 import type { byPhase, Grown } from './grown';
 import type { Follower } from './guests';
 import type { Among, Sharers } from './mix';
-import { type Neighbour, type Proposal, type Sowing, startedStage } from './propose';
+import {
+  isSpacedByWarmth,
+  type Neighbour,
+  type Proposal,
+  type Sowing,
+  startedStage,
+} from './propose';
 import { type StandingTree, treeNoun } from './trees';
 
 export { onWords, type Progress, progressOf } from '@/domain/forecast';
@@ -112,11 +120,28 @@ export function proposalWords(proposal: Proposal, today: ISODate): string {
     const until = (last.harvest ?? last.plan.clear)?.to;
     const season =
       ready && until ? ` ${job} from ${roughly(ready, today)} to ${aboutWords(until, today)}.` : '';
-    return `${amount}, every ${every} from ${from}.${season}`;
+    // Their pickings are that far apart then, and the sowings are not.
+    return isSpacedByWarmth(sowings)
+      ? `${amount} from ${from}, to be ready every ${every}.${season}`
+      : `${amount}, every ${every} from ${from}.${season}`;
   }
 
   const then = ready ? `, and ${job.toLowerCase()} from ${roughly(ready, today)}` : '';
   return `${amount}. ${firstJob(proposal, today)}${then}.`;
+}
+
+/** Why repeat sowings are not evenly spaced, where the warmth of the plot says when they are ready. */
+export function sowingGapWords({
+  wish,
+  sowings,
+}: {
+  wish: Pick<Proposal['wish'], 'method'>;
+  sowings: readonly Pick<Sowing, 'plan'>[];
+}): string {
+  const days = sowings.flatMap(({ plan }) => plan[firstStage(wish.method)]?.from ?? []);
+  const gaps = days.slice(1).map((day, i) => daysBetween(days[i] as ISODate, day));
+  const apart = `Start them ${listOf(gaps.map(String))} ${gaps.at(-1) === 1 ? 'day' : 'days'} apart.`;
+  return `${apart} A crop grows more slowly in the cold, so evenly spaced sowings would not be ready evenly.`;
 }
 
 /** 'Sow indoors from 13 to 27 Feb', or 'Sow indoors now' */

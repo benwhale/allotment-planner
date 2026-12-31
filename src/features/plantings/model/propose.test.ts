@@ -601,8 +601,8 @@ describe('repeat sowings', () => {
     const late = place({ today: '2027-07-01' });
     const p = four({}, late);
     expect(p.sowings.length).toBeLessThan(4);
-    expect(mostTimes(p, frost)).toBe(p.sowings.length);
-    expect(mostTimes(four(), frost)).toBeGreaterThan(4);
+    expect(mostTimes(p, { frost })).toBe(p.sowings.length);
+    expect(mostTimes(four(), { frost })).toBeGreaterThan(4);
   });
 
   it('suggests how often from the crop', () => {

@@ -12,7 +12,14 @@ import {
 } from '../influences';
 import { describeReason, describeReasons, listOf } from '../reasons';
 import { bedHistory, countsAs, rotationCheck, rotationTitle, soilDiseases } from '../rotation';
-import { cropNoun, frostUnderCover, isPerennial, seasonYearOf, withHarvests } from '../schedule';
+import {
+  cropNoun,
+  frostUnderCover,
+  isLikeOutside,
+  isPerennial,
+  seasonYearOf,
+  withHarvests,
+} from '../schedule';
 import { type Standing, standing } from '../sharing';
 import { growTogether } from '../spacing';
 import type {
@@ -28,6 +35,7 @@ import type {
   Variety,
 } from '../types';
 import { foundAlone, foundWith, neighbourFrom, type Room, sharedThere, theNouns } from './room';
+import type { Place } from './slot';
 import { aloneIn, isGoing, sharedIn, type Wanted } from './wanted';
 import type { Now } from './words';
 
@@ -98,6 +106,7 @@ export function bedsFor(
   records: PlotRecords,
   frost: FrostDates,
   today: ISODate,
+  warmth?: Place['warmth'],
 ): BedChoice[] {
   const all = standingIn(records, frost, today);
   const own = all.filter(({ planting: { id } }) => wanted.own?.includes(id));
@@ -106,7 +115,16 @@ export function bedsFor(
     isGoing(row, own) || own.some(({ planting }) => growTogether(planting, row));
   const others = { ...records, plantings: records.plantings.filter((row) => !isOwn(row)) };
   const amendments = fullLedger(rotationContext(others, { frost, today }));
-  const plot = { wanted, records: { ...others, amendments }, all, own, isOwn, frost, today };
+  const plot = {
+    wanted,
+    records: { ...others, amendments },
+    all,
+    own,
+    isOwn,
+    frost,
+    today,
+    warmth,
+  };
   const judgements = records.beds
     .map((bed) => bedFor(bed, plot))
     .sort((a, b) => against(a) - against(b) || byName(a.bed.name, b.bed.name));
@@ -163,6 +181,7 @@ interface Plot extends Now {
   /** The plan that it is by now. */
   own: readonly Standing[];
   isOwn: (row: Planting) => boolean;
+  warmth: Place['warmth'];
 }
 
 /**
@@ -175,7 +194,8 @@ function bedFor(bed: Bed, plot: Plot): Judgement {
   const frost = frostUnderCover(plot.frost, bed.cover);
   const here = all.filter(({ planting }) => planting.bedId === bed.id && !isOwn(planting));
   const neighbours = here.flatMap((one) => neighbourFrom(one, today));
-  const place = { bed, neighbours, frost, today };
+  const warmth = isLikeOutside(bed.cover) ? plot.warmth : null;
+  const place = { bed, neighbours, frost, today, warmth };
   const alone = aloneIn(wanted, place);
   const comesFrom = records.beds.find(({ id }) => id === own[0]?.planting.bedId);
   const shared =

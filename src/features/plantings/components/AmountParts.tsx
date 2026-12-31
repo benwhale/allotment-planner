@@ -8,6 +8,7 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Grown } from '../model/grown';
 import {
   type Amount,
+  isSpacedByWarmth,
   LEAST_DAYS,
   mostTimes,
   type Place,
@@ -16,7 +17,7 @@ import {
 } from '../model/propose';
 import { spaceOf } from '../model/space';
 import type { Own } from '../model/when';
-import { fitWords } from '../model/words';
+import { fitWords, sowingGapWords } from '../model/words';
 import { FormPart } from './FormPart';
 import { SpaceFields } from './SpaceFields';
 
@@ -146,20 +147,21 @@ export function RepeatPart({
   dropped: readonly Grown[];
   onChange: (part: Own) => void;
 }) {
-  const { crop, wish } = proposal;
+  const { crop, sowings, wish } = proposal;
   // Nothing is sown again and again on ground that is shared.
   if (crop.perennial || wish.started || wish.among || wish.around) return null;
   const usual = usualRepeat(crop);
   const { repeat } = wish;
   const { everyDays, times } = repeat ?? usual;
-  const most = mostTimes(proposal, place.frost);
+  const most = mostTimes(proposal, place);
+  const byWarmth = isSpacedByWarmth(sowings);
   const set = (part: Partial<typeof usual>) =>
     onChange({ repeat: { everyDays, times: Math.min(times, most), ...part } });
   return (
     <FormPart title="Again later">
       <SwitchRow
         label="Repeat sowings"
-        detail={`Sow the same again every ${everyDays} days, for a steady supply.`}
+        detail="Sow the same again, for a steady supply."
         checked={repeat !== undefined}
         onChange={(isOn) => onChange({ repeat: isOn ? usual : undefined })}
       />
@@ -175,12 +177,13 @@ export function RepeatPart({
             />
           )}
           <Stepper
-            label="Days between them"
+            label={byWarmth ? 'Days between pickings' : 'Days between them'}
             value={everyDays}
             min={LEAST_DAYS}
             max={90}
             onChange={(n) => onChange({ repeat: { times, everyDays: n } })}
           />
+          {byWarmth && <p>{sowingGapWords(proposal)}</p>}
           {times >= most && most < MANY_TIMES && (
             <p>
               {most === 1

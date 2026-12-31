@@ -24,7 +24,13 @@ import {
   type Space,
   spaceIn,
 } from '@/domain/grow-list/slot';
-import { type Repeat, type Stand, standIn, usualRepeat } from '@/domain/grow-list/stand';
+import {
+  isSpacedByWarmth,
+  type Repeat,
+  type Stand,
+  standIn,
+  usualRepeat,
+} from '@/domain/grow-list/stand';
 import {
   type CropChoice,
   daysFor,
@@ -89,7 +95,7 @@ import { type Among, joined } from './mix';
 
 export { type Amount, asMuchAs, type Spot, usualAmount } from '@/domain/grow-list/plots';
 export type { Follows, Neighbour, Place } from '@/domain/grow-list/slot';
-export { daysApart, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
+export { daysApart, isSpacedByWarmth, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
 
 /** Something that has already been done. */
 export interface Started {
@@ -399,10 +405,18 @@ export const plantsIn = ({ sowings }: Pick<Proposal, 'sowings'>): number =>
   sowings.reduce((sum, { fit }) => sum + fit.count, 0);
 
 /** The most sowings that the season has time for, the first included. */
-export function mostTimes({ crop, variety, wish, sowings }: Proposal, frost: FrostDates): number {
-  const first = sowings[0]?.plan[firstStage(wish.method)]?.from;
+export function mostTimes(
+  { crop, variety, wish, sowings }: Proposal,
+  { frost, warmth }: Pick<Place, 'frost' | 'warmth'>,
+): number {
+  const [begun] = sowings;
+  const first = begun?.plan[firstStage(wish.method)]?.from;
   const { everyDays } = wish.repeat ?? usualRepeat(crop);
-  return first ? mostSowings({ crop, variety, method: wish.method }, frost, first, everyDays) : 1;
+  const choice = { crop, variety, method: wish.method };
+  // Sowings that are so many days apart stay so until somebody changes that.
+  const goesByDays = sowings.length > 1 && !isSpacedByWarmth(sowings);
+  const known = { warmth: goesByDays ? null : warmth, first: begun };
+  return first ? mostSowings(choice, frost, first, everyDays, known) : 1;
 }
 
 // ── When ─────────────────────────────────────────────────────────────────────

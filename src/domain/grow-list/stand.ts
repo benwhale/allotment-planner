@@ -36,7 +36,8 @@ type Sown = Pick<Dates, 'plan'> & Partial<Dates>;
 
 /** Whether repeat sowings are spaced by warmth, so that it is the pickings that come evenly. */
 export const isSpacedByWarmth = (sowings: readonly Sown[]): boolean =>
-  sowings.slice(1).some(({ pinned }) => pinned?.some(({ stage }) => stage === 'firstHarvest'));
+  sowings.length > 1 &&
+  sowings.some(({ pinned }) => pinned?.some(({ stage }) => stage === 'firstHarvest'));
 
 /**
  * How many days there are between repeat sowings, or between their pickings where they are spaced by
@@ -137,10 +138,15 @@ export function repeated(
     intervalDays: everyDays,
     count: times,
     warmth: goesByDays ? null : warmth,
-    first: first.plan,
+    first,
   });
-  const others = sowings.slice(known.length);
-  return [...known, ...others.map(({ plan, pinned }) => planned(plan, pinned))];
+  const others = sowings.slice(known.length).map(({ plan, pinned }) => planned(plan, pinned));
+  const [begun] = sowings;
+  // One that is sown again is picked when the warmth says, as the others are.
+  if (known.length === 1 && others.length > 0 && begun) {
+    return [{ ...first, plan: begun.plan, pinned: begun.pinned }, ...others];
+  }
+  return [...known, ...others];
 }
 
 function together(first: Slot, sowings: readonly Slot[], { bed }: Place): Slot {

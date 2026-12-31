@@ -12,6 +12,7 @@ import { cropFrom, stockIn } from '@/domain/seeds';
 import { usualLayout } from '@/domain/spacing';
 import type { Crop, CropMethod, GrowItem, Planting, SeedPacket, Variety } from '@/domain/types';
 import { usePlotRecords } from '@/services/plan';
+import { useUsualWarmth } from '@/services/weather';
 import { BedChoices } from '@/ui/BedChoices';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
@@ -54,6 +55,7 @@ export function BedChooser({
   const { catalogue, frost, today } = library;
   const navigate = useNavigate();
   const plot = usePlot();
+  const warmth = useUsualWarmth();
   const records = usePlotRecords(catalogue);
   // What the plan or the list says of when and how comes first.
   const way = moving || item?.start || item?.methodId ? undefined : method;
@@ -75,8 +77,9 @@ export function BedChooser({
   }, [catalogue, records, plot?.household, crop, from, variety, item, moving, frost, today]);
   const beds = useMemo(() => {
     if (!records || !wanted) return undefined;
-    return bedsFor(wanted, records, frost, today).filter(({ bed }) => bed.id !== moving?.bedId);
-  }, [records, wanted, moving, frost, today]);
+    const all = bedsFor(wanted, records, frost, today, warmth);
+    return all.filter(({ bed }) => bed.id !== moving?.bedId);
+  }, [records, wanted, moving, frost, today, warmth]);
   const outlook = useMemo(
     () => wanted && outlookFor(wanted, wanted, frost, today),
     [wanted, frost, today],
