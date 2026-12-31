@@ -270,6 +270,7 @@ interface WateringEvent extends SyncMeta {
 }
 interface SoilCheck extends SyncMeta { bedId: string; date: ISODate; state: 'wet' | 'moist' | 'dry' }
 interface RainReading extends SyncMeta { plotId: string; date: ISODate; mm: number }   // user's rain gauge
+interface ColdReading extends SyncMeta { plotId: string; date: ISODate; since: ISODate; minC: number; areaMinC?: number }   // max-min thermometer: the lowest from the day it was last set back (`since`) to the day it was read (`date`), and what the weather service had for those nights
 interface Amendment extends SyncMeta {                    // the bed condition ledger
   bedId: string; date: ISODate; about?: boolean;          // about = the date is only about right
   kind: 'manure' | 'compost' | 'leafmould' | 'lime' | 'fertiliser' | 'mulch' | 'mulch-removed' | 'green-manure-sown'
@@ -326,7 +327,7 @@ interface ClimateStats { key: string; computedAt: number; years: number;
 interface Setting { key: string; value: unknown }
 ```
 
-Dexie tables: `plots, beds, areas, trees, structures, plantings, growItems, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, amendments, harvests, observations, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, editHistory, syncBase, syncClashes`. The last two belong to the device and serve sync (§8): `syncBase` has each record as the devices last had it in common, and `syncClashes` what a merge set aside. There is no outbox table: a record whose version (`rev`, `updatedAt` and `deletedAt`) differs from the one in `syncBase` is one that the others have not seen. Index `plotId`, `bedId`, `date` and `updatedAt` where present. A migration is a file in `src/db/migrations/` with an optional pure `upgradeRow(table, row)`, which upgrades both the device's database and backup files made by older versions.
+Dexie tables: `plots, beds, areas, trees, structures, plantings, growItems, customCrops, customVarieties, seedPackets, wateringEvents, soilChecks, rainReadings, coldReadings, amendments, harvests, observations, problemLogs, notes, photos, taskStates, customTasks, weatherDays, climateStats, settings, editHistory, syncBase, syncClashes`. The last two belong to the device and serve sync (§8): `syncBase` has each record as the devices last had it in common, and `syncClashes` what a merge set aside. There is no outbox table: a record whose version (`rev`, `updatedAt` and `deletedAt`) differs from the one in `syncBase` is one that the others have not seen. Index `plotId`, `bedId`, `date` and `updatedAt` where present. A migration is a file in `src/db/migrations/` with an optional pure `upgradeRow(table, row)`, which upgrades both the device's database and backup files made by older versions.
 
 The database name is `allotment` plus an optional build-time namespace (`VITE_DB_NAMESPACE`) so that PR previews on the same origin never touch real data.
 
@@ -913,7 +914,7 @@ The owner uses the app on a phone and on a PC, and chose on 28 December 2026 to 
 - The same field changed on both goes to the later change, by `updatedAt`. The other goes into `syncClashes`, where the owner can put it back. A deletion that lost is not listed, because the thing can be deleted again. What was changed in a thing just before it was deleted goes with the deletion.
 - Deleted on one and changed on the other: the later one wins. A bed that stays keeps the crops that went with it.
 - A crop is measured from the corner of its bed, so it is measured anew when the other device moved that corner. A crop whose bed is gone is left without one and flagged with `needsConfirm`.
-- There is one `taskStates` row for a `taskKey` and one `rainReadings` row for a day: the later one.
+- There is one `taskStates` row for a `taskKey` and one `rainReadings` and one `coldReadings` row for a day: the later one.
 
 A change that was set aside is listed on the device that did the merge.
 

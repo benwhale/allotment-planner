@@ -1,6 +1,6 @@
 import Dexie from 'dexie';
 import { expect, it, onTestFinished } from 'vitest';
-import { BedSchema, PlantingSchema } from '../../domain/types';
+import { BedSchema, ColdReadingSchema, PlantingSchema } from '../../domain/types';
 import { aBed } from '../../test/db';
 import { createDb, databaseName, recordTables } from '../schema';
 import { type Migration, migrations } from '.';
@@ -154,5 +154,26 @@ it('keeps the beds of a device from before no-dig was said', async () => {
   expect(kept).toEqual(row);
   const now = { ...kept, noDig: false };
   expect(BedSchema.parse(now)).toEqual(now);
+  db.close();
+});
+
+it('adds a table for thermometer readings and leaves the rain gauge alone', async () => {
+  const name = 'migrations-cold';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 15),
+  );
+  const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  const rain = { id: 'a', ...meta, plotId: 'plot', date: '2026-12-01', mm: 4 };
+  await old.rainReadings.put(rain);
+  old.close();
+
+  const db = createDb(name);
+  expect(await db.rainReadings.toArray()).toEqual([rain]);
+  const cold = { ...meta, id: 'b', plotId: 'plot', date: '2026-12-08', since: '2026-12-01' };
+  await db.coldReadings.put({ ...cold, minC: -3.5, areaMinC: -1 });
+  const [kept] = await db.coldReadings.where({ plotId: 'plot' }).toArray();
+  expect(ColdReadingSchema.parse(kept)).toEqual({ ...cold, minC: -3.5, areaMinC: -1 });
   db.close();
 });
