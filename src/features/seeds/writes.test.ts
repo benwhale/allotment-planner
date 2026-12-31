@@ -67,9 +67,13 @@ describe('a packet', () => {
 
     const { cropId, varietyName } = await packet();
     const photos = [{ id: back }, { key: 'new', photo: aPhoto() }];
-    await savePacket('Change', { packet: { cropId, varietyName }, photos }, await packet(), on);
+    const form = { packet: { cropId, varietyName }, photos, hadPhotos: [front, back] };
+    // One that came in while the form was open is not in it, and stays.
+    await addPhotos('Late', await packet(), [aPhoto()], on);
+    const late = (await packet()).photoIds?.[2];
+    await savePacket('Change', form, await packet(), on);
     const kept = (await packet()).photoIds ?? [];
-    expect(kept).toEqual([back, expect.any(String)]);
+    expect(kept).toEqual([back, expect.any(String), late]);
     expect(await shown()).toEqual([...kept].sort());
 
     const step = await removePacket('Remove', await packet(), on);

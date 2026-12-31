@@ -16,18 +16,22 @@ export interface Saved {
 export interface Filled {
   packet: New<SeedPacket>;
   photos?: readonly PhotoDraft[];
+  /** The photos that the form opened with. One that has come since is not one that was taken away. */
+  hadPhotos?: readonly string[];
 }
 
 /** Adds a packet, or changes one. */
 export async function savePacket(
   label: string,
-  { packet, photos = [] }: Filled,
+  { packet, photos = [], hadPhotos = [] }: Filled,
   before?: SeedPacket,
   on: On = { repo },
 ): Promise<Saved> {
   const { result, historyId } = await on.repo.transaction(label, async (tx) => {
-    const photoIds = await savePhotos(tx, photos, before?.photoIds);
-    const fields = { ...packet, photoIds };
+    const now = (before && (await tx.get('seedPackets', before.id))?.photoIds) ?? [];
+    const since = now.filter((id) => !hadPhotos.includes(id));
+    const photoIds = [...((await savePhotos(tx, photos, hadPhotos)) ?? []), ...since];
+    const fields = { ...packet, photoIds: photoIds.length > 0 ? photoIds : undefined };
     return before ? tx.update('seedPackets', before.id, fields) : tx.add('seedPackets', fields);
   });
   return { packetId: result.id, historyId };

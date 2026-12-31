@@ -43,9 +43,8 @@ export function PacketForm({
   const { today, frost } = box;
   const [draft, setDraft] = useState(initial);
   const [varieties] = useState(() => chosenFirst(crop, initial.varietyName));
-  const drafts = usePhotoDrafts(
-    useState<PhotoDraft[]>(() => (before?.photoIds ?? []).map((id) => ({ id }))),
-  );
+  const [hadPhotos] = useState(() => before?.photoIds ?? []);
+  const drafts = usePhotoDrafts(useState<PhotoDraft[]>(() => hadPhotos.map((id) => ({ id }))));
   const change = (part: Partial<Draft>) => setDraft((was) => ({ ...was, ...part }));
   const { varietyName, stock, year, amount } = draft;
   const chosen = varietyNamed(crop, varietyName);
@@ -158,7 +157,7 @@ export function PacketForm({
         />
       </More>
       <div className="flex flex-col gap-3">
-        {actions({ packet, photos: drafts.photos }, !badCount && !drafts.isBusy)}
+        {actions({ packet, photos: drafts.photos, hadPhotos }, !badCount && !drafts.isBusy)}
       </div>
     </>
   );

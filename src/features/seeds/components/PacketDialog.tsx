@@ -42,6 +42,7 @@ export function PacketDialog({
   const start = startOf(kept, frost, today);
 
   const photoIds = packet.photoIds ?? [];
+  // Until a photo is ready, whatever leaves the packet or changes it waits, so that it is not lost.
   const picker = usePhotoPicker((photos) => addPhotos(`${title}: photo added`, packet, photos));
 
   const test = async () => {
@@ -68,21 +69,25 @@ export function PacketDialog({
         <>
           {!isGone && (
             <div className="grid auto-cols-fr grid-flow-col gap-3">
-              <Button onClick={() => navigate(pathToPlant(packet, start))}>
+              <Button disabled={picker.isBusy} onClick={() => navigate(pathToPlant(packet, start))}>
                 {stock === 'seeds' ? 'Sow from this' : 'Plant from this'}
               </Button>
               {!isUsable(kept) && (
-                <Button variant="secondary" onClick={() => void test()}>
+                <Button variant="secondary" disabled={picker.isBusy} onClick={() => void test()}>
                   Still fine
                 </Button>
               )}
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" onClick={() => navigate(pathToEditPacket(packet.id))}>
+            <Button
+              variant="secondary"
+              disabled={picker.isBusy}
+              onClick={() => navigate(pathToEditPacket(packet.id))}
+            >
               Edit
             </Button>
-            <Button variant="secondary" onClick={() => void remove()}>
+            <Button variant="secondary" disabled={picker.isBusy} onClick={() => void remove()}>
               Remove
             </Button>
           </div>
@@ -107,6 +112,7 @@ export function PacketDialog({
             <CountLeft
               label={`How many ${countWord(stock, packet)} are left`}
               count={packet.count}
+              isBusy={picker.isBusy}
               onChange={(count) => void saveCount(title, packet, count)}
               onNone={() => void finish()}
             />
@@ -139,11 +145,13 @@ export function PacketDialog({
 function CountLeft({
   label,
   count,
+  isBusy,
   onChange,
   onNone,
 }: {
   label: string;
   count: number;
+  isBusy: boolean;
   onChange: (count: number) => void;
   onNone: () => void;
 }) {
@@ -152,7 +160,7 @@ function CountLeft({
   return (
     <>
       <Stepper label={label} value={left} min={1} onChange={setLeft} onCommit={onChange} />
-      <Button variant="quiet" className="-ml-4 self-start" onClick={onNone}>
+      <Button variant="quiet" className="-ml-4 self-start" disabled={isBusy} onClick={onNone}>
         None left
       </Button>
     </>
