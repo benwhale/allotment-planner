@@ -13,6 +13,7 @@ import {
   useTransition,
 } from 'react';
 import { useShallow } from 'zustand/shallow';
+import { layoutOn } from '../domain/beds';
 import { centroid, type Vec } from '../domain/geometry';
 import type { ISODate } from '../domain/types';
 import type { LengthUnit } from '../ui/format';
@@ -117,8 +118,6 @@ export function PlotMap({
   const insets = store((s) => s.insets);
   const [zoom, setZoom] = useState(() => store.getState().camera.zoom);
 
-  const layout = useMemo(() => withDrafts(stored, drafts), [stored, drafts]);
-
   // A saved draft goes when the stored layout has its shape. It also goes when that layout changes
   // in another way, because the save is in it by then and something else has happened since.
   const settledIn = useRef(new Map<string, MapLayout>());
@@ -152,6 +151,9 @@ export function PlotMap({
     ),
     orderedSources.every((s) => told[s.id]?.date === toldOf),
   );
+  // The beds as they lay on that day.
+  const storedThen = layoutOn(stored, shown.date);
+  const layout = useMemo(() => withDrafts(storedThen, drafts), [storedThen, drafts]);
   const activeLayers = useMemo(
     () => layers.filter((l) => l.kind === 'always' || l.id === layerId).sort(byOrder),
     [layers, layerId],
@@ -162,8 +164,8 @@ export function PlotMap({
   const crops = chosen ? (chosen.crops ?? 'none') : 'drawn';
   const [buildScene] = useState(createSceneBuilder);
   const bare = useMemo(
-    () => buildScene({ layout, stored, ...shown, crops, hasTextures }),
-    [buildScene, layout, stored, shown, crops, hasTextures],
+    () => buildScene({ layout, stored: storedThen, ...shown, crops, hasTextures }),
+    [buildScene, layout, storedThen, shown, crops, hasTextures],
   );
   const { scene, nodes } = useWhole(
     useMemo(
@@ -460,7 +462,7 @@ export function PlotMap({
         <SourceHost
           key={source.id}
           source={source}
-          layout={stored}
+          layout={layoutOn(stored, date)}
           date={date}
           onReport={reportLooks}
         />

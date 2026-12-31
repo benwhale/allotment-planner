@@ -1,7 +1,8 @@
 /** What the layers read about the beds, joined and kept up to date. Undefined while loading. */
 import { useMemo } from 'react';
 import { useToday } from '@/app/shell';
-import { useCatalogue, useRows } from '@/db';
+import { type Layout, useCatalogue, useLayout, useRows } from '@/db';
+import { layoutOn } from '@/domain/beds';
 import { fullLedger, type LedgerLine } from '@/domain/condition';
 import { yearOf } from '@/domain/dates';
 import type { Bed, FrostDates, ISODate } from '@/domain/types';
@@ -71,4 +72,10 @@ export function useShownDate(): ISODate {
 export function useDrawnDate(): ISODate {
   const today = useToday();
   return useMapStore((s) => s.drawnDate ?? s.date) ?? today;
+}
+
+/** The plot with its beds as they lay on that day. */
+export function useDrawnLayout(): Layout | null | undefined {
+  const [layout, date] = [useLayout(), useDrawnDate()];
+  return layout && layoutOn(layout, date);
 }

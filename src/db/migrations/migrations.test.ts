@@ -4,6 +4,7 @@ import { BedSchema, PlantingSchema } from '../../domain/types';
 import { aBed } from '../../test/db';
 import { createDb, databaseName, recordTables } from '../schema';
 import { type Migration, migrations } from '.';
+import { earlierPlaces } from './015-earlier-places';
 
 it('numbers versions 1, 2, 3 …', () => {
   expect(migrations.map((m) => m.version)).toEqual(migrations.map((_, i) => i + 1));
@@ -153,6 +154,27 @@ it('keeps the beds of a device from before no-dig was said', async () => {
   const kept = await db.beds.get('a');
   expect(kept).toEqual(row);
   const now = { ...kept, noDig: false };
+  expect(BedSchema.parse(now)).toEqual(now);
+  db.close();
+});
+
+it('keeps the beds of a device from before beds had earlier places', async () => {
+  const name = 'migrations-earlier-places';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m !== earlierPlaces),
+  );
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  const row = { ...aBed('plot'), ...meta };
+  await old.table('beds').put(row);
+  old.close();
+
+  const db = createDb(name);
+  const kept = await db.beds.get('a');
+  expect(kept).toEqual(row);
+  const place = { until: '2026-07-01', shape: row.shape, corner: { x: 0, y: 0 } };
+  const now = { ...kept, earlier: [place] };
   expect(BedSchema.parse(now)).toEqual(now);
   db.close();
 });
