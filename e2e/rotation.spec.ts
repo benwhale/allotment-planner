@@ -47,7 +47,13 @@ test('what grew before the app is filled in for all beds in one go', async ({ pa
   await expect(ask.getByRole('radio', { name: '2025' })).toBeChecked();
   await ask.getByRole('searchbox', { name: 'Find a crop' }).fill('garl');
   await ask.getByRole('button', { name: 'Garlic' }).click();
+  // It stays in sight without the search, to be taken back.
+  await ask.getByRole('searchbox', { name: 'Find a crop' }).fill('');
   await expect(ask.getByRole('button', { name: 'Garlic' })).toHaveAttribute('aria-pressed', 'true');
+  await ask.getByRole('radio', { name: '2025' }).press('ArrowRight');
+  await expect(ask.getByRole('radio', { name: '2024' })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(ask.getByRole('radio', { name: '2025' })).toBeChecked();
   await ask.getByRole('button', { name: 'Next: 2024' }).click();
   await expect(ask.getByRole('radio', { name: '2024' })).toBeChecked();
   // What was tapped once is at hand from then on.
@@ -62,4 +68,19 @@ test('what grew before the app is filled in for all beds in one go', async ({ pa
   await expect(bed).toContainText('2024: garlic');
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(beds.filter({ hasText: 'Bed 8' })).toContainText('2024: Alliums, garlic');
+});
+
+test('a crop that stands over winter is in the same season in the list and its dialog', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime('2026-12-26T10:00:00');
+  await page.goto('./#/plan/before');
+  const beds = page.getByRole('list', { name: 'Beds', exact: true }).getByRole('button');
+  const bed = beds.filter({ hasText: 'Bed 6' });
+  await expect(bed).toContainText('2026: purple sprouting broccoli');
+  await bed.click();
+  const ask = page.getByRole('dialog', { name: 'What grew in Bed 6?' });
+  await ask.getByRole('radio', { name: '2026' }).click();
+  await expect(ask.getByText('Already written down for 2026: purple sprouting')).toBeVisible();
+  await expect(ask.getByRole('button', { name: 'Purple sprouting broccoli' })).toHaveCount(0);
 });

@@ -85,7 +85,12 @@ export function RotationSection({ target }: SheetProps) {
       <Button variant="secondary" block onClick={() => setAdding(true)}>
         Add what grew here before
       </Button>
-      <BeforeDialog bed={bed} ctx={ctx} open={isAdding} onClose={() => setAdding(false)} />
+      <BeforeDialog
+        bed={bed}
+        rotation={rotation}
+        open={isAdding}
+        onClose={() => setAdding(false)}
+      />
     </div>
   );
 }

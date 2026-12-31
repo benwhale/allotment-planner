@@ -20,6 +20,10 @@ export interface Blank {
   year: number;
 }
 
+/** What is written down for a season. */
+export const cropsIn = (rows: BedRotation['rows'], year: number): HistoryCrop[] =>
+  rows.find((row) => row.year === year)?.groups.flatMap(({ crops }) => crops) ?? [];
+
 export function pastOf({
   beds,
   trees,
@@ -38,9 +42,7 @@ export function pastOf({
     const rotation = rotations.get(bed.id);
     if (!rotation || (kept !== 'any' && kept !== 'rest')) return [];
     const { ctx, rows } = rotation;
-    const cropsIn = (year: number) =>
-      rows.find((row) => row.year === year)?.groups.flatMap(({ crops }) => crops) ?? [];
-    return { bed, ctx, seasons: years.map((year) => ({ year, crops: cropsIn(year) })) };
+    return { bed, ctx, seasons: years.map((year) => ({ year, crops: cropsIn(rows, year) })) };
   });
 }
 

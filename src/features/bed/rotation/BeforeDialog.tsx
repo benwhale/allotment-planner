@@ -1,21 +1,22 @@
 import { useState } from 'react';
 import { useToday } from '@/app/shell';
-import type { RotationContext } from '@/domain/rotation';
 import type { Bed } from '@/domain/types';
+import type { BedRotation } from '@/services/rotation';
 import { Dialog } from '@/ui/Dialog';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { cropsIn } from './all-beds';
 import { PastCrops } from './PastCrops';
 import { pastSeasons } from './remembered';
 
 /** Fills in the years before the app for one bed. */
 export function BeforeDialog({
   bed,
-  ctx,
+  rotation,
   open,
   onClose,
 }: {
   bed: Bed;
-  ctx: RotationContext;
+  rotation: Pick<BedRotation, 'ctx' | 'rows'>;
   open: boolean;
   onClose: () => void;
 }) {
@@ -30,7 +31,13 @@ export function BeforeDialog({
           options={seasons.map((year) => ({ value: String(year), label: String(year) }))}
           onChange={(year) => setSeason(Number(year))}
         />
-        <PastCrops key={season} bed={bed} season={season} ctx={ctx} />
+        <PastCrops
+          key={season}
+          bed={bed}
+          season={season}
+          grew={cropsIn(rotation.rows, season)}
+          ctx={rotation.ctx}
+        />
       </div>
     </Dialog>
   );

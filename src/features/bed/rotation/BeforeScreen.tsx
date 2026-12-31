@@ -90,19 +90,22 @@ function Ask({
   // It keeps what it was about while it goes away.
   const [last, setLast] = useState(asked);
   if (asked && asked !== last) setLast(asked);
+  const [turns, setTurns] = useState(0);
   const content = useRef<HTMLDivElement>(null);
   const about = past.find(({ bed }) => bed.id === last?.bedId);
 
-  // The next question starts at its top, and a screen reader hears whose it is.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when another season is asked about
+  // The next question starts at its top, and a screen reader hears whose it is. A choice of the year
+  // keeps the focus, for the arrow keys.
   useEffect(() => {
+    if (turns === 0) return;
     const dialog = content.current?.closest<HTMLElement>('[role=dialog]');
     dialog?.scrollTo({ top: 0 });
     dialog?.focus({ preventScroll: true });
-  }, [last?.bedId, last?.year]);
+  }, [turns]);
 
   if (!last || !about) return null;
   const { bed, ctx, seasons } = about;
+  const grew = seasons.find(({ year }) => year === last.year)?.crops ?? [];
   const next = blankAfter(past, last);
   const nextBed = past.find((one) => one.bed.id === next?.bedId)?.bed;
   return (
@@ -112,7 +115,12 @@ function Ask({
       title={`What grew in ${bed.name}?`}
       actions={
         next && (
-          <Button onClick={() => onAsk(next)}>
+          <Button
+            onClick={() => {
+              onAsk(next);
+              setTurns(turns + 1);
+            }}
+          >
             {nextBed && nextBed.id !== bed.id
               ? `Next: ${nextBed.name}, ${next.year}`
               : `Next: ${next.year}`}
@@ -127,7 +135,13 @@ function Ask({
           options={seasons.map(({ year }) => ({ value: String(year), label: String(year) }))}
           onChange={(year) => onAsk({ bedId: bed.id, year: Number(year) })}
         />
-        <PastCrops key={`${bed.id} ${last.year}`} bed={bed} season={last.year} ctx={ctx} />
+        <PastCrops
+          key={`${bed.id} ${last.year}`}
+          bed={bed}
+          season={last.year}
+          grew={grew}
+          ctx={ctx}
+        />
       </div>
     </Dialog>
   );

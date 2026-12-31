@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { searchCrops } from '@/data/crops';
 import { repo, useCatalogue, useRows } from '@/db';
-import { nounList, type RotationContext, rotationGroups } from '@/domain/rotation';
+import { type HistoryCrop, type RotationContext, rotationGroups } from '@/domain/rotation';
 import type { Bed, Crop } from '@/domain/types';
 import { Chip } from '@/ui/Chip';
+import { cn } from '@/ui/cn';
 import { SearchField } from '@/ui/Fields';
 import { More } from '@/ui/More';
-import { cropsByGroup, isRemembered, rememberedCrop } from './remembered';
+import { cropWords } from './crop-words';
+import { cropsByGroup, rememberedCrop, toldApart } from './remembered';
 
 /**
  * What grew in a bed in one past season: a tap for each crop, another to take it back. Give it a key
@@ -15,10 +17,13 @@ import { cropsByGroup, isRemembered, rememberedCrop } from './remembered';
 export function PastCrops({
   bed,
   season,
+  grew,
   ctx,
 }: {
   bed: Bed;
   season: number;
+  /** What the bed's history has for the season, which need not be the year of the harvest. */
+  grew: readonly HistoryCrop[];
   ctx: RotationContext;
 }) {
   const plantings = useRows('plantings');
@@ -29,6 +34,7 @@ export function PastCrops({
       <Choice
         bed={bed}
         season={season}
+        grew={grew}
         ctx={ctx}
         grown={new Set([...plantings, ...wishes].map(({ cropId }) => cropId))}
       />
@@ -39,28 +45,29 @@ export function PastCrops({
 function Choice({
   bed,
   season,
+  grew,
   ctx,
   grown,
 }: {
   bed: Bed;
   season: number;
+  grew: readonly HistoryCrop[];
   ctx: RotationContext;
   grown: ReadonlySet<string>;
 }) {
   const catalogue = useCatalogue();
   const [query, setQuery] = useState('');
-  // As it was at the start, so that no crop moves up the page when it is tapped.
-  const [own] = useState(grown);
+  // As it was at the start, so that no crop moves up the page when it is tapped. One that was found
+  // by searching joins them, to be in sight afterwards.
+  const [own, setOwn] = useState(grown);
   const groups = useMemo(() => cropsByGroup(catalogue?.crops ?? []), [catalogue]);
   const all = groups.flatMap((g) => g.crops);
   const isSearch = query.trim() !== '';
   const found = isSearch ? searchCrops(all, query).map((match) => match.crop) : [];
 
-  const grew = ctx.plantings.filter((p) => p.seasonYear === season);
-  const remembered = new Map(grew.filter(isRemembered).map((p) => [p.cropId, p.id]));
-  const known = new Set(grew.filter((p) => !isRemembered(p)).map((p) => p.cropId));
-  const knownCrops = [...known].flatMap((id) => ctx.crops(id) ?? []);
-  const isOffered = (crop: Crop) => !known.has(crop.id);
+  const { remembered, others: known } = toldApart(grew, ctx.plantings, season);
+  const knownIds = new Set(known.map(({ cropId }) => cropId));
+  const isOffered = (crop: Crop) => remembered.has(crop.id) || !knownIds.has(crop.id);
   const yours = all
     .filter((crop) => own.has(crop.id) && isOffered(crop))
     .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
@@ -72,6 +79,7 @@ function Choice({
     .filter(({ crops }) => crops.length > 0);
 
   const toggle = async (crop: Crop) => {
+    if (isSearch) setOwn(new Set([...own, crop.id]));
     const plantingId = remembered.get(crop.id);
     await (plantingId
       ? repo.remove('plantings', plantingId, 'Past crop')
@@ -97,24 +105,22 @@ function Choice({
   return (
     <>
       <SearchField label="Find a crop" value={query} onChange={setQuery} />
-      {knownCrops.length > 0 && (
+      {known.length > 0 && (
         <p>
-          Already written down for {season}: {nounList(knownCrops)}.
+          Already written down for {season}: {cropWords(known, ctx)}.
         </p>
       )}
       {isSearch && found.length === 0 && (
         <p>Nothing matches “{query.trim()}”. Try part of the name.</p>
       )}
-      {isSearch ? (
-        chips(found.filter(isOffered))
-      ) : (
-        <>
-          {yours.length > 0 && part('Crops you grow', yours)}
-          <More label="Show all other crops" isOpen={yours.length === 0}>
-            {others.map(({ group, crops }) => part(rotationGroups[group].name, crops))}
-          </More>
-        </>
-      )}
+      {isSearch && chips(found.filter(isOffered))}
+      {/* Still there during a search, so that what was unfolded is so afterwards. */}
+      <div className={cn(isSearch ? 'hidden' : 'contents')}>
+        {yours.length > 0 && part('Crops you grow', yours)}
+        <More label="Show all other crops" isOpen={yours.length === 0}>
+          {others.map(({ group, crops }) => part(rotationGroups[group].name, crops))}
+        </More>
+      </div>
     </>
   );
 }
