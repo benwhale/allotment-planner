@@ -251,6 +251,49 @@ describe('two devices', () => {
     expect((await pc.db.plantings.get(crop.id))?.region).toMatchObject({ x: 220 });
   });
 
+  it.each([
+    ['the phone', (phone: Device, pc: Device) => [phone, pc, phone, pc]],
+    ['the PC', (phone: Device, pc: Device) => [pc, phone, pc, phone]],
+  ])(
+    'agree on where a bed was, and leave a crop from then its ground: %s first',
+    async (_, order) => {
+      const { phone, pc, service, bed, crop } = await twoDevices();
+      for (const { clock } of [phone, pc]) clock.now += 10 * 86_400_000;
+      await pc.repo.update('plantings', crop.id, { actual: { clear: '2027-04-15' } });
+      // The left 120 cm go, and with them the ground of that crop.
+      const shape = { type: 'rect' as const, x: 120, y: 0, w: 180, h: 120 };
+      await phone.repo.update('beds', bed.id, { shape });
+      await pc.repo.update('beds', bed.id, { notes: 'Stony' });
+      for (const device of order(phone, pc)) await service.sync(device);
+      expect(await contents(phone)).toEqual(await contents(pc));
+      expect(await pc.db.beds.get(bed.id)).toMatchObject({
+        shape,
+        earlier: [{ until: '2027-04-20', shape: bed.shape, corner: { x: -120, y: 0 } }],
+        notes: 'Stony',
+      });
+      const kept = await pc.db.plantings.get(crop.id);
+      // Where it stood, measured from the new corner.
+      expect(kept).toMatchObject({ bedId: bed.id, region: { ...crop.region, x: -20 } });
+      expect(kept).not.toHaveProperty('needsConfirm');
+    },
+  );
+
+  it('put back a place that lost, and not as one more move', async () => {
+    const { phone, pc, service, bed } = await twoDevices();
+    for (const { clock } of [phone, pc]) clock.now += 10 * 86_400_000;
+    const to = (x: number) => ({ shape: { type: 'rect' as const, x, y: 0, w: 300, h: 120 } });
+    await phone.repo.update('beds', bed.id, to(100));
+    pc.clock.now += 1000;
+    await pc.repo.update('beds', bed.id, to(200));
+    for (const device of [pc, phone]) await service.sync(device);
+    phone.clock.now += 3 * 86_400_000;
+    const [clash] = await phone.db.syncClashes.toArray();
+    await phone.repo.sync.putBack(clash?.id ?? 0);
+    const now = await phone.db.beds.get(bed.id);
+    expect(now).toMatchObject(to(100));
+    expect(now?.earlier).toMatchObject([{ until: '2027-04-20', shape: bed.shape }]);
+  });
+
   it('do so whichever of them syncs first', async () => {
     const { phone, pc, plot, bed, settle, service } = await twoDevices();
     await pc.repo.update('beds', bed.id, {

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { isUsedUp, lineKey, packetsIn, replaceList, sowableFromBox } from '@/domain/seeds';
+import { Button } from '@/ui/Button';
 import { Loading } from '@/ui/EmptyState';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { type Box, useSeedBox } from '../data';
@@ -64,7 +65,16 @@ function Seeds({ box }: { box: Box }) {
         <SowPart box={box} sowables={sowables} onOpen={(id) => open({ packet: id })} />
       )}
       {part === 'replace' && (
-        <ReplacePart box={box} lines={lines} onOpen={(key) => open({ line: key })} />
+        <>
+          <ReplacePart box={box} lines={lines} onOpen={(key) => open({ line: key })} />
+          <Button
+            variant="quiet"
+            className="-ml-4 self-start"
+            onClick={() => navigate('/plan/shopping')}
+          >
+            What to buy besides seed
+          </Button>
+        </>
       )}
       {packet && <PacketDialog key={packet.packet.id} box={box} packet={packet} onClose={close} />}
       {line && <LineDialog key={lineKey(line)} box={box} line={line} onClose={close} />}

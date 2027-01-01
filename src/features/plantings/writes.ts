@@ -192,6 +192,7 @@ function rowFor(
     plan,
     pinned: pinned.length > 0 ? pinned : undefined,
     actual,
+    about: wish.started?.isRough ? actual : undefined,
     region,
     seasonYear,
     seed: Math.floor(Math.random() * 2 ** 31),

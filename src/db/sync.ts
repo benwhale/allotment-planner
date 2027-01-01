@@ -2,6 +2,8 @@
  * The database's side of sync: which records the other devices have not seen, and how theirs come
  * in (docs/03-architecture.md §8). What travels, and how, is up to `services/sync`.
  */
+
+import { wasOverBefore } from '../domain/beds';
 import { cornerShift, translate, type Vec } from '../domain/geometry';
 import {
   changedFields,
@@ -288,6 +290,23 @@ export function createSyncStore(parts: Parts) {
         return withFields(row, ['bedId', 'region', 'hostId'], { bedId: null, needsConfirm: true });
       };
 
+      /**
+       * One device trimmed a crop to its smaller bed, because it had not heard from the other that the
+       * crop had been cleared before. It gets its ground back.
+       */
+      const untrimmed = (row: SyncedRow, base: SyncedRow | undefined): SyncedRow => {
+        if (!base || !isLive(row) || base.needsConfirm || !row.needsConfirm) return row;
+        const [crop, before] = [asPlanting(row), asPlanting(base)];
+        const bed = before.bedId ? beds.get(before.bedId) : undefined;
+        if (!isLive(bed) || (crop.bedId !== null && crop.bedId !== before.bedId)) return row;
+        const { bedId, region } = before;
+        if (!wasOverBefore({ ...crop, bedId }, bed as unknown as Bed)) return row;
+        return withFields(row, ['bedId', 'region', 'needsConfirm'], {
+          bedId,
+          ...(region && { region }),
+        });
+      };
+
       const toFit: string[] = [];
       for (const { table, row: theirs } of incoming) {
         if (table === 'beds') continue;
@@ -328,11 +347,15 @@ export function createSyncStore(parts: Parts) {
           toFit.push(theirs.id);
           continue;
         }
-        const merged = merge(
-          'plantings',
-          base && measured(base, shapes.base),
-          mine && measured(mine, shapes.mine),
-          measured(theirs, theirShapes),
+        const common = base && measured(base, shapes.base);
+        const merged = untrimmed(
+          merge(
+            'plantings',
+            common,
+            mine && measured(mine, shapes.mine),
+            measured(theirs, theirShapes),
+          ),
+          common,
         );
         await put('plantings', mine, housed(merged), theirs);
         if (isLive(merged)) toFit.push(merged.id);
@@ -457,7 +480,11 @@ export function createSyncStore(parts: Parts) {
     const isPlaced = table === 'plantings' && clash.keys.includes('region');
     if (isLive(current) && !isPlaced) {
       const next = restoreLost(current, clash);
-      const patch = Object.fromEntries(changedFields(current, next).map((k) => [k, next[k]]));
+      const changed = changedFields(current, next);
+      // Said in any case, or the place that it had meanwhile would count as an earlier one.
+      const keys =
+        table === 'beds' && changed.includes('shape') ? [...changed, 'earlier'] : changed;
+      const patch = Object.fromEntries(keys.map((k) => [k, next[k]]));
       await transaction('Put back', (tx) => tx.update(table, rowId, patch));
     } else if (current) {
       await atomic(async () => {

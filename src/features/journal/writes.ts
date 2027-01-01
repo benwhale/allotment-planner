@@ -2,14 +2,11 @@
 import { type Repo, repo, type Tx } from '@/db';
 import { isLifted } from '@/domain/schedule';
 import type { Crop, Harvest, ISODate, Note, ProblemLog } from '@/domain/types';
-import type { NewPhoto } from '@/services/photos';
+import { dropPhotos, type PhotoDraft, savePhotos } from '@/services/photos/drafts';
 import type { Place } from './model/entries';
 
 type Saved = Promise<number | null>;
 type On = { repo: Repo };
-
-/** A photo that is in the journal already, or one that was just chosen. */
-export type PhotoDraft = { id: string } | { key: string; photo: NewPhoto };
 
 /** Where it belongs. All of them are said, so that a change takes the others away. */
 const placed = (place: Place | null) => ({
@@ -17,45 +14,29 @@ const placed = (place: Place | null) => ({
   treeId: place && 'treeId' in place ? place.treeId : undefined,
 });
 
-/** Keeps the new ones, forgets those that were taken away, and says which there are now. */
-async function savePhotos(
-  tx: Tx,
-  drafts: readonly PhotoDraft[],
-  before: readonly string[] = [],
-): Promise<string[] | undefined> {
-  const ids: string[] = [];
-  for (const draft of drafts) {
-    ids.push('id' in draft ? draft.id : (await tx.add('photos', draft.photo)).id);
-  }
-  await dropPhotos(
-    tx,
-    before.filter((id) => !ids.includes(id)),
-  );
-  return ids.length > 0 ? ids : undefined;
-}
-
-async function dropPhotos(tx: Tx, ids: readonly string[] = []): Promise<void> {
-  for (const id of ids) if (await tx.get('photos', id)) await tx.remove('photos', id);
-}
-
 export interface NoteDraft {
   date: ISODate;
   text: string;
   place: Place | null;
+  /** More places that a new one is written down for as well. */
+  also?: readonly Place[];
   photos: readonly PhotoDraft[];
 }
 
 export async function saveNote(
   label: string,
-  { date, text, place, photos }: NoteDraft,
+  { date, text, place, also = [], photos }: NoteDraft,
   before?: Note,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    const photoIds = await savePhotos(tx, photos, before?.photoIds);
-    const fields = { date, text, ...placed(place), photoIds };
-    if (before) await tx.update('notes', before.id, fields);
-    else await tx.add('notes', fields);
+    for (const where of before ? [place] : [place, ...also]) {
+      // Each has its own copy of the photos, so that one can be deleted without the others.
+      const photoIds = await savePhotos(tx, photos, before?.photoIds);
+      const fields = { date, text, ...placed(where), photoIds };
+      if (before) await tx.update('notes', before.id, fields);
+      else await tx.add('notes', fields);
+    }
   });
   return historyId;
 }
@@ -63,32 +44,37 @@ export async function saveNote(
 export interface ProblemDraft
   extends Pick<ProblemLog, 'date' | 'title' | 'severity' | 'problemId' | 'plantingId' | 'notes'> {
   place: Place;
+  /** More places that a new one is logged for as well, each with the plants that have it there. */
+  also?: readonly { place: Place; plantingId?: string | undefined }[];
   photos: readonly PhotoDraft[];
   isOver?: boolean;
 }
 
 export async function saveProblem(
   label: string,
-  { place, photos, isOver, ...said }: ProblemDraft,
+  { place, also = [], photos, isOver, ...said }: ProblemDraft,
   today: ISODate,
   before?: ProblemLog,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
-    const photoIds = await savePhotos(tx, photos, before?.photoIds);
     const { problemId, plantingId, notes, ...rest } = said;
     const resolvedAt = isOver ? (before?.resolvedAt ?? today) : undefined;
-    const fields = {
-      ...rest,
-      problemId,
-      plantingId,
-      notes,
-      ...placed(place),
-      photoIds,
-      resolvedAt,
-    };
-    if (before) await tx.update('problemLogs', before.id, fields);
-    else await tx.add('problemLogs', fields);
+    const first = { place, plantingId };
+    for (const where of before ? [first] : [first, ...also]) {
+      const photoIds = await savePhotos(tx, photos, before?.photoIds);
+      const fields = {
+        ...rest,
+        problemId,
+        plantingId: where.plantingId,
+        notes,
+        ...placed(where.place),
+        photoIds,
+        resolvedAt,
+      };
+      if (before) await tx.update('problemLogs', before.id, fields);
+      else await tx.add('problemLogs', fields);
+    }
   });
   return historyId;
 }

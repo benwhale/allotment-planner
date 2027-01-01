@@ -1,4 +1,4 @@
-/** Photos in the journal: made small before they are kept, and saved to a file of their own. */
+/** Photos in the journal and of seed packets: made small before they are kept, and saved to a file of their own. */
 import { liveQuery } from 'dexie';
 import { db, type NewRecord, restorePhotos, shownPhotos } from '@/db';
 import { dateInZone } from '@/domain/dates';

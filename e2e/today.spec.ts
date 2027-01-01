@@ -10,7 +10,7 @@ import {
   sheet,
   sheetAtRest,
 } from './helpers';
-import { sharpPictures, snap } from './pictures';
+import { sharpPictures, shoot, snap } from './pictures';
 import { plotFrom } from './things';
 
 test.use(sharpPictures);
@@ -600,7 +600,18 @@ test('a job to sow says which day of the week is best, and a crop how far off it
   await expect(dialog).toContainText(
     'Tomorrow or Wed 17 Jun looks best: dry, with rain to follow.',
   );
-  await page.screenshot({ path: `screenshots/today-best-day-light-${info.project.name}.png` });
+  // And how to go about it, with the rows as the map draws them.
+  await expect(dialog.getByRole('definition').first()).toHaveText('2.5 cm');
+  await expect(dialog).toContainText(/Rows\d.* cm from the (north|east|south|west)/);
+  await expect(dialog).toContainText('Sow thinly, then thin to one every 10 cm');
+  for (const theme of ['dark', 'sun', 'light']) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    await page.screenshot({
+      path: `screenshots/today-best-day-${theme}-${info.project.name}.png`,
+    });
+  }
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
   await page.goto('./#/planting/sown');
   await expect(
@@ -712,4 +723,35 @@ test('with nothing left that has no day, Today has no row for it, and its page s
   await page.goto('./#/today');
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^No hurry/ })).toBeHidden();
+});
+
+test('picks what fits in the time there is', async ({ page }, info) => {
+  await openToday(page, JUNE);
+  await button(page, 'Pick jobs for the time you have').tap();
+  const strip = page.getByRole('group', { name: 'How long do you have?' });
+  // The strip is where the button was, and an iPhone takes two taps at once in one place for a zoom.
+  await expect(async () => {
+    await strip.getByText('1 hour', { exact: true }).tap();
+    await expect(strip.getByRole('radio', { name: '1 hour' })).toBeChecked({ timeout: 500 });
+  }).toPass();
+  const sum = page.getByText(/ takes? about .*(minutes|hours?)\./);
+  await expect(sum).toBeVisible();
+  await expect(button(page, /^Show \d+ more jobs?$/)).toHaveCount(0);
+  await button(page, /^Show \d+ jobs? left for another day$/).tap();
+  const left = page.getByRole('list', { name: 'Left for another day' });
+  await expect(left.getByRole('listitem').first()).toBeVisible();
+  expect(await misfits(page)).toEqual({ width: page.viewportSize()?.width, small: [] });
+  await strip.scrollIntoViewIfNeeded();
+  await shoot(page, 'today-an-hour', info.project.name);
+  await snap(page, {
+    path: `screenshots/today-an-hour-all-${info.project.name}.png`,
+    fullPage: true,
+  });
+  const words = await sum.textContent();
+
+  await visitToday(page, JUNE);
+  await expect(page.getByText(words ?? '')).toBeVisible();
+  // The next day starts without it.
+  await visitToday(page, '2026-06-19');
+  await expect(button(page, 'Pick jobs for the time you have')).toBeVisible();
 });

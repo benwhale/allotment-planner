@@ -10,6 +10,8 @@ import {
   laterDays,
   shortList,
   shortWords,
+  takesTime,
+  takesWords,
 } from '@/domain/tasks';
 import type { Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
@@ -31,7 +33,7 @@ import { finish, putOff, questionOf } from './writes';
 
 /** What there is to do, a handful at a time. One tap on a box is enough to say that it is done. */
 export function JobsCard() {
-  const { agenda, today, records, names, ticks, askAfter } = useDay();
+  const { agenda, today, records, names, ticks, askAfter, visit } = useDay();
   const [isAll, setIsAll] = useState(false);
   const [open, setOpen] = useState<Job | null>(null);
   /** Crops that stood where another has just gone in. */
@@ -53,8 +55,9 @@ export function JobsCard() {
   };
   const [isAdding, setIsAdding] = useState(false);
   const [isCatchingUp, setIsCatchingUp] = useState(false);
-  const short = shortList(agenda);
-  const lists = isAll ? agenda : short;
+  // What there is time for has been picked already, and is no longer than that.
+  const short = visit ? { ...visit.agenda, more: 0 } : shortList(agenda);
+  const lists = isAll && !visit ? agenda : short;
   const shown = [...lists.overdue, ...lists.today, ...lists.week, ...lists.later];
 
   const onDone = (job: Job) => {
@@ -122,7 +125,7 @@ export function JobsCard() {
               </section>
             ))}
           </div>
-          {isBehind(agenda) && (
+          {!visit && isBehind(agenda) && (
             <Button
               variant="secondary"
               icon={ListChecks}
@@ -191,7 +194,7 @@ function JobRow({
   onLater: () => void;
   onOpen: () => void;
 }) {
-  const { today, names } = useDay();
+  const { today, names, visit, records } = useDay();
   const title = jobTitle(job, names);
   const words = jobWords(job, today, names);
   const { where } = words;
@@ -217,11 +220,14 @@ function JobRow({
       }
       title={title}
       detail={
-        isAlone ? (
-          <Words {...words} why={kind === 'wait' ? words.why : ''} />
-        ) : (
-          shortWords(job, today, names)
-        )
+        <>
+          {isAlone ? (
+            <Words {...words} why={kind === 'wait' ? words.why : ''} />
+          ) : (
+            shortWords(job, today, names)
+          )}
+          {visit && !isWaiting && takesTime(job) && ` ${takesWords(job, records)}`}
+        </>
       }
       // Nothing more is to be said of one that is ticked off, until it goes.
       onSelect={() => !isTicked && onOpen()}

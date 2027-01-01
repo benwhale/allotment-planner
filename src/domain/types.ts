@@ -274,10 +274,20 @@ export const PlotSchema = stored({
 });
 export type Plot = z.infer<typeof PlotSchema>;
 
+/** Where a bed was before it was moved, turned or given another size. */
+export const EarlierPlaceSchema = z.strictObject({
+  until: ISODateSchema, // the first day on which it was no longer like this
+  shape: ShapeSchema,
+  /** The corner that its crops were measured from, measured from the one that they are now. */
+  corner: z.strictObject({ x: z.number(), y: z.number() }),
+});
+export type EarlierPlace = z.infer<typeof EarlierPlaceSchema>;
+
 export const BedSchema = stored({
   plotId: Id,
   name: z.string().min(1),
   shape: ShapeSchema,
+  earlier: z.array(EarlierPlaceSchema).optional(), // the oldest first, kept by the repository
   z: z.number(),
   use: z.enum(['annual', 'perennial', 'nursery', 'fallow']),
   noDig: z.boolean().optional(), // absent = as `isNoDig` in domain/beds.ts takes it from the use
@@ -640,6 +650,11 @@ export const PinSchema = z.strictObject({
   sooner: z.int().nonnegative(),
   /** For planting out: the days of hardening off to make do with, once that had begun. */
   hardenDays: z.int().nonnegative().optional(),
+  /**
+   * For the first harvest: it is no date that stays. It is so many days later than the library's days
+   * make it, or sooner when negative, because of how warm it is while this sowing grows.
+   */
+  shiftDays: z.int().optional(),
   /** The first day for starting the crop then. A pin for another season's start does not count. */
   start: ISODateSchema.optional(),
 });

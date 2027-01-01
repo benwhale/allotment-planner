@@ -94,9 +94,9 @@ export function proposalWords(proposal: Proposal, today: ISODate): string {
   const job = harvest ? harvestWords(crop).verb : words('clear').todo;
 
   if (wish.started) {
-    const { as, date } = wish.started;
+    const { as, date, isRough } = wish.started;
     const done = words(startedStage(wish.method, as)).done.toLowerCase();
-    const since = `${amount}, ${done} ${dayWords(date, today)}.`;
+    const since = `${amount}, ${done} ${isRough ? roughly(date, today) : dayWords(date, today)}.`;
     if (!ready) return since;
     if (harvest && isPerennial(crop)) return `${since} ${seasonWords(harvest, crop, today)}`;
     if (!harvest) return `${since} ${job} from ${roughly(ready, today)}.`;

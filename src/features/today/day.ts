@@ -22,6 +22,8 @@ import {
   type PlotOutlook,
   placePlantings,
   plotTasks,
+  type SettingOut,
+  settingOut,
   treeWords,
 } from '@/domain/tasks';
 import type { FrostSeen, ISODate, Plot, Task, WateringEvent } from '@/domain/types';
@@ -35,8 +37,10 @@ import {
   usePlotTime,
   useWeather,
 } from '@/services/weather';
+import type { Carry } from './carry';
 import { type Records, useRecords } from './records';
 import type { Ticks } from './use-held';
+import type { VisitChoice } from './visit';
 import { isIntoGround, isPutOff } from './writes';
 
 export interface Day {
@@ -49,6 +53,8 @@ export interface Day {
   /** The same names, for the sentences that give reasons. */
   reasonNames: ReasonNames;
   agenda: Agenda;
+  /** How deep and where a crop goes in, for a job that sows or plants it. */
+  howTo: (task: Task) => SettingOut | undefined;
   /** What to ask about the crops that stood where these jobs have just put another. */
   askAfter: (done: readonly Task[], on: ISODate) => Task[];
   /** The general jobs of the month. */
@@ -74,8 +80,13 @@ export interface Day {
   isServed: boolean;
 }
 
-/** The day as the screen shows it, with what has just been ticked off. */
-export const DayContext = createContext<(Day & { ticks: Ticks }) | null>(null);
+/** The day as the screen shows it, with what has just been ticked off and what there is time for. */
+export interface ShownDay extends Day, VisitChoice {
+  ticks: Ticks;
+  carry: Carry;
+}
+
+export const DayContext = createContext<ShownDay | null>(null);
 
 export function useDay() {
   const day = use(DayContext);
@@ -126,6 +137,7 @@ export function useWorkedOutDay(): Day | undefined {
       records,
       names,
       reasonNames: { ...reasonNamesIn(records, names), today },
+      howTo: (task: Task) => settingOut(task, plantings, records.beds, plot.northBearingDeg),
       askAfter: (done: readonly Task[], on: ISODate) =>
         askWhatMadeWay(
           done.flatMap((task) => (isIntoGround(task, records) && task.plantingId) || []),
@@ -172,7 +184,7 @@ export function useWorkedOutDay(): Day | undefined {
   return useMemo(() => (day && !isEarly ? { ...day, ...beds } : undefined), [day, isEarly, beds]);
 }
 
-function namesIn(
+export function namesIn(
   { beds, trees, plantings, library }: Records,
   { northBearingDeg }: Pick<Plot, 'northBearingDeg'>,
 ): PlotNames {
