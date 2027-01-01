@@ -5,20 +5,32 @@ import type { NewPhoto } from '.';
 /** A photo that is kept already, or one that was just chosen. */
 export type PhotoDraft = { id: string } | { key: string; photo: NewPhoto };
 
-/** Keeps the new ones, forgets those that were taken away, and says which there are now. */
+/** What a form says about the photos of its record. */
+export interface PhotoChange {
+  photos: readonly PhotoDraft[];
+  /** Those that it opened with. Only these can have been taken away in it. */
+  hadPhotos?: readonly string[];
+}
+
+/**
+ * Keeps the new ones, forgets those that were taken away, and says which there are. `now` is what the
+ * record has at this moment: one that has come since the form was opened, such as from another
+ * device, was never in the form, so it stays.
+ */
 export async function savePhotos(
   tx: Tx,
-  drafts: readonly PhotoDraft[],
-  before: readonly string[] = [],
+  { photos, hadPhotos = [] }: PhotoChange,
+  now: readonly string[] = [],
 ): Promise<string[] | undefined> {
   const ids: string[] = [];
-  for (const draft of drafts) {
+  for (const draft of photos) {
     ids.push('id' in draft ? draft.id : (await tx.add('photos', draft.photo)).id);
   }
   await dropPhotos(
     tx,
-    before.filter((id) => !ids.includes(id)),
+    hadPhotos.filter((id) => !ids.includes(id)),
   );
+  ids.push(...now.filter((id) => !hadPhotos.includes(id) && !ids.includes(id)));
   return ids.length > 0 ? ids : undefined;
 }
 

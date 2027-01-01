@@ -2,7 +2,7 @@
 import { type Repo, repo, type Tx } from '@/db';
 import { isLifted } from '@/domain/schedule';
 import type { Crop, Harvest, ISODate, Note, ProblemLog } from '@/domain/types';
-import { dropPhotos, type PhotoDraft, savePhotos } from '@/services/photos/drafts';
+import { dropPhotos, type PhotoChange, savePhotos } from '@/services/photos/drafts';
 import type { Place } from './model/entries';
 
 type Saved = Promise<number | null>;
@@ -14,25 +14,25 @@ const placed = (place: Place | null) => ({
   treeId: place && 'treeId' in place ? place.treeId : undefined,
 });
 
-export interface NoteDraft {
+export interface NoteDraft extends PhotoChange {
   date: ISODate;
   text: string;
   place: Place | null;
   /** More places that a new one is written down for as well. */
   also?: readonly Place[];
-  photos: readonly PhotoDraft[];
 }
 
 export async function saveNote(
   label: string,
-  { date, text, place, also = [], photos }: NoteDraft,
+  { date, text, place, also = [], photos, hadPhotos }: NoteDraft,
   before?: Note,
   on: On = { repo },
 ): Saved {
   const { historyId } = await on.repo.transaction(label, async (tx) => {
+    const now = before && (await tx.get('notes', before.id));
     for (const where of before ? [place] : [place, ...also]) {
       // Each has its own copy of the photos, so that one can be deleted without the others.
-      const photoIds = await savePhotos(tx, photos, before?.photoIds);
+      const photoIds = await savePhotos(tx, { photos, hadPhotos }, now?.photoIds);
       const fields = { date, text, ...placed(where), photoIds };
       if (before) await tx.update('notes', before.id, fields);
       else await tx.add('notes', fields);
@@ -42,17 +42,17 @@ export async function saveNote(
 }
 
 export interface ProblemDraft
-  extends Pick<ProblemLog, 'date' | 'title' | 'severity' | 'problemId' | 'plantingId' | 'notes'> {
+  extends PhotoChange,
+    Pick<ProblemLog, 'date' | 'title' | 'severity' | 'problemId' | 'plantingId' | 'notes'> {
   place: Place;
   /** More places that a new one is logged for as well, each with the plants that have it there. */
   also?: readonly { place: Place; plantingId?: string | undefined }[];
-  photos: readonly PhotoDraft[];
   isOver?: boolean;
 }
 
 export async function saveProblem(
   label: string,
-  { place, also = [], photos, isOver, ...said }: ProblemDraft,
+  { place, also = [], photos, hadPhotos, isOver, ...said }: ProblemDraft,
   today: ISODate,
   before?: ProblemLog,
   on: On = { repo },
@@ -61,8 +61,9 @@ export async function saveProblem(
     const { problemId, plantingId, notes, ...rest } = said;
     const resolvedAt = isOver ? (before?.resolvedAt ?? today) : undefined;
     const first = { place, plantingId };
+    const now = before && (await tx.get('problemLogs', before.id));
     for (const where of before ? [first] : [first, ...also]) {
-      const photoIds = await savePhotos(tx, photos, before?.photoIds);
+      const photoIds = await savePhotos(tx, { photos, hadPhotos }, now?.photoIds);
       const fields = {
         ...rest,
         problemId,
