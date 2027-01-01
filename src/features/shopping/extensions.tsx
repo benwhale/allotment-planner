@@ -6,7 +6,7 @@ export const planViews: PlanView[] = [
   {
     id: 'shopping',
     label: 'What to buy',
-    order: 48,
+    order: 46,
     under: 'year',
     detail: 'Compost, covers, canes, plants and boards',
     Component: ShoppingView,

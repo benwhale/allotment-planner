@@ -3,7 +3,6 @@ import { builtInCatalogue as library } from '../../data/crops';
 import type { CustomTask, ISODate, Planting, TaskState } from '../types';
 import { type PlotOutlook, placePlantings } from './gather';
 import type { PlotNames } from './names';
-import type { PlotContents } from './plot-contents';
 import { jobSheet, sheetMonths } from './sheet';
 import { aBed, aRow, aTree, forecast, namesOf, outlook, records } from './test-plot';
 
@@ -51,10 +50,15 @@ const planned = (cropId: string, bedId: string, plan: Planting['plan']): Plantin
     actual: {},
   });
 
-type Contents = PlotContents & { customTasks: readonly CustomTask[] };
+type Contents = Parameters<typeof jobSheet>[0];
 
 const bare = {
-  plot: { ground: 'grass', createdAt: 0, defaults: { wateringMethod: 'can', canLitres: 10 } },
+  plot: {
+    ground: 'grass',
+    createdAt: 0,
+    northBearingDeg: 0,
+    defaults: { wateringMethod: 'can', canLitres: 10 },
+  },
   areas: [],
   structures: [],
   seedPackets: [],
@@ -170,6 +174,47 @@ describe('the sheet of a month', () => {
     expect(sowing('2027-04-12')).toEqual([
       'Indoors | Sow aubergines indoors | the last good day was 9 Apr',
     ]);
+  });
+
+  it('says until when a late sowing is still worth doing, as Today does', () => {
+    const plan = { sowIndoors: { from: '2027-03-10', to: '2027-03-24' } };
+    const plantings = [{ ...planned('aubergine', '1', plan), methodId: 'indoor-sow' as const }];
+    const sowing = (today: ISODate) =>
+      sheet(today, { plantings }).filter((line) => /sow/i.test(line));
+    expect(sowing('2027-04-02')).toEqual([
+      'Indoors | Sow aubergines indoors | late, last chance by 9 Apr',
+    ]);
+    // Also when that is in the next month, and no longer once it has gone by.
+    expect(sowing('2027-03-31')).toEqual([
+      'Indoors | Sow aubergines indoors | late, last chance by 9 Apr',
+    ]);
+    expect(sowing('2027-04-10')).toEqual([
+      'Indoors | Sow aubergines indoors | the last good day was 9 Apr',
+    ]);
+    expect(sowing('2027-03-28')).toEqual([
+      'Indoors | Sow aubergines indoors | late, due by 24 Mar',
+    ]);
+  });
+
+  it('says how deep, where the rows go and what to cover them with', () => {
+    const plan = { sowDirect: { from: '2027-04-10', to: '2027-04-24' } };
+    const contents: Contents = {
+      ...bare,
+      ...records({ plantings: [planned('carrot', '1', plan)] }),
+      taskStates: [noUpkeep],
+    };
+    const [month] = sheetMonths('2027-04-02').months;
+    if (!month) throw new Error('No such month');
+    const howIn = (unit: 'cm' | 'in') =>
+      jobSheet(contents, on('2027-04-02'), month, named(contents), unit)
+        .flatMap(({ jobs }) => jobs)
+        .find(({ title }) => title === 'Sow carrots')?.how;
+    expect(howIn('cm')).toEqual([
+      expect.stringMatching(
+        /^Depth: [\d.]+ cm\. Rows: .* cm from the \w+ side\. In the row: sow thinly, .* Have insect mesh ready to cover them\.$/,
+      ),
+    ]);
+    expect(howIn('in')?.[0]).toMatch(/^Depth: [\d.]+ in\. /);
   });
 
   it('has a sowing among another crop from the day on which that is large enough', () => {

@@ -1,15 +1,18 @@
 /** The jobs of a month on one sheet of paper, for the wall of the shed: what there is to do where. */
 import { addDays, monthOf, yearOf } from '../dates';
-import { capital, formatRange, MONTH_NAMES } from '../reasons/format';
-import { cropNoun, isAskingAfter, isAskingIf } from '../schedule';
+import { formatRange, MONTH_NAMES } from '../reasons/format';
+import { bringWords, cropNoun, isAskingAfter, isAskingIf } from '../schedule';
 import { earlier, later } from '../schedule/anchors';
-import type { CustomTask, DateWindow, ISODate, Task, TaskState } from '../types';
+import type { CustomTask, DateWindow, ISODate, Plot, Task, TaskState } from '../types';
+import { CLOSING_DAYS } from './agenda';
 import { nextTurn } from './custom';
 import { isSettledByWarning, latestDecisions } from './decisions';
-import { type PlotOutlook, type PlotRecords, placePlantings, plotTasks } from './gather';
+import { foretoldTasks, WAITING } from './foretold';
+import { type PlotOutlook, type PlotRecords, placePlantings } from './gather';
 import { monthJobs } from './month';
 import { nameList, type PlotNames, treeWords } from './names';
 import type { PlotContents } from './plot-contents';
+import { settingOut, settingOutWords, type TapeUnit } from './setting-out';
 
 /** With fewer days left than this, the next month is the one to print. */
 const NEARLY_OVER_DAYS = 7;
@@ -52,6 +55,8 @@ export interface SheetJob {
   title: string;
   /** '12 to 26 Jan', 'by 26 Jan', 'from 12 Jan', or nothing when any day of the month will do. */
   when: string;
+  /** How deep and where it goes, and what to cover it with, for what is sown or planted. */
+  how: string[];
 }
 
 export interface SheetPlace {
@@ -66,7 +71,8 @@ const TREES = 'Trees and bushes';
 const INDOORS = 'Indoors';
 const ELSEWHERE = 'Around the plot';
 
-type SheetRecords = PlotContents & Pick<PlotRecords, 'customTasks'>;
+type SheetRecords = PlotContents &
+  Pick<PlotRecords, 'customTasks'> & { plot: Pick<Plot, 'northBearingDeg'> };
 
 /** One job, or several that read as one, down to the days. */
 interface Line extends Dated {
@@ -85,16 +91,15 @@ export function jobSheet(
   { weather: _, hour: __, ...outlook }: PlotOutlook,
   month: SheetMonth,
   names: PlotNames,
+  unit: TapeUnit = 'cm',
 ): SheetPlace[] {
   const { today } = outlook;
   const from = later(today, month.first);
   const turns = customTasks.flatMap((job) => turnsUntil(month.last, job, today));
   const all = { ...records, customTasks: turns };
-  const hosted = placePlantings(all, outlook).flatMap(({ planting, ctx }) =>
-    ctx.company?.from ? [[planting.id, ctx.company.from] as const] : [],
+  const open = stillToDo(foretoldTasks(all, outlook), records.taskStates).filter((dated) =>
+    isIn(dated, today, month),
   );
-  const tasks = plotTasks(all, outlook).map((task) => notBefore(task, new Map(hosted)));
-  const open = stillToDo(tasks, records.taskStates).filter((dated) => isIn(dated, today, month));
 
   /** By the bed itself, because two of them can have one name. */
   const lines = new Map<string, { place: string; here: Map<string, Line> }>();
@@ -114,6 +119,12 @@ export function jobSheet(
     else here.set(alike, { ...dated, tasks: [task], when });
   }
 
+  const placed = placePlantings(all, outlook);
+  const howOf = (task: Task): string[] => {
+    const how = settingOut(task, placed, records.beds, records.plot.northBearingDeg);
+    const words = [how && settingOutWords(how, unit), bringWords(task)].filter(Boolean).join(' ');
+    return words ? [words] : [];
+  };
   const places = [...lines].map(([key, { place, here }]) => ({
     key,
     place,
@@ -121,6 +132,7 @@ export function jobSheet(
       key: tasks[0].key,
       title: titleOf(tasks, names),
       when,
+      how: [...new Set(tasks.flatMap(howOf))],
     })),
   }));
 
@@ -128,6 +140,7 @@ export function jobSheet(
     key,
     title,
     when: '',
+    how: [],
   }));
   const around = places.find(({ place }) => place === ELSEWHERE);
   if (around) around.jobs.push(...upkeep);
@@ -158,25 +171,6 @@ function turnsUntil(last: ISODate, job: CustomTask, today: ISODate): CustomTask[
   }
 }
 
-const WAIT = 'Wait to ';
-
-/**
- * What goes in among another crop has to wait until that is large enough. Today says so when the time
- * comes. Paper gives the day from which it can be done.
- */
-function notBefore(task: Task, hosted: ReadonlyMap<string, ISODate>): Task {
-  const stage = task.action && 'stage' in task.action && task.action.stage;
-  const first = hosted.get(task.plantingId ?? '');
-  if (!first || (stage !== 'sowDirect' && stage !== 'plantOut')) return task;
-  const { title, window: planned } = task;
-  const from = later(planned.from, first);
-  return {
-    ...task,
-    title: title.startsWith(WAIT) ? capital(title.slice(WAIT.length)) : title,
-    window: { from, to: later(planned.to, from) },
-  };
-}
-
 interface Dated {
   task: Task;
   /** From the day on which the user wants to hear of it, if they put it off. */
@@ -184,9 +178,6 @@ interface Dated {
   /** After the last of the days it is too late for this year. */
   isLastChance: boolean;
 }
-
-/** Today has a job that waits, for the weather or another crop, under a key of its own. */
-const WAITING = ':wait';
 
 /** Without what is done or turned down, and without questions, which paper can't take an answer to. */
 function stillToDo(tasks: readonly Task[], states: readonly TaskState[]): Dated[] {
@@ -242,13 +233,19 @@ function titleOf(tasks: readonly [Task, ...Task[]], names: PlotNames): string {
 
 /** The days as they are on a calendar, because 'tomorrow' means nothing on a wall. */
 function whenWords(
-  { days: { from, to }, isLastChance }: Dated,
+  { task: { lastChance }, days: { from, to }, isLastChance }: Dated,
   start: ISODate,
   { last }: SheetMonth,
 ): string {
   const day = (date: ISODate) => formatRange({ from: date, to: date });
-  if (to < start)
-    return isLastChance ? `the last good day was ${day(to)}` : `late, due by ${day(to)}`;
+  if (to < start) {
+    if (isLastChance) return `the last good day was ${day(to)}`;
+    if (lastChance && lastChance < start) return `the last good day was ${day(lastChance)}`;
+    // As on Today, which says until when it is still worth doing once that is near.
+    return lastChance && lastChance <= later(last, addDays(start, CLOSING_DAYS))
+      ? `late, last chance by ${day(lastChance)}`
+      : `late, due by ${day(to)}`;
+  }
   if (to > last) return from > start ? `from ${day(from)}` : '';
   const words = from > start ? formatRange({ from, to }) : `by ${day(to)}`;
   return isLastChance ? `${words}, last chance` : words;

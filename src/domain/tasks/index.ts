@@ -4,6 +4,7 @@ export * from './custom';
 export * from './decisions';
 export * from './effort';
 export { asForeseen, type Forecasts } from './foreseen';
+export { foretoldTasks } from './foretold';
 export * from './frost-shift';
 export * from './frost-watch';
 export * from './gather';

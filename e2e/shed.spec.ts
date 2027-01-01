@@ -28,6 +28,12 @@ test('prints the jobs of a month, and nothing of the app round them', async ({ p
   expect(small).toEqual([]);
   await shoot(page, 'shed-sheet', info.project.name);
 
+  // The other way to take the jobs along is one tap away.
+  await page.getByRole('button', { name: /^Phone reminders/ }).click();
+  await expect(heading(page, 'Phone reminders')).toBeVisible();
+  await page.getByRole('button', { name: /^Sheet for the shed/ }).click();
+  await expect(heading(page, 'Sheet for the shed')).toBeVisible();
+
   await page.getByRole('radio', { name: 'February' }).check();
   await expect(page.getByRole('article', { name: 'February 2027' })).toBeVisible();
   await page.getByRole('button', { name: 'Print February' }).click();

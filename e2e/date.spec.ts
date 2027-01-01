@@ -156,8 +156,15 @@ test('a bed that is moved lies where it was on the days before', async ({ page }
   await expect(heading(page, '9 March 2026')).toBeVisible();
   expect(await place(/^Bed 5\b/)).toEqual(before);
 
+  // What grew in it goes with the bed, and the question about an earlier year says so.
+  const asks = page.getByText('Bed 5 has been moved or resized since 2025.');
+  await page.goto('./#/plan/before');
+  await bed(page, /^Bed 5\b/).click();
+  await expect(asks).toBeVisible();
+
   // It was drawn in the wrong place, so it was never there.
-  await button(page, 'Back to today').click();
+  await page.goto('./#/plot');
+  await page.reload();
   await button(page, 'Edit layout').click();
   await bed(page, /^Bed 5\b/).press('Enter');
   await openSection(page, 'When it changed');

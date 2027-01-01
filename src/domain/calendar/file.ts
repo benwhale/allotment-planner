@@ -2,7 +2,7 @@
 import { formatDay } from '../reasons';
 import type { PlotNames } from '../tasks';
 import type { ISODate } from '../types';
-import { type Visit, visitLines, visitTitle } from './visits';
+import { type HowWords, type Visit, visitLines, visitTitle } from './visits';
 
 const LINE_BYTES = 75;
 const RINGS_FOR = 'PT30M';
@@ -44,12 +44,18 @@ const stamp = (epochMs: number): string =>
  */
 export function calendarFile(
   visits: readonly Visit[],
-  { hour, names, today, now }: { hour: number; names: PlotNames; today: ISODate; now: number },
+  {
+    hour,
+    names,
+    today,
+    now,
+    how,
+  }: { hour: number; names: PlotNames; today: ISODate; now: number; how?: HowWords },
 ): string {
   const note = `Saved from your allotment planner on ${formatDay(today)} ${today.slice(0, 4)}. What you do or change there since then is not in here.`;
   const events = visits.flatMap((visit) => {
     const title = escaped(visitTitle(visit, names));
-    const lines = visitLines(visit, names).map((line) => `• ${line}`);
+    const lines = visitLines(visit, names, how).map((line) => `• ${line}`);
     return [
       'BEGIN:VEVENT',
       `UID:visit-${visit.week}@allotment-planner`,

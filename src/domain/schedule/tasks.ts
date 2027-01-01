@@ -392,12 +392,7 @@ function stageReasons(
   if (hardening && hardening.state !== 'done' && hardening.due.from <= ctx.today) {
     reasons.push({ kind: 'text', text: 'They have not been logged as hardening off' });
   }
-  if ((stage === 'plantOut' || stage === 'sowDirect') && !isPerennial(ctx.crop)) {
-    const covers = coversToBring(ctx.crop, stage, ctx.bed?.cover ?? 'open');
-    if (covers.length > 0) {
-      reasons.push({ kind: 'text', text: `Have ${covers.join(' and ')} ready to cover them` });
-    }
-  }
+  reasons.push(...coversToHave(stage, ctx));
   if (isNotable(drift)) reasons.push({ kind: 'drift', days: drift, plantingId: planting.id });
   return reasons;
 }
@@ -722,6 +717,24 @@ const COVER_NOUN: Record<Crop['protection'][number]['type'], string> = {
   cloche: 'a cloche',
   collar: 'collars',
 };
+
+const HAVE = 'Have ';
+
+/** What to have ready on the day that a crop goes into the ground: one reason, or none. */
+export function coversToHave(stage: StageKey, ctx: Pick<TaskContext, 'crop' | 'bed'>): Reason[] {
+  if ((stage !== 'plantOut' && stage !== 'sowDirect') || isPerennial(ctx.crop)) return [];
+  const covers = coversToBring(ctx.crop, stage, ctx.bed?.cover ?? 'open');
+  if (covers.length === 0) return [];
+  return [{ kind: 'text', text: `${HAVE}${covers.join(' and ')} ready to cover them` }];
+}
+
+/** 'Have insect mesh ready to cover them.' Empty for a job that needs no cover. */
+export function bringWords({ reasons }: Pick<Task, 'reasons'>): string {
+  const [said] = reasons.flatMap((one) =>
+    one.kind === 'text' && one.text.startsWith(HAVE) ? [`${one.text}.`] : [],
+  );
+  return said ?? '';
+}
 
 /** What to bring along on the day that they go into the ground. The job itself comes after that. */
 function coversToBring(crop: Crop, stage: StageKey, cover: Cover): string[] {

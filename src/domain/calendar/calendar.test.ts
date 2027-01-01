@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addDays } from '../dates';
+import { builtInCatalogue as library } from '../../data/crops';
+import { addDays, daysBetween } from '../dates';
 import { aPlanting, leek } from '../schedule/test-crops';
-import { plotTasks } from '../tasks';
+import { placePlantings, plotTasks } from '../tasks';
 import { aRow, aTree, namesOf, outlook, records } from '../tasks/test-plot';
-import type { CustomTask, Task, TaskState } from '../types';
+import type { Crop, CustomTask, Planting, Task, TaskState } from '../types';
 import {
   calendarFile,
   type VisitChoice,
@@ -173,6 +174,58 @@ describe('visitsAhead', () => {
       saturday,
     );
     expect(visit && visitLines(visit, names)[0]).toContain('Have insect mesh ready to cover them.');
+  });
+
+  it('says how deep, for each place where that differs', () => {
+    const beds = ['1', '2'].map((bedId) =>
+      job(`kale-${bedId}`, '2027-05-01', '2027-05-20', { bedId, title: 'Sow kale' }),
+    );
+    const [visit] = visitsAhead(input(beds), saturday);
+    if (!visit) throw new Error('No visit');
+    expect(visitLines(visit, names, () => 'Depth: 1 cm.')[0]).toMatch(/ Depth: 1 cm\.$/);
+    const apart = visitLines(visit, names, ({ bedId }) => `Depth: ${bedId} cm.`)[0];
+    expect(apart).toContain(
+      `For ${names.bed('1')}, depth: 1 cm. For ${names.bed('2')}, depth: 2 cm.`,
+    );
+  });
+
+  it('names repeat sowings of one crop once in the title', () => {
+    const sowing = (n: number) =>
+      job(`lettuce-${n}`, '2027-05-01', `2027-05-${10 + n}`, { title: `Sow lettuce, sowing ${n}` });
+    const others = ['peas', 'kale', 'beet'].map((crop) => job(crop, '2027-05-01', '2027-05-25'));
+    const [visit] = visitsAhead(input([sowing(2), sowing(3), ...others]), saturday);
+    expect(visit && visitTitle(visit, names)).toBe('Allotment: sow lettuce, sow peas and 2 more');
+  });
+
+  it('has a sowing among another crop from the day on which the sheet for the shed has it', () => {
+    const row = (cropId: string, over: Partial<Planting>) =>
+      aRow(aPlanting(library.crop(cropId) as Crop, { id: cropId, bedId: '1', ...over }));
+    const corn = row('sweetcorn', { methodId: 'indoor-sow', actual: { plantOut: '2027-06-01' } });
+    const beans = row('runner-bean', {
+      methodId: 'direct-sow',
+      plan: { sowDirect: { from: '2027-06-02', to: '2027-06-16' } },
+      hostId: 'sweetcorn',
+    });
+    const plot = records({ plantings: [corn, beans] });
+    const at = outlook({ today: '2027-06-03', library });
+    const { company } = placePlantings(plot, at)[1]?.ctx ?? {};
+    const from = company?.from ?? '';
+    expect(from > '2027-06-03').toBe(true);
+    const visits = visitsAhead(
+      input(yearOfTasks(plot, at), { today: '2027-06-03', names: namesOf(plot) }),
+      { ...saturday, jobs: 'growing' },
+    );
+    const sowing = visits.find(({ jobs }) =>
+      jobs.some(
+        ({ tasks: [{ kind, plantingId }] }) =>
+          kind === 'sow-direct' && plantingId === 'runner-bean',
+      ),
+    );
+    expect(sowing && visitLines(sowing, namesOf(plot)).find((line) => /^Sow/.test(line))).toBe(
+      'Sow runner beans. Bed 1, by Wed 16 Jun. Wait for the main crop to be 30 cm tall, about mid Jun.',
+    );
+    expect(daysBetween(from, sowing?.date ?? '')).toBeLessThan(7);
+    expect((sowing?.date ?? '') >= from).toBe(true);
   });
 
   it('has this winter’s yearly jobs again next winter', () => {

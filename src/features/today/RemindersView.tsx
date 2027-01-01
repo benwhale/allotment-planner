@@ -1,5 +1,6 @@
 import { CalendarPlus, Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   calendarFile,
   type VisitInput,
@@ -10,7 +11,8 @@ import {
 } from '@/domain/calendar';
 import { yearOf } from '@/domain/dates';
 import { capital, plural } from '@/domain/reasons';
-import { dayAhead } from '@/domain/tasks';
+import { dayAhead, placePlantings, settingOut, settingOutWords } from '@/domain/tasks';
+import type { Task } from '@/domain/types';
 import { canShareFiles, handOver } from '@/services/backup';
 import { useForecasts } from '@/services/forecast';
 import { useFrostDates, usePlotTime } from '@/services/weather';
@@ -23,6 +25,8 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { showToast } from '@/ui/Toast';
 import { namesIn } from './day';
 import { useRecords } from './records';
+import { SHEET_DETAIL, SHEET_TITLE } from './SheetRow';
+import { useTapeUnit } from './tape';
 
 const DAYS = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'
   .split(' ')
@@ -46,16 +50,27 @@ export function RemindersView() {
   return input ? <Reminders input={input} /> : <Loading label="Looking up the jobs" />;
 }
 
-function useVisitInput(): VisitInput | undefined {
+interface Input extends VisitInput {
+  /** How deep and where a crop goes in, for the notes of a reminder. */
+  how: (task: Task) => string;
+}
+
+function useVisitInput(): Input | undefined {
   const { date: today, hour } = usePlotTime();
   const records = useRecords();
   const frost = useFrostDates(yearOf(today));
   const forecasts = useForecasts()?.of;
+  const unit = useTapeUnit();
   return useMemo(() => {
     if (!records?.plot || !forecasts) return undefined;
     const { plot, library, taskStates, customTasks } = records;
     const outlook = { library, today, hour, frost, frostSettings: plot.frost, forecasts };
+    const placed = placePlantings(records, outlook);
     return {
+      how: (task) => {
+        const how = settingOut(task, placed, records.beds, plot.northBearingDeg);
+        return how ? settingOutWords(how, unit) : '';
+      },
       tasks: yearOfTasks(records, outlook),
       states: taskStates,
       customTasks,
@@ -63,21 +78,22 @@ function useVisitInput(): VisitInput | undefined {
       today,
       hour,
     };
-  }, [records, today, hour, frost, forecasts]);
+  }, [records, today, hour, frost, forecasts, unit]);
 }
 
-function Reminders({ input }: { input: VisitInput }) {
+function Reminders({ input }: { input: Input }) {
+  const navigate = useNavigate();
   const [weekday, setWeekday] = useState(SATURDAY);
   const [hour, setHour] = useState(MORNING);
   const [jobs, setJobs] = useState<WhichJobs>('all');
   const [error, setError] = useState<string>();
-  const { names, today } = input;
+  const { names, today, how } = input;
   const visits = useMemo(
     () => visitsAhead(input, { weekday: Number(weekday), hour: Number(hour), jobs }),
     [input, weekday, hour, jobs],
   );
   const makeFile = () => {
-    const text = calendarFile(visits, { hour: Number(hour), names, today, now: Date.now() });
+    const text = calendarFile(visits, { hour: Number(hour), names, today, now: Date.now(), how });
     return new File([text], `allotment-jobs-${today}.ics`, { type: 'text/calendar' });
   };
   const canShare = canShareFiles(new File([''], 'a.ics', { type: 'text/calendar' }));
@@ -179,8 +195,19 @@ function Reminders({ input }: { input: VisitInput }) {
             It can’t warn of frost or say when to water, because both hang on the weather of the
             day. Look at Today for those.
           </li>
+          <li>
+            It leaves out the small jobs of the month, such as cleaning the tools, because they have
+            no day. The sheet for the shed has those as well.
+          </li>
         </ul>
       </Card>
+      <List label="On paper">
+        <ListRow
+          title={SHEET_TITLE}
+          detail={SHEET_DETAIL}
+          onSelect={() => navigate('/today/sheet')}
+        />
+      </List>
     </div>
   );
 }
