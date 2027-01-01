@@ -234,6 +234,7 @@ test('past crops tell the rotation what to leave out, and a bed can be renamed',
   await block(page, 'Add what grew here before').click();
   const before = page.getByRole('dialog', { name: 'What grew in Bed 1?' });
   await before.getByRole('radio', { name: '2025' }).click();
+  await before.getByRole('button', { name: 'Show all other crops' }).click();
   await before.getByRole('button', { name: 'Potato, first early' }).click();
   await before.getByRole('searchbox', { name: 'Find a crop' }).fill('garl');
   const garlic = before.getByRole('button', { name: 'Garlic' });

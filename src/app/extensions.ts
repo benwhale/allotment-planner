@@ -68,6 +68,13 @@ export interface SheetProps {
   target: MapTarget;
 }
 
+export interface SeveralProps {
+  /** Those that were ticked: one or more. */
+  beds: readonly Bed[];
+  /** Call it once everything has been saved. */
+  onDone: () => void;
+}
+
 export type TargetRecord = Bed | Tree | Structure | Area;
 
 interface ForTargets extends Ordered {
@@ -105,7 +112,13 @@ interface SheetActionBase extends ForTargets {
    * It can write down something that was done, so "Log" offers it as well, in these words. `params`
    * go into the address beside `do`, for a `Component` that has to know that it is done already.
    */
-  log?: { order: number; label: string; params?: Record<string, string> };
+  log?: {
+    order: number;
+    label: string;
+    params?: Record<string, string>;
+    /** Writes the same down for several beds in one step to undo. "Log" then lets beds be ticked. */
+    Several?: ComponentType<SeveralProps>;
+  };
   /**
    * Not one of the buttons at the top of the sheet, of which there are three at most. It is in the
    * long-press menu, and in "Log" or else at the end of the sheet.

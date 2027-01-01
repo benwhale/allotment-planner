@@ -1,7 +1,7 @@
 import { firstStage, harvestWords, STAGES, stageWords } from '@/domain/schedule';
 import type { ISODate, StageKey } from '@/domain/types';
 import type { Proposal, Sowing } from '../model/propose';
-import { dayWords, windowWords } from '../model/words';
+import { aboutWords, dayWords, windowWords } from '../model/words';
 
 /** The dates that follow from each other: sow, harden off, plant out, pick. */
 export function DateChain({ proposal, today }: { proposal: Proposal; today: ISODate }) {
@@ -33,7 +33,12 @@ function Dates({
     const when = plan[stage];
     const words = stageWords(stage, crop, wish.method);
     const done = actual[stage];
-    if (done) return [[stage, words.done, dayWords(done, today)]];
+    if (done) {
+      const isRough = wish.started?.isRough;
+      return [
+        [stage, words.done, isRough ? `About ${aboutWords(done, today)}` : dayWords(done, today)],
+      ];
+    }
     if (!when || stage === 'lastHarvest' || (stage === 'clear' && plan.firstHarvest)) return [];
     if (stage !== 'firstHarvest') return [[stage, words.todo, windowWords(stage, when, today)]];
     return [[stage, harvestWords(crop).verb, `About ${harvestWhen(sowing, today)}`]];

@@ -24,6 +24,7 @@ import { MonthField } from './MonthField';
 import { MonthStrip } from './MonthStrip';
 import { More } from './More';
 import { Notice } from './Notice';
+import { Paper, PaperRow, PaperSection } from './Paper';
 import { SeedStamp } from './SeedStamp';
 import { SegmentedControl } from './SegmentedControl';
 import { Stamp } from './Stamp';
@@ -74,6 +75,31 @@ describe('stamps', () => {
   it('a drop that stands alone can be given a name', () => {
     render(<DropletGauge fill={0.4} label="About two fifths full" />);
     expect(screen.getByRole('img', { name: 'About two fifths full' })).toBeTruthy();
+  });
+});
+
+describe('paper', () => {
+  it('is black on white in every theme, and reads as a list for each place', () => {
+    render(
+      <Paper title="May 2026">
+        <PaperSection title="Bed 2">
+          <PaperRow title="Sow carrots" aside="4 to 18 May" />
+          <PaperRow title="Net the peas" />
+        </PaperSection>
+      </Paper>,
+    );
+    const paper = screen.getByRole('article', { name: 'May 2026' });
+    expect(paper.dataset.theme).toBe('sun');
+    const rows = within(screen.getByRole('list', { name: 'Bed 2' })).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Sow carrots, 4 to 18 May',
+      'Net the peas',
+    ]);
+  });
+
+  it('has boxes for a pencil, which nobody can press', () => {
+    render(<PaperRow title="Sow carrots" />);
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });
 

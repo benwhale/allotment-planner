@@ -1,10 +1,15 @@
+import { useState } from 'react';
 import { monthOf } from '@/domain/dates';
+import { formatAbout } from '@/domain/reasons';
 import { cropNoun, monthAhead, usualMonths } from '@/domain/schedule';
-import type { Crop } from '@/domain/types';
+import { startAnswers } from '@/domain/tasks';
+import type { Crop, ISODate } from '@/domain/types';
+import { Button } from '@/ui/Button';
+import { ChipChoice } from '@/ui/ChipChoice';
 import { SelectField, TextField } from '@/ui/Fields';
 import { MonthField } from '@/ui/MonthField';
 import { SegmentedControl } from '@/ui/SegmentedControl';
-import { guessStarted, type Place, type Proposal, startsAs } from '../model/propose';
+import { guessStarted, type Place, type Proposal, type Started, startsAs } from '../model/propose';
 import { growBy, type Own, sayWhen, type When, whenOf } from '../model/when';
 
 const NAMES: Record<When, string> = {
@@ -95,15 +100,14 @@ export function WhenFields({
           ]}
           onChange={(as) =>
             onChange({
-              started: isLog
-                ? { as, date: started.date }
-                : guessStarted({ crop, variety }, place, as),
+              started: isLog ? { ...started, as } : guessStarted({ crop, variety }, place, as),
               method: undefined,
             })
           }
         />
       )}
-      {started && (
+      {started?.isRough && <RoughDay started={started} today={today} onChange={onChange} />}
+      {started && !started.isRough && (
         <TextField
           type="date"
           label={started.as === 'planted' ? 'Planted on' : 'Sown on'}
@@ -116,7 +120,41 @@ export function WhenFields({
           }
         />
       )}
+      {started && (
+        <Button
+          variant="quiet"
+          className="-ml-4 self-start"
+          onClick={() => onChange({ started: turned(started, today) })}
+        >
+          {started.isRough ? 'I know the day' : 'I only know roughly'}
+        </Button>
+      )}
     </>
+  );
+}
+
+/** From a day to the part of the month that it is in, and back. */
+function turned({ as, date, isRough }: Started, today: ISODate): Started {
+  if (isRough) return { as, date };
+  const near = startAnswers(date, today).find((one) => formatAbout(one.date) === formatAbout(date));
+  return { as, date: near?.date ?? date, isRough: true };
+}
+
+/** 'About mid May', for whoever writes it down long after. */
+function RoughDay({
+  started,
+  today,
+  onChange,
+}: Pick<FieldsProps, 'onChange'> & { started: Started; today: ISODate }) {
+  // The choices stay where they are while one is picked.
+  const [around] = useState(started.date);
+  return (
+    <ChipChoice
+      label={`${started.as === 'planted' ? 'Planted' : 'Sown'} about`}
+      options={startAnswers(around, today)}
+      value={started.date}
+      onChange={(date) => onChange({ started: { ...started, date } })}
+    />
   );
 }
 

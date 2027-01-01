@@ -6,7 +6,7 @@ import { describeReasons } from '../reasons';
 import { aDay } from '../schedule/test-crops';
 import { placePlantings } from '../tasks';
 import { aBed, aRow, namesOf, outlook, records } from '../tasks/test-plot';
-import type { Alert, Bed, Planting, RainReading, TaskState, WeatherDay } from '../types';
+import type { Alert, Bed, Planting, Problem, RainReading, TaskState, WeatherDay } from '../types';
 import { alertPlants, alerts, decisionKeys, meshedBeds, putOffUntil } from '.';
 import { blightPeriods } from './weather';
 
@@ -66,14 +66,18 @@ interface Setting {
   beds?: Bed[];
   states?: TaskState[];
   rainReadings?: RainReading[];
+  problems?: readonly Problem[];
 }
 
-function look(plantings: Planting[], { today, weather, beds, states = [], rainReadings }: Setting) {
+function look(
+  plantings: Planting[],
+  { today, weather, beds, states = [], rainReadings, problems = builtInProblems }: Setting,
+) {
   const all = records({ plantings, ...(beds && { beds }) });
   const view = outlook({ today, library, weather, hour: 9 });
   const placed = placePlantings(all, view);
   const decisions = new Map(states.map((state) => [state.taskKey, state]));
-  const found = alerts(placed, builtInProblems, { ...view, rainReadings }, decisions);
+  const found = alerts(placed, problems, { ...view, rainReadings }, decisions);
   return { found, placed, plants: (alert: Alert) => alertPlants(alert, placed, namesOf(all)) };
 }
 const ofKind = (found: Alert[], kind: Alert['kind']) => found.filter((a) => a.kind === kind);
@@ -221,9 +225,21 @@ describe('covers', () => {
       title: 'Cover against carrot fly',
       problemId: 'carrot-fly',
       from: '2027-05-01',
-      to: '2027-06-30',
+      // The day by which these are likely to be lifted. The flies are about for a month more.
+      to: '2027-09-29',
     });
-    expect(alert?.whatToDo).toContain('until Wed 30 Jun');
+  });
+
+  it('leaves the mesh on carrots all summer, because the second flies come in July', () => {
+    const [spring] = look([carrots], { today: '2027-05-03' }).found;
+    const states = decided(spring, { doneAt: '2027-05-03' });
+    for (const today of ['2027-07-01', '2027-07-10', '2027-07-28', '2027-10-31']) {
+      expect(look([carrots], { today, beds: meshed }).found, today).toEqual([]);
+      expect(look([carrots], { today, states }).found, today).toEqual([]);
+    }
+    const parsnips = { ...carrots, id: 'parsnips', cropId: 'parsnip' };
+    const [off] = look([parsnips], { today: '2027-11-02', beds: meshed }).found;
+    expect(off).toMatchObject({ title: 'The mesh can come off', from: '2027-10-31' });
   });
 
   it('says nothing without a host, and nothing of a bed that is covered', () => {
@@ -262,36 +278,50 @@ describe('covers', () => {
     expect(look([kale], { today: '2027-11-20', states }).found).toEqual([]);
   });
 
+  /** As if a pest of carrots were about twice, with time between to take the mesh off. */
+  const problems = builtInProblems.map(
+    (problem): Problem =>
+      problem.id === 'carrot-fly'
+        ? {
+            ...problem,
+            riskWindows: [
+              ['05-01', '06-30'],
+              ['08-01', '09-30'],
+            ],
+          }
+        : problem,
+  );
+
   it('leaves the mesh on for as long as another crop in the bed needs it', () => {
     const together = [carrots, { ...leeks, bedId: '1' }];
     const beds = [aBed('1', { cover: 'mesh' })];
-    expect(look(together, { today: '2027-07-05', beds }).found).toEqual([]);
-    const alone = look([carrots, leeks], { today: '2027-07-05', beds });
+    expect(look(together, { today: '2027-07-05', beds, problems }).found).toEqual([]);
+    const alone = look([carrots, leeks], { today: '2027-07-05', beds, problems });
     const off = alone.found.find((alert) => alert.title === 'The mesh can come off');
     expect(off?.affects).toEqual([{ plantingId: 'carrots' }]);
     expect(off && meshedBeds(off, alone.placed)).toEqual(['1']);
   });
 
-  it('warns of the second time that carrot fly is about, once the mesh is off', () => {
+  it('warns of the second time that a pest is about, once the mesh is off', () => {
     const today = '2027-07-28';
-    const { found, placed } = look([carrots], { today });
+    const { found, placed } = look([carrots], { today, problems });
     expect(found.map((alert) => alert.title)).toEqual(['Cover against carrot fly']);
     expect(found[0] && meshedBeds(found[0], placed)).toEqual([]);
-    expect(look([carrots], { today, beds: meshed }).found).toEqual([]);
+    expect(look([carrots], { today, beds: meshed, problems }).found).toEqual([]);
     // "Not this year" holds for both times, and "It's covered" for one.
-    const [spring] = look([carrots], { today: '2027-05-03' }).found;
+    const [spring] = look([carrots], { today: '2027-05-03', problems }).found;
     const refused = decided(spring, { state: 'dismissed' });
-    expect(look([carrots], { today, states: refused }).found).toEqual([]);
+    expect(look([carrots], { today, states: refused, problems }).found).toEqual([]);
     const covered = decided(spring, { doneAt: '2027-05-03' });
-    expect(look([carrots], { today, states: covered }).found).toHaveLength(1);
+    expect(look([carrots], { today, states: covered, problems }).found).toHaveLength(1);
   });
 
   it('takes a ticked job of covering with mesh for a cover, for the season that comes next', () => {
-    const [warned] = look([carrots], { today: '2027-05-03' }).found;
+    const [warned] = look([carrots], { today: '2027-05-03', problems }).found;
     const [state] = decided(warned, { doneAt: '2027-04-17' });
     const states = state ? [{ ...state, taskKey: 'carrots:protect:mesh' }] : [];
     const titles = (today: string) =>
-      look([carrots], { today, states }).found.map((alert) => alert.title);
+      look([carrots], { today, states, problems }).found.map((alert) => alert.title);
     expect(titles('2027-05-03')).toEqual([]);
     expect(titles('2027-07-05')).toEqual(['The mesh can come off']);
     expect(titles('2027-07-28')).toEqual(['Cover against carrot fly']);

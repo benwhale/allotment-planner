@@ -8,9 +8,6 @@ import { yearOf } from '@/domain/dates';
 import { describeReasons } from '@/domain/reasons';
 import {
   diseaseWords,
-  type HistoryCrop,
-  nounList,
-  type RotationContext,
   recordStart,
   rotationGroups,
   seasonAfter,
@@ -23,6 +20,7 @@ import { Loading } from '@/ui/EmptyState';
 import { Stamp } from '@/ui/Stamp';
 import { useReasonNames } from '../names';
 import { BeforeDialog } from './BeforeDialog';
+import { cropWords } from './crop-words';
 
 /** What grew here year by year, what is planned too soon, and what can come back when. */
 export function RotationSection({ target }: SheetProps) {
@@ -73,7 +71,7 @@ export function RotationSection({ target }: SheetProps) {
                       <span key={group} className="mt-1 block">
                         <Stamp
                           mark={<span className="font-bold">{rotationGroups[group].letter}</span>}
-                          detail={cropList(crops, ctx)}
+                          detail={cropWords(crops, ctx)}
                         >
                           {rotationGroups[group].name}
                         </Stamp>
@@ -87,7 +85,12 @@ export function RotationSection({ target }: SheetProps) {
       <Button variant="secondary" block onClick={() => setAdding(true)}>
         Add what grew here before
       </Button>
-      <BeforeDialog bed={bed} ctx={ctx} open={isAdding} onClose={() => setAdding(false)} />
+      <BeforeDialog
+        bed={bed}
+        rotation={rotation}
+        open={isAdding}
+        onClose={() => setAdding(false)}
+      />
     </div>
   );
 }
@@ -112,6 +115,3 @@ function TooSoon({ all }: { all: BedRotation['tooSoon'] }) {
     </ul>
   );
 }
-
-const cropList = (crops: readonly HistoryCrop[], ctx: RotationContext): string =>
-  nounList(crops.map(({ cropId }) => (cropId && ctx.crops(cropId)) || { name: 'Green manure' }));

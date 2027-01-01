@@ -151,3 +151,35 @@ it('keeps hosts out of a bed after a disease of the soil was logged there', asyn
   });
   expect(found).toMatchObject([{ problemId: 'clubroot', avoidUntilYear: 2034 }]);
 });
+
+it('writes a note for several places, each with photos of its own, in one step', async () => {
+  const { on, plot, live, undo, place } = await setUp();
+  const other = { bedId: (await on.repo.add('beds', aBed(plot.id))).result.id };
+  const draft = { date, text: 'Slugs', place, also: [other], photos: [aPhoto('a')] };
+  const step = await saveNote('Note', draft, undefined, on);
+  const notes = await live('notes');
+  expect(notes.map(({ bedId }) => bedId).sort()).toEqual([place.bedId, other.bedId].sort());
+  expect(await live('photos')).toHaveLength(2);
+  // One goes with its photo, and the other keeps its own.
+  const deleted = await removeEntry('Delete', 'notes', notes[0], on);
+  const [left] = await live('notes');
+  expect((await live('photos')).map(({ id }) => id)).toEqual(left.photoIds);
+  await undo(deleted);
+  await undo(step);
+  expect([await live('notes'), await live('photos')]).toEqual([[], []]);
+});
+
+it('logs a problem in several places, each with its own plants', async () => {
+  const { on, plot, live, undo, place } = await setUp();
+  const other = { bedId: (await on.repo.add('beds', aBed(plot.id))).result.id };
+  const draft = { date, title: 'Slugs', severity: 1 as const, photos: [] };
+  const also = [{ place: other, plantingId: 'there' }];
+  const said = { ...draft, place, plantingId: 'here', also };
+  const step = await saveProblem('Problem', said, date, undefined, on);
+  const byBed = Object.fromEntries(
+    (await live('problemLogs')).map(({ bedId, plantingId }) => [bedId, plantingId]),
+  );
+  expect(byBed).toEqual({ [place.bedId]: 'here', [other.bedId]: 'there' });
+  await undo(step);
+  expect(await live('problemLogs')).toEqual([]);
+});

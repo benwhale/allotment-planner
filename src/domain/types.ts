@@ -274,10 +274,20 @@ export const PlotSchema = stored({
 });
 export type Plot = z.infer<typeof PlotSchema>;
 
+/** Where a bed was before it was moved, turned or given another size. */
+export const EarlierPlaceSchema = z.strictObject({
+  until: ISODateSchema, // the first day on which it was no longer like this
+  shape: ShapeSchema,
+  /** The corner that its crops were measured from, measured from the one that they are now. */
+  corner: z.strictObject({ x: z.number(), y: z.number() }),
+});
+export type EarlierPlace = z.infer<typeof EarlierPlaceSchema>;
+
 export const BedSchema = stored({
   plotId: Id,
   name: z.string().min(1),
   shape: ShapeSchema,
+  earlier: z.array(EarlierPlaceSchema).optional(), // the oldest first, kept by the repository
   z: z.number(),
   use: z.enum(['annual', 'perennial', 'nursery', 'fallow']),
   noDig: z.boolean().optional(), // absent = as `isNoDig` in domain/beds.ts takes it from the use
@@ -640,6 +650,11 @@ export const PinSchema = z.strictObject({
   sooner: z.int().nonnegative(),
   /** For planting out: the days of hardening off to make do with, once that had begun. */
   hardenDays: z.int().nonnegative().optional(),
+  /**
+   * For the first harvest: it is no date that stays. It is so many days later than the library's days
+   * make it, or sooner when negative, because of how warm it is while this sowing grows.
+   */
+  shiftDays: z.int().optional(),
   /** The first day for starting the crop then. A pin for another season's start does not count. */
   start: ISODateSchema.optional(),
 });
@@ -784,6 +799,7 @@ export const SeedPacketSchema = stored({
   unit: z.enum(['seeds', 'g', 'sets', 'tubers', 'cloves', 'plants']).optional(),
   testedOn: ISODateSchema.optional(), // passed a germination test on this day
   finishedOn: ISODateSchema.optional(), // used up
+  photoIds: z.array(Id).optional(), // the front and the back of it, say
   notes: z.string().optional(),
 }).refine((p) => p.count === undefined || p.unit !== undefined, {
   error: 'Say what is counted',
@@ -819,6 +835,23 @@ export const RainReadingSchema = stored({
   mm: z.number().nonnegative(),
 });
 export type RainReading = z.infer<typeof RainReadingSchema>;
+
+/** The lowest that a max-min thermometer on the plot has shown since it was last set back. */
+export const ColdReadingSchema = stored({
+  plotId: Id,
+  date: ISODateSchema, // read, and set back again
+  since: ISODateSchema, // set back before that, always an earlier day
+  minC: z.number().min(-40).max(40),
+  /**
+   * The lowest that the weather service had for the same nights when this was saved. Kept, because
+   * the service reaches back only three months. Absent when it was not known.
+   */
+  areaMinC: z.number().optional(),
+}).refine(({ since, date }) => since < date, {
+  error: 'It was read before it was set back',
+  path: ['since'],
+});
+export type ColdReading = z.infer<typeof ColdReadingSchema>;
 
 /** The bed condition ledger. */
 export const AmendmentSchema = stored({

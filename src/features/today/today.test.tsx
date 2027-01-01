@@ -724,7 +724,7 @@ describe('the jobs of the month', () => {
     const stores = 'Check the crops in store';
     expect(inMonth()).toEqual([compost, stores, leaves, seed]);
     expect((await rowOf(/^Get in compost/)).textContent).toContain(
-      'A no-dig bed gets 2.5 to 5 cm on top each year. At 2.5 cm, 1 bed takes about 90 litres.',
+      'A no-dig bed gets 2.5 to 5 cm on top each year. At 2.5 cm, 1 bed takes about 90 litres, or 2 bags of 50.',
     );
 
     await tick(`Done: ${leaves}`);

@@ -5,10 +5,13 @@ import { capital } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import type { Placed } from '@/domain/tasks';
 import type { Crop, ISODate, Problem, ProblemLog } from '@/domain/types';
+import type { PhotoDraft } from '@/services/photos/drafts';
+import { PhotoField, usePhotoDrafts } from '@/services/photos/PhotoField';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
 import { LongTextField, SearchField, SelectField, SwitchRow } from '@/ui/Fields';
+import { plural } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { isGrowing, usePlaced, writable } from '../data';
 import { type JournalRecords, type Place, SEVERITY } from '../model/entries';
@@ -16,8 +19,7 @@ import { harmOf, likelyNow, searchProblems, soilWords } from '../model/problems'
 import { saveProblem } from '../writes';
 import { useDraftField, useFormDraft } from './form-draft';
 import { placeOf } from './NoteForm';
-import { PhotoField, usePhotoDrafts } from './PhotoField';
-import { DayField, PlaceField } from './parts';
+import { AlsoField, DayField, elsewhere, PlaceField } from './parts';
 
 interface Named {
   title: string;
@@ -41,7 +43,13 @@ export function ProblemForm({
   const plot = usePlaced();
   const kept = useFormDraft('problem', known, !before);
   const [place, setPlace] = useDraftField<Place | null>(kept, 'place', known ?? placeOf(before));
-  const drafts = usePhotoDrafts(kept, before?.photoIds);
+  const drafts = usePhotoDrafts(
+    useDraftField<PhotoDraft[]>(
+      kept,
+      'photos',
+      (before?.photoIds ?? []).map((id) => ({ id })),
+    ),
+  );
   const { photos } = drafts;
   const [named, setNamed] = useDraftField<Named | null>(
     kept,
@@ -60,6 +68,7 @@ export function ProblemForm({
     before && (before.plantingId ?? ''),
   );
   const [notes, setNotes] = useDraftField(kept, 'notes', before?.notes ?? '');
+  const [also, setAlso] = useDraftField<Place[]>(kept, 'also', []);
   const [date, setDate] = useDraftField(kept, 'date', before?.date ?? today);
   const [isOver, setIsOver] = useState(before?.resolvedAt !== undefined);
   const [isSaving, saveOnce, letAgain] = useSaving();
@@ -109,13 +118,20 @@ export function ProblemForm({
 
   const { problem, title } = named;
   // The only crop there now that gets it is the one that has it.
-  const now = plants.filter(isGrowing);
-  const hosts = problem ? now.filter(({ ctx }) => harmOf(problem, ctx.crop) > 0) : now;
-  const usual = hosts.length === 1 ? hosts[0]?.planting.id : undefined;
+  const usual = place ? hostIn(place, problem, plants) : undefined;
   const plantingId = (asked ?? usual) || undefined;
   const save = async () => {
     if (!place) return;
-    const said = before ? `${title}: changed` : `${title}: logged`;
+    const others = elsewhere(place, also).map((other) => ({
+      place: other,
+      // Somebody said that it is the bed as a whole, so it is there as well.
+      plantingId: asked === '' ? undefined : hostIn(other, problem, plot.placed),
+    }));
+    const said = before
+      ? `${title}: changed`
+      : others.length > 0
+        ? `${title}: logged in ${plural(others.length + 1, 'place')}`
+        : `${title}: logged`;
     const draft = {
       date,
       title,
@@ -124,6 +140,7 @@ export function ProblemForm({
       plantingId,
       notes: notes.trim() || undefined,
       place,
+      also: others,
       photos,
       isOver,
     };
@@ -154,6 +171,14 @@ export function ProblemForm({
         </Button>
       </div>
       {placeField}
+      {!before && place && (
+        <AlsoField
+          place={place}
+          value={elsewhere(place, also)}
+          journal={journal}
+          onChange={setAlso}
+        />
+      )}
       <SegmentedControl
         label="How bad is it?"
         showLabel
@@ -200,6 +225,22 @@ export function ProblemForm({
       {!place && <p className="text-small">Say where it is first.</p>}
     </div>
   );
+}
+
+/** The only crop that grows there now and gets it. */
+function hostIn(
+  place: Place,
+  problem: Problem | undefined,
+  placed: readonly Placed[],
+): string | undefined {
+  if (!('bedId' in place)) return undefined;
+  const hosts = placed.filter(
+    (one) =>
+      one.planting.bedId === place.bedId &&
+      isGrowing(one) &&
+      (!problem || harmOf(problem, one.ctx.crop) > 0),
+  );
+  return hosts.length === 1 ? hosts[0]?.planting.id : undefined;
 }
 
 /** With the one that the entry was about, however long that has been gone. */

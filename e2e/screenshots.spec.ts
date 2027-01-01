@@ -332,6 +332,15 @@ const screens: Picture[] = [
   },
   { name: 'calendar', path: './#/plan/calendar?month=3&show=all', fullPage: true },
   { name: 'rotation-plan', path: './#/plan/rotation', fullPage: true },
+  { name: 'rotation-all-beds', path: './#/plan/before', fullPage: true },
+  {
+    name: 'rotation-ask',
+    path: './#/plan/before',
+    steps: async (page) => {
+      await page.getByRole('button', { name: 'Fill in the blanks' }).click();
+      await rest(page);
+    },
+  },
   {
     name: 'gaps',
     path: './#/plan/gaps',
@@ -433,6 +442,26 @@ const screens: Picture[] = [
   { name: 'problem', path: './#/problems/clubroot', fullPage: true },
   { name: 'journal', path: './#/journal' },
   { name: 'log', path: './#/log' },
+  {
+    name: 'log-several-where',
+    path: './#/log/condition',
+    steps: async (page) => {
+      for (const name of ['Tick Bed 2', 'Tick Bed 3', 'Tick Bed 4']) {
+        await page.getByRole('checkbox', { name }).check();
+      }
+    },
+  },
+  {
+    name: 'log-several-what',
+    path: './#/log/condition',
+    steps: async (page) => {
+      await page.getByRole('checkbox', { name: 'Tick Bed 2' }).check();
+      await page.getByRole('checkbox', { name: 'Tick Bed 3' }).check();
+      await page.getByRole('button', { name: 'Go on with 2 beds' }).click();
+      await page.getByRole('button', { name: 'Fed', exact: true }).click();
+      await page.getByRole('button', { name: 'Tomato feed' }).click();
+    },
+  },
   {
     name: 'log-sowing',
     path: './#/log/plant',

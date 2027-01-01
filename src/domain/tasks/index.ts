@@ -11,6 +11,7 @@ export * from './harvest';
 export * from './month';
 export * from './names';
 export type { PlotContents } from './plot-contents';
+export * from './setting-out';
 export * from './visit';
 export * from './weather-words';
 export * from './when';
