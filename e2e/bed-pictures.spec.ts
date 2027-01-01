@@ -63,6 +63,7 @@ test('pictures of the bed sheet', async ({ page }, info) => {
   await openSection(page, 'Rotation');
   await press('Add what grew here before');
   const before = page.getByRole('dialog', { name: 'What grew in Bed 1?' });
+  await before.getByRole('button', { name: 'Show all other crops' }).click();
   await before.getByRole('button', { name: 'Potato, first early' }).click();
   await shoot('rotation-before');
   await before.getByRole('radio', { name: '2023' }).click();

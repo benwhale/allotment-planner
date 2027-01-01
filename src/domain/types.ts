@@ -831,6 +831,23 @@ export const RainReadingSchema = stored({
 });
 export type RainReading = z.infer<typeof RainReadingSchema>;
 
+/** The lowest that a max-min thermometer on the plot has shown since it was last set back. */
+export const ColdReadingSchema = stored({
+  plotId: Id,
+  date: ISODateSchema, // read, and set back again
+  since: ISODateSchema, // set back before that, always an earlier day
+  minC: z.number().min(-40).max(40),
+  /**
+   * The lowest that the weather service had for the same nights when this was saved. Kept, because
+   * the service reaches back only three months. Absent when it was not known.
+   */
+  areaMinC: z.number().optional(),
+}).refine(({ since, date }) => since < date, {
+  error: 'It was read before it was set back',
+  path: ['since'],
+});
+export type ColdReading = z.infer<typeof ColdReadingSchema>;
+
 /** The bed condition ledger. */
 export const AmendmentSchema = stored({
   bedId: Id,

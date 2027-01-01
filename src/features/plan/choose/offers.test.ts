@@ -162,11 +162,15 @@ describe('what is on the list', () => {
 
 it('says how much an amount comes to', () => {
   const tomato = { crop: crop('tomato'), item: {} };
-  expect(howMuchWords(tomato, { plants: 6, asked: 6 }, 2)).toBe('6 plants, for about 11 kg.');
-  expect(howMuchWords(tomato, null, 2)).toBe('6 plants, for about 11 kg.');
+  expect(howMuchWords(tomato, { plants: 6, asked: 6 }, 2)).toBe(
+    '6 plants. Half of UK growers get about 4 to 17 kg from that much ground.',
+  );
+  expect(howMuchWords(tomato, null, 2)).toBe(
+    '6 plants. Half of UK growers get about 4 to 17 kg from that much ground.',
+  );
   const many = { ...tomato, item: { plants: 20 } };
   expect(howMuchWords(many, { plants: 8, asked: 20 }, 2)).toBe(
-    '20 plants, for about 36 kg. A bed holds about 8. The usual for 2 people is 6.',
+    '20 plants. Half of UK growers get about 15 to 56 kg from that much ground. A bed holds about 8. The usual for 2 people is 6.',
   );
   const parsley = { crop: crop('parsley'), item: {} };
   expect(howMuchWords(parsley, { plants: 10, asked: 10 }, 2)).toBe(

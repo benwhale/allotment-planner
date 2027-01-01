@@ -21,7 +21,14 @@ import {
 import { later } from '../schedule/anchors';
 import { isInBed } from '../schedule/reflow';
 import { companyOf, fitOf, hostOf, type Standing, standing } from '../sharing';
-import { growTogether, supportJobs, supportNeeds, supportOf, supportPieces } from '../spacing';
+import {
+  growTogether,
+  supportCanes,
+  supportJobs,
+  supportNeeds,
+  supportOf,
+  supportPieces,
+} from '../spacing';
 import type {
   Amendment,
   Bed,
@@ -196,6 +203,7 @@ function putUpFor(one: Placed, bed: Bed, all: readonly Placed[]): TaskContext['p
   return {
     pieces: supportPieces(support, fit).length,
     needs: supportNeeds(support, fit, crop),
+    canes: supportCanes(support, fit, crop),
   };
 }
 
