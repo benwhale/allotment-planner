@@ -106,7 +106,7 @@ Everything needed to map the plot, plant it, and see correct state on a phone.
 ### Release 3: "Lives at home"
 
 - Sync, so that phone and PC share data (S1, 03 §8).
-- Printable plan and sowing calendar.
+- Printable plan and sowing calendar. The jobs of a month can be printed already: "Sheet for the shed" (02 §4.1).
 - Notifications for frost and watering once installed. (Dated jobs can ring already, through the phone's own calendar: 02 §4.7e.)
 
 ### Not in scope (for now)
