@@ -1,10 +1,10 @@
 /** What this feature adds to the map: the plants, and the outline of what is being planted. */
 import { useMemo, useState } from 'react';
 import { type Art, drawSupport } from '@/art';
-import { rotationOf, toWorld } from '@/domain/geometry';
+import { cornerShift, rotationOf, toWorld } from '@/domain/geometry';
 import { apart } from '@/domain/rotation';
 import type { SupportPiece } from '@/domain/spacing';
-import { type Held, type HeldLook, shiftOf } from '@/map';
+import type { Held, HeldLook } from '@/map';
 import type { MapLayer, MapSource, Scene, SceneNode } from '@/map/types';
 import { usePlantings } from './data';
 import { looksOn } from './model/looks';
@@ -56,15 +56,13 @@ function createSupportMarks(): (scene: Scene) => readonly SceneNode[] {
   return ({ plants: looks, layout, stored, crops }) => {
     if (crops !== 'drawn') return [];
     const now = new Map<string, { made: Made; mark: Mark }>();
-    const beds = new Map(layout.beds.map((bed) => [bed.id, bed]));
+    const beds = new Map(layout.beds.map(({ id, shape }) => [id, shape]));
     const before = new Map(stored.beds.map(({ id, shape }) => [id, shape]));
     // The looks are those of every source, and only the ones of this feature say what holds them up.
-    for (const look of looks as readonly HeldLook[]) {
-      const { plantingId, bedId, planned = false, seed, held } = look;
-      const bed = beds.get(bedId);
-      if (!bed || !held) continue;
-      const { shape } = bed;
-      const shift = shiftOf(look, bed, before.get(bedId));
+    for (const { plantingId, bedId, planned = false, seed, held } of looks as readonly HeldLook[]) {
+      const shape = beds.get(bedId);
+      if (!shape || !held) continue;
+      const shift = cornerShift(before.get(bedId) ?? shape, shape);
       held.pieces.forEach((piece, i) => {
         const key = `support:${plantingId}:${i}`;
         const turnDeg = piece.deg + rotationOf(shape);

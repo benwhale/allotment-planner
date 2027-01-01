@@ -1,8 +1,7 @@
 /** The size of the plot, its ground and where its north is. */
 import { db, type RecordPatch, readLayout, repo, type Tx } from '@/db';
-import { placesMoved } from '@/domain/beds';
 import { translate, type Vec } from '@/domain/geometry';
-import type { Bed, Plot, Polygon, Shape, Surface } from '@/domain/types';
+import type { Plot, Polygon, Shape, Surface } from '@/domain/types';
 import { isDeepEqual, type MapLayout, type MapTurn } from '@/map';
 import {
   attempt,
@@ -83,13 +82,8 @@ async function storeSize(size: Size, by: Vec): Promise<number | null> {
     label,
     async (tx) => {
       if (by.x !== 0 || by.y !== 0) {
-        // Nothing has moved: it is measured from another corner, in earlier years as well.
-        for (const thing of thingsOn(layout)) {
-          const { target, record, shape } = thing;
-          if (target.kind === 'bed')
-            await tx.update('beds', target.id, placesMoved(record as Bed, by));
-          else await put(tx, thing, translate(shape, by.x, by.y));
-        }
+        for (const thing of thingsOn(layout))
+          await put(tx, thing, translate(thing.shape, by.x, by.y));
       }
       const boundary = plot.boundary && boundaryAfter(plot.boundary, size, by);
       const patch = { widthCm: size.w, heightCm: size.h, ...(boundary && { boundary }) };

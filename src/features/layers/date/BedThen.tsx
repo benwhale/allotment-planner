@@ -1,13 +1,12 @@
 import type { SheetProps } from '@/app/extensions';
-import { useCatalogue } from '@/db';
-import { shiftThen } from '@/domain/beds';
+import { useCatalogue, useLayout } from '@/db';
 import { toldApart } from '@/domain/geometry';
 import { treesIn } from '@/domain/influences';
 import { cropNoun, treeSeason } from '@/domain/schedule';
 import { useForecasts } from '@/services/forecast';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
-import { useDrawnDate, useDrawnLayout, useGrown } from '../data';
+import { useDrawnDate, useGrown } from '../data';
 import { gapOn, gapWords, isForCrops, neighboursIn } from '../model/gaps';
 import { asForecast } from '../model/picking';
 import { bedThenWords, cropsThen, readyWords } from './bed-words';
@@ -15,7 +14,7 @@ import { bedThenWords, cropsThen, readyWords } from './bed-words';
 /** A bed on the day that the map shows: its plantings, its trees and the ground that is free. */
 function useBedThen(bedId: string) {
   const date = useDrawnDate();
-  const layout = useDrawnLayout();
+  const layout = useLayout();
   const grown = useGrown();
   const crops = useCatalogue()?.crop;
   const bed = layout?.beds.find(({ id }) => id === bedId);
@@ -26,9 +25,7 @@ function useBedThen(bedId: string) {
     tree,
     crop: tree.cropId ? crops(tree.cropId) : undefined,
   }));
-  const gap = isForCrops(bed, layout.trees)
-    ? gapOn(bed, neighboursIn(bedId, grown, shiftThen(bed)), date)
-    : null;
+  const gap = isForCrops(bed, layout.trees) ? gapOn(bed, neighboursIn(bedId, grown), date) : null;
   return { date, here, trees, gap };
 }
 

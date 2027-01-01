@@ -2,7 +2,6 @@ import { Copy, Grid2x2Plus, Lock, LockOpen, PencilRuler, Trash2 } from 'lucide-r
 import type { MapLayer, MapTool, SheetAction, SheetProps, SheetSection } from '@/app/extensions';
 import { readLayout } from '@/db';
 import { duplicate } from './adding';
-import { ChangedSection } from './components/ChangedSection';
 import { EditOverlay } from './components/EditOverlay';
 import { KindSection } from './components/KindSection';
 import { Marks } from './components/Marks';
@@ -37,15 +36,6 @@ export const sheetSections: SheetSection[] = [
     title: 'Size and place',
     Component: SizeSection,
     Peek: NudgePeek,
-  },
-  {
-    id: 'when-it-changed',
-    order: 11,
-    appliesTo: ['bed'],
-    mode: 'edit',
-    onlyIf: (record) => 'earlier' in record && record.earlier !== undefined,
-    title: 'When it changed',
-    Component: ChangedSection,
   },
   {
     id: 'shape',

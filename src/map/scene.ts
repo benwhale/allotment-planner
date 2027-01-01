@@ -17,7 +17,7 @@ import {
   type TextureKey,
   textureFill,
 } from '../art';
-import { edgingOf, shiftThen } from '../domain/beds';
+import { edgingOf } from '../domain/beds';
 import {
   centroid,
   contains,
@@ -488,18 +488,11 @@ export function jitter(seed: number, n: number): number {
 
 /**
  * Crops are measured from a corner of their bed. When that corner is dragged, `before` tells where
- * it was, so that they stay where they stand. On a day before the bed was changed it was elsewhere
- * too. What has the whole bed was set out in the bed of that day.
+ * it was, so that they stay where they stand.
  */
-export function shiftOf({ region }: Pick<PlantLook, 'region'>, bed: Bed, before = bed.shape): Vec {
-  const then = shiftThen(bed);
-  if (then) return region ? then : { x: 0, y: 0 };
-  return cornerShift(before, bed.shape);
-}
-
 function plantNodes(look: PlantLook, bed: Bed, before: Shape, isPlain: boolean): SceneNode[] {
   const { shape } = bed;
-  const shift = shiftOf(look, bed, before);
+  const shift = cornerShift(before, shape);
   return [
     {
       key: `plants:${look.plantingId}`,

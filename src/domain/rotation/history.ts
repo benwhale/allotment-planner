@@ -1,7 +1,7 @@
 /** What grew in a bed, year by year, and which soil diseases it holds. */
 import { turnedInOn } from '../condition/ledger';
 import { addDays, daysBetween, yearOf } from '../dates';
-import { area, localBedShape, overlapFraction } from '../geometry';
+import { area, overlapFraction } from '../geometry';
 import { expectationOf, frostUnderCover, withHarvests } from '../schedule';
 import type {
   Amendment,
@@ -28,7 +28,7 @@ export interface RotationContext {
   today: ISODate;
   /** The plot's own frost dates. With the cover of the bed they say how long there is time. */
   frost: FrostDates;
-  beds: readonly (Pick<Bed, 'id' | 'cover'> & Partial<Pick<Bed, 'shape' | 'earlier'>>)[];
+  beds: readonly (Pick<Bed, 'id' | 'cover'> & Partial<Pick<Bed, 'shape'>>)[];
   /** What was picked went in, also when nobody ticked that it did. */
   harvests: readonly Pick<Harvest, 'plantingId' | 'date'>[];
   amendments?: readonly Amendment[];
@@ -195,8 +195,7 @@ function wasInGround(planting: Planting, crop: Crop): boolean {
  * year's crop however late it is cut down.
  */
 export function bedHistory(bedId: string, ctx: RotationContext, through: number): BedHistory {
-  const { shape, earlier } = ctx.beds.find((bed) => bed.id === bedId) ?? {};
-  const ground = shape && localBedShape(shape);
+  const shape = ctx.beds.find((bed) => bed.id === bedId)?.shape;
   const bedCm2 = shape && area(shape);
   const entries: Entry[] = [];
   const add = (crop: HistoryCrop, first: number, last = first) => {
@@ -227,14 +226,7 @@ export function bedHistory(bedId: string, ctx: RotationContext, through: number)
       to: failed ? (planting.actual.clear ?? null) : to,
       ...(failed ? { failed } : {}),
       ...(planting.region ? { region: planting.region } : {}),
-      ...(planting.region && ground && bedCm2
-        ? {
-            // Some of what grew there before the bed was changed may be off it now.
-            share: earlier
-              ? overlapFraction(ground, planting.region)
-              : area(planting.region) / bedCm2,
-          }
-        : {}),
+      ...(planting.region && bedCm2 ? { share: area(planting.region) / bedCm2 } : {}),
     };
     if (crop.rotationGroup === 'green-manure') {
       addGreen(entry, seasonYear);

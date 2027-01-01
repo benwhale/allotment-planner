@@ -156,19 +156,6 @@ describe('growingSeason', () => {
 });
 
 describe('bedHistory', () => {
-  it('counts only what is on the bed as it is now of a crop from before it shrank', () => {
-    const rect = (x: number, w: number): Rect => ({ type: 'rect', x, y: 0, w, h: 100 });
-    const earlier = [{ until: '2026-12-01', shape: rect(0, 400), corner: { x: -200, y: 0 } }];
-    const bed = { id: 'bed', cover: 'open' as const, shape: rect(200, 200), earlier };
-    const shareAt = (region: Rect) => {
-      const kale = testPlanting('bed', 'broad-bean', 2026, { region });
-      return bedHistory('bed', context([kale], { beds: [bed] }), 2026)[0]?.crops[0]?.share;
-    };
-    expect(shareAt(rect(-200, 400))).toBeCloseTo(1);
-    expect(shareAt(rect(-200, 300))).toBeCloseTo(0.5);
-    expect(shareAt(rect(-200, 200))).toBeCloseTo(0);
-  });
-
   it('groups several crops in one year, newest year first', () => {
     const history = bedHistory(
       'bed',

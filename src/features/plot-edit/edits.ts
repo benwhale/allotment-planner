@@ -174,18 +174,13 @@ function lostGround(
   return cut > 0 ? { title: `${less} in ${bed}` } : null;
 }
 
-/** The same for a step that has just been stored. */
-export async function lostIn(historyId: number | null): Promise<ReturnType<typeof lostGround>> {
-  const step = historyId === null ? undefined : await db.editHistory.get(historyId);
-  return step ? lostGround(step.before, step.after) : null;
-}
-
 /**
  * A bed that got smaller has taken the ground from under some of its crops. Whoever is busy with the
  * bed would find out much later, so they are told now, with the way back.
  */
 async function tellOfCrops(historyId: number | null): Promise<void> {
-  const lost = await lostIn(historyId);
+  const step = historyId === null ? undefined : await db.editHistory.get(historyId);
+  const lost = step && lostGround(step.before, step.after);
   if (lost) toastUndo(lost.title, historyId, { detail: lost.detail });
 }
 

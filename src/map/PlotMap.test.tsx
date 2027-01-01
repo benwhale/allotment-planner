@@ -85,30 +85,6 @@ describe('PlotMap', () => {
     expect(names).toEqual(['Bed 1, empty', 'Bed 2, empty', 'Apple tree']);
   });
 
-  it('draws a bed where it was when somebody looks at another day, but not to sketch on one', () => {
-    const was = { type: 'rect' as const, x: 0, y: 0, w: 300, h: 120 };
-    const earlier = [{ until: '2027-07-01', shape: was, corner: { x: 0, y: 0 } }];
-    const shape = { ...was, x: 500 };
-    const drawnAt: Record<string, number[]> = {};
-    const source: MapSource = {
-      id: 'spy',
-      order: 1,
-      useLooks: ({ beds: [bed] }, date) => {
-        if (bed?.shape.type === 'rect') drawnAt[date] = [...(drawnAt[date] ?? []), bed.shape.x];
-        return {};
-      },
-    };
-    const sources = [source];
-    const { store } = show({ layout: layoutWith({ beds: [{ shape, earlier }] }), sources });
-    act(() => store.getState().setDate('2027-06-01'));
-    expect(drawnAt['2027-06-01']?.at(-1)).toBe(500);
-    act(() => store.getState().setMode('date'));
-    act(() => store.getState().setDate('2027-05-01'));
-    expect(drawnAt['2027-05-01']?.at(-1)).toBe(0);
-    act(() => store.getState().setDate('2027-07-02'));
-    expect(drawnAt['2027-07-02']?.at(-1)).toBe(500);
-  });
-
   it('fits its names in the same picture in which it is turned', () => {
     const { store, container } = show();
     act(() => store.getState().setNames(true));
