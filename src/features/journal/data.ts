@@ -6,7 +6,7 @@ import { toldApart } from '@/domain/geometry';
 import { expectationOf, isInBed, statusOf } from '@/domain/schedule';
 import { type Placed, type PlotOutlook, placePlantings } from '@/domain/tasks';
 import type { ISODate } from '@/domain/types';
-import { useFrostDates, usePlotTime, useWeather } from '@/services/weather';
+import { useFrostDates, usePlotFrost, usePlotTime, useWeather } from '@/services/weather';
 import type { JournalRecords } from './model/entries';
 
 /** Everything that was written down. Undefined while loading, as with every hook here. */
@@ -51,7 +51,7 @@ export function useJournal(): JournalRecords | undefined {
 /** Every planting with what its dates depend on, and the weather over it. */
 export function usePlaced(): { placed: Placed[]; outlook: PlotOutlook } | undefined {
   const { date: today, hour } = usePlotTime();
-  const frostSettings = usePlot()?.frost;
+  const frostSettings = usePlotFrost();
   const frost = useFrostDates(yearOf(today));
   const { days } = useWeather();
   const library = useCatalogue();
@@ -59,7 +59,7 @@ export function usePlaced(): { placed: Placed[]; outlook: PlotOutlook } | undefi
   const plantings = useRows('plantings');
   const harvests = useRows('harvests');
   return useMemo(() => {
-    if (!library || !beds || !plantings || !harvests) return undefined;
+    if (!library || !beds || !plantings || !harvests || !frostSettings) return undefined;
     const weather = days.length > 0 ? days : undefined;
     const outlook: PlotOutlook = { library, today, hour, frost, frostSettings, weather };
     return { placed: placePlantings({ beds, plantings, harvests }, outlook), outlook };

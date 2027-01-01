@@ -116,7 +116,13 @@ export function Screen({
         'flex flex-col',
         !isInColumn && 'mx-auto w-full',
         isInColumn
-          ? cn(standingPlace, 'z-20 overflow-y-auto bg-surface px-5 pb-8', isCovered && 'invisible')
+          ? cn(
+              standingPlace,
+              'z-20 overflow-y-auto bg-surface px-5',
+              // A foot stands on the very end of the column.
+              !foot && 'pb-8',
+              isCovered && 'invisible',
+            )
           : fill
             ? 'min-h-0 flex-1 pb-(--chrome-bottom)'
             : // Clear of the sheet and of a message too, so that the last row or button can always be

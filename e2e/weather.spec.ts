@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { serveWeather, setLocation } from './helpers';
+import { misfits, putAway, serveWeather, setLocation } from './helpers';
 import { sharpPictures, snap } from './pictures';
 
 test.use(sharpPictures);
@@ -79,6 +79,51 @@ test('without a connection the last weather stays, and says how old it is', asyn
   await serveRain(page);
   await weather.getByRole('button', { name: 'Refresh' }).click();
   await expect(weather).toContainText('Updated just now');
+});
+
+test('four readings of a thermometer teach how cold the plot gets', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setLocation(page);
+  await putAway(page, 'Location saved');
+  await expect(card(page, 'Weather')).toContainText('Updated just now');
+  await page.goto('./#/log');
+  await page.getByRole('button', { name: 'Thermometer reading' }).click();
+  await expect(page.getByText('Type the lowest reading at each visit.')).toBeVisible();
+
+  // The forecast had 4.4 °C every night, and the plot is about 2 °C colder.
+  const lowest = page.getByRole('textbox', { name: 'Lowest it shows' });
+  for (const [date, reading] of [
+    ['2026-03-30', '2'],
+    ['2026-04-06', '2.5'],
+    ['2026-04-13', '3'],
+    ['2026-04-20', '2.5'],
+  ] as const) {
+    await page.getByLabel('Read on').fill(date);
+    await lowest.fill(reading);
+    await page.getByRole('button', { name: 'Save the reading' }).click();
+    await expect(page.getByRole('list', { name: 'Your readings' })).toContainText(
+      `so your plot was ${(4.4 - Number(reading)).toFixed(1)}\u00a0°C colder`,
+    );
+    await putAway(page, /^Thermometer/);
+  }
+  await expect(page.getByText('Your plot gets about 2\u00a0°C colder than')).toBeVisible();
+  await expect(page.getByText('“Frost pocket”')).toBeVisible();
+  expect(await misfits(page)).toEqual({ width: 390, small: [] });
+  await page.evaluate(() => document.fonts.ready);
+  for (const theme of ['light', 'dark', 'sun']) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    await page.screenshot({
+      path: `screenshots/thermometer-${theme}-${info.project.name}.png`,
+      fullPage: true,
+    });
+  }
+
+  // Tonight's low on Today is the plot's own: 4.4 °C less 1.9.
+  await page.goto('./#/today');
+  await expect(page.getByText('Down to about 3 °C tonight.')).toBeVisible();
 });
 
 test('pictures of the weather and frost settings', async ({ page }, info) => {

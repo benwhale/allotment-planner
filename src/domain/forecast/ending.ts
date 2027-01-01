@@ -1,13 +1,12 @@
 /** Until when a crop goes on being picked, and what is likely to put an end to it. */
 import { addDays, daysBetween } from '../dates';
-import { AIR_FROST_C, isHarmedBy, nightLow } from '../frost';
+import { AIR_FROST_C, isHarmedBy, nightLow, type PlotFrost } from '../frost';
 import { type ScheduleContext, withVariety } from '../schedule';
 import { firstFrostAfter } from '../schedule/resolve';
 import type {
   Cover,
   Crop,
   DateWindow,
-  FrostSettings,
   Harvest,
   HarvestEnd,
   ISODate,
@@ -27,7 +26,7 @@ export interface Signs {
 
 export interface Outside {
   weather?: readonly WeatherDay[] | undefined;
-  frostSettings?: FrostSettings | undefined;
+  frostSettings?: PlotFrost | undefined;
   cover?: Cover | undefined;
 }
 

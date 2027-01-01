@@ -1,5 +1,6 @@
 /** What Today says about the day, its jobs and the frost. */
 import { addDays, daysBetween, monthOf, yearOf } from '../dates';
+import { learnedWords } from '../frost';
 import {
   describeReasons,
   formatAbout,
@@ -334,6 +335,7 @@ export function frostWords(
     night.level === 'air-frost'
       ? `Down to about ${degrees(night.tMinC)}.`
       : `The air goes down to about ${degrees(night.tMinC)}, and the ground gets colder.`;
+  const own = night.learned && `${learnedWords(night.learned)}, and this allows for it.`;
   const doubt = isUnsure && `That is ${nightsAway} nights away, so it may well change.`;
 
   const inPots = plants.filter((p) => p.isHardeningOff);
@@ -356,7 +358,7 @@ export function frostWords(
     else advice.push(`Bring in ${them} that you are hardening off.`);
   }
   const changed = shift?.next === night.date && shiftWords(shift, today);
-  const text = [cold, doubt, ...advice, changed].filter(Boolean).join(' ');
+  const text = [cold, own, doubt, ...advice, changed].filter(Boolean).join(' ');
   return { title: `${frostName(watch)} ${at}`, text };
 }
 

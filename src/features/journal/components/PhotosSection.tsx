@@ -10,7 +10,7 @@ import { showToast } from '@/ui/Toast';
 const megabytes = (bytes: number) =>
   bytes < 1e6 ? 'less than 1 MB' : `about ${Math.round(bytes / 1e6)} MB`;
 
-/** The photos of the journal, in a file of their own beside the backup. */
+/** The photos of the journal and the seed box, in a file of their own beside the backup. */
 export function PhotosSection() {
   const today = useToday();
   const picker = useRef<HTMLInputElement>(null);
@@ -54,8 +54,8 @@ export function PhotosSection() {
     <div className="flex flex-col items-start gap-3">
       <p>
         {kept && kept.count > 0
-          ? `The journal has ${plural(kept.count, 'photo')}, ${megabytes(kept.bytes)}. `
-          : 'Photos that you add to the journal are kept on your own devices. '}
+          ? `You have ${plural(kept.count, 'photo')}, ${megabytes(kept.bytes)}. `
+          : 'Photos that you add to the journal and to seed packets are kept on your own devices. '}
         A backup leaves them out, so save them in a file of their own.
       </p>
       {kept && kept.count > 0 && (

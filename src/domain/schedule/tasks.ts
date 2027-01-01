@@ -1,6 +1,6 @@
 /** The jobs that a planting or a tree gives rise to, each with its window and its reasons. */
 import { addDays, daysBetween, inYearlyWindow, onYear, yearOf } from '../dates';
-import { frostOutlook, isHarmedBy } from '../frost';
+import { frostOutlook, isHarmedBy, type PlotFrost } from '../frost';
 import { formatDay, formatRange } from '../reasons/format';
 import { type Canes, supportJobs, supportOf, type Way } from '../spacing';
 import type {
@@ -8,7 +8,6 @@ import type {
   Cover,
   Crop,
   DateWindow,
-  FrostSettings,
   ISODate,
   Planting,
   Reason,
@@ -58,7 +57,7 @@ export interface TaskContext extends ScheduleContext {
   /** Observed and forecast days, in any order. Without them nothing waits for the weather. */
   weather?: readonly WeatherDay[] | undefined;
   /** The plot's own settings, because a frost pocket is colder than the forecast for the area. */
-  frostSettings?: FrostSettings | undefined;
+  frostSettings?: PlotFrost | undefined;
   /** The hour now, so that a night that is over does not hold anything back. */
   hour?: number | undefined;
   bed?: Pick<Bed, 'cover'> | undefined;

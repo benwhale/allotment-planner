@@ -6,6 +6,7 @@ import type { MapSource, SheetAction, SheetSection } from '@/app/extensions';
 import { ConditionIcon, WaterIcon } from '@/ui/icons';
 import { ConditionAction } from './condition/ConditionAction';
 import { ConditionPeek, ConditionSection } from './condition/ConditionSection';
+import { ConditionSeveral } from './condition/ConditionSeveral';
 import { InfluencePeek, InfluenceSection } from './influence/InfluenceSection';
 import { useBedLooks } from './looks';
 import { RotationSection } from './rotation/RotationSection';
@@ -14,6 +15,7 @@ import { waterNow } from './water/log-now';
 import { WaterAction } from './water/WaterAction';
 import { WaterPeek } from './water/WaterPeek';
 import { WaterSection } from './water/WaterSection';
+import { WaterSeveral } from './water/WaterSeveral';
 
 export const sheetActions: SheetAction[] = [
   {
@@ -25,7 +27,7 @@ export const sheetActions: SheetAction[] = [
     primary: true,
     run: waterNow,
     Component: WaterAction,
-    log: { order: 30, label: 'Watered' },
+    log: { order: 30, label: 'Watered', Several: WaterSeveral },
   },
   {
     id: 'condition',
@@ -34,7 +36,7 @@ export const sheetActions: SheetAction[] = [
     label: 'Condition',
     icon: ConditionIcon,
     Component: ConditionAction,
-    log: { order: 40, label: 'Fed or mulched' },
+    log: { order: 40, label: 'Fed or mulched', Several: ConditionSeveral },
     isMinor: true,
   },
 ];

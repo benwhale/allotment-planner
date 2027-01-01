@@ -103,6 +103,8 @@ export interface Started {
   /** Only sown so far, or planted where it is to grow. */
   as: 'sown' | 'planted';
   date: ISODate;
+  /** The date is only about right. */
+  isRough?: boolean;
 }
 
 /** What the user can change about a proposal. */

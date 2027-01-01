@@ -13,6 +13,7 @@ import {
   planAdjustments,
   plotForecasts,
 } from '@/domain/forecast';
+import type { PlotFrost } from '@/domain/frost';
 import { type Drafted, storedDraft } from '@/domain/suggest';
 import type {
   ClimateStats,
@@ -25,13 +26,14 @@ import type {
 } from '@/domain/types';
 import type { Warmth } from '@/domain/weather';
 import { once } from '../once';
-import { useFrostDates, usePlotTime, useUsualWarmth, useWeather } from '../weather';
+import { useFrostDates, usePlotFrost, usePlotTime, useUsualWarmth, useWeather } from '../weather';
 
 /** Undefined while loading. Without any weather the dates go by the calendar and by what was seen. */
 export function useForecasts(): PlotForecasts | undefined {
   const { date } = usePlotTime();
   const { days, climate } = useWeather();
-  return forecasts(useLayout(), useRecords(), days, climate, useFrost(date), date);
+  const frost = useFrost(date);
+  return forecasts(useLayout(), useRecords(), days, climate, frost, usePlotFrost(), date);
 }
 
 /** What is expected of one planting or tree. Undefined while loading, and when nothing is. */
@@ -119,12 +121,13 @@ const forecasts = once(
     weather: WeatherDay[],
     climate: ClimateStats | null | undefined,
     frost: FrostDates,
+    frostSettings: PlotFrost | undefined,
     today: ISODate,
   ): PlotForecasts | undefined => {
-    if (!layout || !records) return undefined;
-    const { plot, beds, trees } = layout;
+    if (!layout || !records || !frostSettings) return undefined;
+    const { beds, trees } = layout;
     const { library } = records;
-    const outlook = { library, today, frost, frostSettings: plot.frost, weather, climate };
+    const outlook = { library, today, frost, frostSettings, weather, climate };
     return plotForecasts({ ...records, beds, trees }, outlook);
   },
 );

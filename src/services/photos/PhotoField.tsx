@@ -39,12 +39,13 @@ export function usePhotoDrafts([photos, setPhotos]: readonly [
   PhotoDraft[],
   Dispatch<SetStateAction<PhotoDraft[]>>,
 ]) {
+  const [hadPhotos] = useState(() => photos.flatMap((draft) => ('id' in draft ? [draft.id] : [])));
   // To what is there by now: others may have been taken away in the meantime.
   const picker = usePhotoPicker((added) =>
     setPhotos((now) => [...now, ...added.map((photo) => ({ key: crypto.randomUUID(), photo }))]),
   );
   const remove = (draft: PhotoDraft) => setPhotos((now) => now.filter((other) => other !== draft));
-  return { ...picker, photos, remove };
+  return { ...picker, photos, hadPhotos, remove };
 }
 
 /** Takes photos with the camera or from the phone. */

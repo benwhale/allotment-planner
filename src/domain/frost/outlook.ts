@@ -1,8 +1,9 @@
 /** Frost in the days ahead: warnings for the coming nights, and whether spring's last frost has been. */
 import { addDays, daysBetween, monthOf, yearOf } from '../dates';
-import type { ClimateStats, FrostSettings, ISODate, Reason, WeatherDay } from '../types';
+import type { ClimateStats, ISODate, Reason, WeatherDay } from '../types';
 import { AIR_FROST_C, GRASS_FROST_C } from './climate';
-import { chanceOfFrostAfter, frostDates, microclimates } from './dates';
+import { chanceOfFrostAfter, frostDates } from './dates';
+import { isWorthSaying, type LearnedCold, learnedWords, nudgeOf, type PlotFrost } from './learn';
 
 export type FrostLevel = 'air-frost' | 'ground-frost' | 'ground-frost-possible';
 
@@ -10,8 +11,10 @@ export interface FrostNight {
   /** The morning the night ends on. Tonight is tomorrow's date. */
   date: ISODate;
   level: FrostLevel;
-  /** Lowest air temperature expected on the plot, after the microclimate nudge. */
+  /** Lowest air temperature expected on the plot, not in the area around it. */
   tMinC: number;
+  /** What the plot's own thermometer has taught, where that makes a difference to this night. */
+  learned?: LearnedCold;
   /** Clear and nearly still, so the ground gets much colder than the air. */
   clearAndStill: boolean;
   reasons: Reason[];
@@ -31,7 +34,7 @@ const NIGHTS_AHEAD = 7;
 const WHOLE_FORECAST = 16;
 
 export interface OutlookOptions {
-  frost?: FrostSettings;
+  frost?: PlotFrost;
   /** The hour now. From midnight to 09:00, the night in progress is included. */
   hour?: number;
   nights?: number;
@@ -39,13 +42,12 @@ export interface OutlookOptions {
 
 /**
  * The lowest temperature of the air on the plot in the night that ends on this day, which is colder
- * in a frost pocket than the forecast for the area says. When the hours of the night are not known,
+ * in a frost pocket than the forecast for the area says, or by as much as its own thermometer has shown. When the hours of the night are not known,
  * the lowest of the day stands in for it.
  */
-export function nightLow(day: WeatherDay, frost?: FrostSettings): number {
-  const nudge = microclimates[frost?.microclimate ?? 'average'].tempC;
+export function nightLow(day: WeatherDay, frost?: PlotFrost): number {
   // Adding zero turns negative zero into zero, which would otherwise be shown as "-0 °C".
-  return Math.round(((day.night?.minC ?? day.tMinC) + nudge) * 10) / 10 + 0;
+  return Math.round(((day.night?.minC ?? day.tMinC) + nudgeOf(frost)) * 10) / 10 + 0;
 }
 
 /** The first and the last night that warnings look at, by the mornings that they end on. */
@@ -70,7 +72,7 @@ export function frostOutlook(
     .flatMap((day) => nightRisk(day, frost) ?? []);
 }
 
-function nightRisk(day: WeatherDay, frost: FrostSettings | undefined): FrostNight | null {
+function nightRisk(day: WeatherDay, frost: PlotFrost | undefined): FrostNight | null {
   const tMinC = nightLow(day, frost);
   const { cloudPct, windKmh } = day.night ?? {};
   const clearAndStill =
@@ -83,12 +85,16 @@ function nightRisk(day: WeatherDay, frost: FrostSettings | undefined): FrostNigh
   else if (tMinC <= RADIATION_FROST_C && clearAndStill) level = 'ground-frost-possible';
   else return null;
 
+  const reasons: Reason[] = [{ kind: 'frost-risk', date: day.date, tMinC }];
+  const learned = frost?.learned && isWorthSaying(frost.learned) ? frost.learned : undefined;
+  if (learned) reasons.push({ kind: 'text', text: learnedWords(learned) });
   return {
     date: day.date,
     level,
     tMinC,
+    ...(learned && { learned }),
     clearAndStill,
-    reasons: [{ kind: 'frost-risk', date: day.date, tMinC }],
+    reasons,
   };
 }
 
