@@ -196,7 +196,7 @@ test('a bare bed is given a crop, and the list a few more', async ({ page }) => 
     .getByRole('button', { name: /^Beetroot/ })
     .click();
   await says(page, /beetroot plants planned in Bed 5\.$/);
-  await expect(page.getByText('Everything on your list for 2027 has a bed.')).toBeVisible();
+  await expect(page.getByText('Everything on your 2027 list has a bed.')).toBeVisible();
 
   await press(page, 'Crops');
   await expect(sheet(page).getByRole('heading', { name: 'Crops for 2027' })).toBeVisible();
@@ -240,7 +240,7 @@ test('a crop stays in the season that is sketched, however full the bed is', asy
     await expect(bed(page, 'Bed 5')).toHaveAccessibleName(new RegExp(crop, 'i'));
     await expect(day).toHaveAttribute('aria-valuetext', '10 Jul 2027');
   }
-  await expect(page.getByText('Everything on your list for 2027 has a bed.')).toBeVisible();
+  await expect(page.getByText('Everything on your 2027 list has a bed.')).toBeVisible();
 });
 
 test('it says so when a crop is too late for the season, and Undo brings that back', async ({

@@ -9,7 +9,7 @@ const press = (page: Page, name: string | RegExp) =>
 const chip = (page: Page, crop: string) => page.getByRole('button', { name: crop, exact: true });
 /** A crop on the list, with what is asked of it. */
 const row = (page: Page, crop: string) => page.getByRole('group', { name: crop, exact: true });
-const need = (page: Page) => page.getByText(/Your list needs|Nothing on your list yet/);
+const need = (page: Page) => page.getByText(/You need about|Nothing on your list yet/);
 
 async function choose(page: Page, ...crops: string[]) {
   await page.clock.setFixedTime('2026-12-25T10:00:00');

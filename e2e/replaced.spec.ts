@@ -28,7 +28,7 @@ test('a sowing asks what became of the crop that stood there', async ({ page }) 
   await page.goto('./#/today');
   await page.getByRole('checkbox', { name: /^Done: Sow broad beans/ }).click();
   const dialog = page.getByRole('dialog', { name: 'What became of the parsnips?' });
-  await expect(dialog.getByText(/has just gone in where the parsnips stood/)).toBeVisible();
+  await expect(dialog.getByText(/has gone in where the parsnips stood/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Picked and used' }).click();
   await expect(dialog).toBeHidden();
   await page.goto('./#/planting/parsnip');
