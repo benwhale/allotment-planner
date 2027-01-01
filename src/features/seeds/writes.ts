@@ -3,7 +3,7 @@ import { type Repo, repo, type Tx } from '@/db';
 import { type Amount, leftAs, startedFrom, type Used } from '@/domain/seeds';
 import type { ISODate, New, SeedPacket, TaskState } from '@/domain/types';
 import type { NewPhoto } from '@/services/photos';
-import { dropPhotos, type PhotoDraft, savePhotos } from '@/services/photos/drafts';
+import { dropPhotos, type PhotoChange, savePhotos } from '@/services/photos/drafts';
 
 type On = { repo: Repo };
 
@@ -13,25 +13,21 @@ export interface Saved {
 }
 
 /** What the form of a packet says. */
-export interface Filled {
+export interface Filled extends Partial<PhotoChange> {
   packet: New<SeedPacket>;
-  photos?: readonly PhotoDraft[];
-  /** The photos that the form opened with. One that has come since is not one that was taken away. */
-  hadPhotos?: readonly string[];
 }
 
 /** Adds a packet, or changes one. */
 export async function savePacket(
   label: string,
-  { packet, photos = [], hadPhotos = [] }: Filled,
+  { packet, photos = [], hadPhotos }: Filled,
   before?: SeedPacket,
   on: On = { repo },
 ): Promise<Saved> {
   const { result, historyId } = await on.repo.transaction(label, async (tx) => {
-    const now = (before && (await tx.get('seedPackets', before.id))?.photoIds) ?? [];
-    const since = now.filter((id) => !hadPhotos.includes(id));
-    const photoIds = [...((await savePhotos(tx, photos, hadPhotos)) ?? []), ...since];
-    const fields = { ...packet, photoIds: photoIds.length > 0 ? photoIds : undefined };
+    const now = before && (await tx.get('seedPackets', before.id));
+    const photoIds = await savePhotos(tx, { photos, hadPhotos }, now?.photoIds);
+    const fields = { ...packet, photoIds };
     return before ? tx.update('seedPackets', before.id, fields) : tx.add('seedPackets', fields);
   });
   return { packetId: result.id, historyId };

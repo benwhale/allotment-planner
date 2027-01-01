@@ -87,6 +87,36 @@ test('a harvest counts towards the year, and can be put right', async ({ page })
   await expect(totals.getByText('1 bowl, in 1 picking')).toBeVisible();
 });
 
+test('a photo is taken away from a note and from a problem', async ({ page }) => {
+  await log(page, /^Bed 6\b/, 'Note');
+  await page.getByLabel('What do you want to remember?').fill('Slugs about');
+  await addPhoto(page);
+  await button(page, 'Save note').click();
+  await expect(said(page, 'Note saved')).toBeVisible();
+  await expect(page).not.toHaveURL(/do=log/);
+  await log(page, /^Bed 6\b/, 'Problem');
+  await addPhoto(page);
+  await page.getByRole('searchbox', { name: 'Search all problems' }).fill('clubroot');
+  await button(page, /^Clubroot/).click();
+  await button(page, 'Log problem').click();
+  await expect(said(page, 'Clubroot: logged')).toBeVisible();
+  await expect(page).not.toHaveURL(/do=log/);
+
+  await page.goto('./#/journal');
+  const photos = button(page, /^Open photo/);
+  await expect(photos).toHaveCount(2);
+  for (const [entry, left] of [
+    [/^Note on Bed 6/, 1],
+    [/^Clubroot/, 0],
+  ] as const) {
+    await button(page, entry).click();
+    await button(page, 'Take photo 1 away').click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Save/ }).click();
+    await expect(page.getByRole('dialog').getByLabel('Date')).toBeHidden();
+    await expect(photos).toHaveCount(left);
+  }
+});
+
 test('a note is written in the journal, found by its bed, and its photo goes to a file', async ({
   page,
 }) => {

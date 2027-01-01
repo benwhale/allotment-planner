@@ -31,7 +31,12 @@ it('keeps a note with its photos, changes them, and deletes them together', asyn
   expect(await live('photos')).toHaveLength(2);
 
   const [first] = note.photoIds;
-  await saveNote('Change', { ...draft, place: null, photos: [{ id: first }] }, note, on);
+  await saveNote(
+    'Change',
+    { ...draft, place: null, photos: [{ id: first }], hadPhotos: note.photoIds },
+    note,
+    on,
+  );
   const [changed] = await live('notes');
   expect(changed.photoIds).toEqual([first]);
   expect(changed.bedId).toBeUndefined();
@@ -42,6 +47,61 @@ it('keeps a note with its photos, changes them, and deletes them together', asyn
   await undo(step);
   expect(await live('photos')).toHaveLength(1);
   expect((await live('photos'))[0].jpeg).toBeDefined();
+});
+
+it('keeps a photo that came from another device while a note or a problem was open', async () => {
+  const { on, live, place } = await setUp();
+  const draft = { date, place, photos: [aPhoto('a'), aPhoto('b')] };
+  const problem = { ...draft, title: 'Slugs', severity: 1 as const };
+  await saveNote('Note', { ...draft, text: 'Beans' }, undefined, on);
+  await saveProblem('Problem', problem, date, undefined, on);
+  for (const table of ['notes', 'problemLogs'] as const) {
+    const [opened] = await live(table);
+    const hadPhotos: string[] = opened.photoIds;
+    const [first = ''] = hadPhotos;
+    const late = (await on.repo.add('photos', aPhoto('late').photo)).result.id;
+    await on.repo.update(table, opened.id, { photoIds: [...hadPhotos, late] });
+
+    // The form took the second one away, and never showed the late one.
+    const photos = [{ id: first }];
+    const [now] = await live(table);
+    if (table === 'notes') {
+      await saveNote('Change', { ...draft, text: 'Beans', photos, hadPhotos }, now, on);
+    } else {
+      await saveProblem('Change', { ...problem, photos, hadPhotos }, date, now, on);
+    }
+    expect((await live(table))[0].photoIds).toEqual([first, late]);
+    const kept = (await live('photos')).map(({ id }) => id);
+    expect(kept).toEqual(expect.arrayContaining([first, late]));
+    expect(kept).not.toContain(hadPhotos[1]);
+  }
+});
+
+it('does not put back a photo that was taken away elsewhere while its entry was open', async () => {
+  const { on, live, undo, place } = await setUp();
+  const draft = { date, place, text: 'Beans' };
+  await saveNote('Note', { ...draft, photos: [aPhoto('a'), aPhoto('b')] }, undefined, on);
+  const [opened] = await live('notes');
+  const hadPhotos: string[] = opened.photoIds;
+  const [first = '', second = ''] = hadPhotos;
+  const photos = hadPhotos.map((id) => ({ id }));
+  const elsewhere = { ...draft, photos: [{ id: second }], hadPhotos };
+  await saveNote('Elsewhere', elsewhere, opened, on);
+  await saveNote('Change', { ...draft, text: 'Peas', photos, hadPhotos }, opened, on);
+  expect((await live('notes'))[0]).toMatchObject({ text: 'Peas', photoIds: [second] });
+  expect((await live('photos')).map(({ id }) => id)).not.toContain(first);
+
+  // The same when the adding of it was undone.
+  const [before] = await live('notes');
+  const more = { ...draft, photos: [{ id: second }, aPhoto('c')], hadPhotos: [second] };
+  const step = await saveNote('More', more, before, on);
+  const [reopened] = await live('notes');
+  await undo(step);
+  const had: string[] = reopened.photoIds;
+  expect(had).toHaveLength(2);
+  const unchanged = { ...draft, photos: had.map((id) => ({ id })), hadPhotos: had };
+  await saveNote('Save', unchanged, reopened, on);
+  expect((await live('notes'))[0].photoIds).toEqual([second]);
 });
 
 it('logs a problem, and says when it was over', async () => {

@@ -50,7 +50,7 @@ export function ProblemForm({
       (before?.photoIds ?? []).map((id) => ({ id })),
     ),
   );
-  const { photos } = drafts;
+  const { photos, hadPhotos } = drafts;
   const [named, setNamed] = useDraftField<Named | null>(
     kept,
     'named',
@@ -142,6 +142,7 @@ export function ProblemForm({
       place,
       also: others,
       photos,
+      hadPhotos,
       isOver,
     };
     const isDone = await saved(said, saveProblem(said, draft, today, before));

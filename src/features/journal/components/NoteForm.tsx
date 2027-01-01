@@ -36,7 +36,7 @@ export function NoteForm({
       (before?.photoIds ?? []).map((id) => ({ id })),
     ),
   );
-  const { photos } = drafts;
+  const { photos, hadPhotos } = drafts;
   const [isSaving, saveOnce, letAgain] = useSaving();
   const isEmpty = text.trim() === '' && photos.length === 0;
   const save = async () => {
@@ -46,7 +46,7 @@ export function NoteForm({
       : others.length > 0
         ? `Note saved in ${plural(others.length + 1, 'place')}`
         : 'Note saved';
-    const draft = { date, text: text.trim(), place, also: others, photos };
+    const draft = { date, text: text.trim(), place, also: others, photos, hadPhotos };
     const isDone = await saved(said, saveNote(said, draft, before));
     letAgain();
     if (!isDone) return;
