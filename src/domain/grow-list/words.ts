@@ -24,6 +24,7 @@ import {
 } from '../schedule';
 import { isForBeds } from '../spacing';
 import type { Crop, FrostDates, GrowItem, ISODate, Planting, Variety } from '../types';
+import { growersWords } from './growers';
 import { type Outlook, outlookFor, shareWords } from './index';
 import {
   type HowMuch,
@@ -116,8 +117,9 @@ export function groundWords(crop: Crop, { plan }: Pick<Planting, 'plan'>, today:
 }
 
 /**
- * '6 plants, for about 11 kg.', or 'About half a bed.' for a crop that nobody counts. With repeat
- * sowings 'About an eighth of a bed at a time, every 2 weeks.'
+ * '4 plants. Half of UK growers get about 0.2 to 1.3 kg from that much ground.', '12 plants, for
+ * about 16 cobs.' where they did not weigh it, or 'About half a bed.' for a crop that nobody counts.
+ * With repeat sowings 'About an eighth of a bed at a time, every 2 weeks.'
  */
 export function amountWords(crop: Crop, asked: HowMuch, household: number | undefined): string {
   if (!isForBeds(crop)) return '';
@@ -127,6 +129,8 @@ export function amountWords(crop: Crop, asked: HowMuch, household: number | unde
     const count = plants === 1 ? '1 plant' : `${plants} plants`;
     // How often there is time to sow it again depends on the season, so there is no total for that.
     if (every) return `${count} at a time, ${formatEvery(every.intervalDays)}.`;
+    const weighed = growersWords(crop, plants);
+    if (weighed !== null) return [`${count}.`, weighed].filter(Boolean).join(' ');
     const all = yieldWords(crop, plants);
     return `${count}${all ? `, for about ${all}` : ''}.`;
   }

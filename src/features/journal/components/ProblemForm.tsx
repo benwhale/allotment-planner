@@ -5,6 +5,8 @@ import { capital } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import type { Placed } from '@/domain/tasks';
 import type { Crop, ISODate, Problem, ProblemLog } from '@/domain/types';
+import type { PhotoDraft } from '@/services/photos/drafts';
+import { PhotoField, usePhotoDrafts } from '@/services/photos/PhotoField';
 import { Button } from '@/ui/Button';
 import { List, ListRow } from '@/ui/Card';
 import { Loading } from '@/ui/EmptyState';
@@ -17,7 +19,6 @@ import { harmOf, likelyNow, searchProblems, soilWords } from '../model/problems'
 import { saveProblem } from '../writes';
 import { useDraftField, useFormDraft } from './form-draft';
 import { placeOf } from './NoteForm';
-import { PhotoField, usePhotoDrafts } from './PhotoField';
 import { AlsoField, DayField, elsewhere, PlaceField } from './parts';
 
 interface Named {
@@ -42,7 +43,13 @@ export function ProblemForm({
   const plot = usePlaced();
   const kept = useFormDraft('problem', known, !before);
   const [place, setPlace] = useDraftField<Place | null>(kept, 'place', known ?? placeOf(before));
-  const drafts = usePhotoDrafts(kept, before?.photoIds);
+  const drafts = usePhotoDrafts(
+    useDraftField<PhotoDraft[]>(
+      kept,
+      'photos',
+      (before?.photoIds ?? []).map((id) => ({ id })),
+    ),
+  );
   const { photos } = drafts;
   const [named, setNamed] = useDraftField<Named | null>(
     kept,

@@ -22,6 +22,18 @@ export function AboutSection() {
         </a>
         .
       </p>
+      <p>
+        What UK growers weighed: worked out from{' '}
+        <a
+          className={link}
+          href="https://doi.org/10.15131/shef.data.30675815.v1"
+          target="_blank"
+          rel="noreferrer"
+        >
+          MYHarvest
+        </a>
+        , University of Sheffield (CC BY 4.0).
+      </p>
       <p>Lettering: Besley and Fira Sans (SIL Open Font Licence). Icons: Lucide (ISC).</p>
       <p className="text-ink-muted">Version {__APP_VERSION__}</p>
     </div>

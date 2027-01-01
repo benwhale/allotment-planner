@@ -600,7 +600,18 @@ test('a job to sow says which day of the week is best, and a crop how far off it
   await expect(dialog).toContainText(
     'Tomorrow or Wed 17 Jun looks best: dry, with rain to follow.',
   );
-  await page.screenshot({ path: `screenshots/today-best-day-light-${info.project.name}.png` });
+  // And how to go about it, with the rows as the map draws them.
+  await expect(dialog.getByRole('definition').first()).toHaveText('2.5 cm');
+  await expect(dialog).toContainText(/Rows\d.* cm from the (north|east|south|west)/);
+  await expect(dialog).toContainText('Sow thinly, then thin to one every 10 cm');
+  for (const theme of ['dark', 'sun', 'light']) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    await page.screenshot({
+      path: `screenshots/today-best-day-${theme}-${info.project.name}.png`,
+    });
+  }
   expect(await misfits(page)).toEqual({ width: 390, small: [] });
   await page.goto('./#/planting/sown');
   await expect(

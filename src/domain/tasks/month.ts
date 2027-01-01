@@ -6,7 +6,7 @@ import {
   type JobSource,
   stepText,
 } from '../../data/tables/general-jobs';
-import { TOP_UP_CM, topUpLitres } from '../condition';
+import { litresInBags, TOP_UP_CM, topUpLitres } from '../condition';
 import { addDays, monthOf, onYear, yearOf } from '../dates';
 import { areaM2 } from '../geometry';
 import { capital, formatRange, monthName, plural } from '../reasons';
@@ -135,9 +135,8 @@ const facts: Record<NonNullable<GeneralJob['fact']>, (at: InSeason) => string> =
   compost: (at) => {
     const beds = bareBeds(at);
     const area = beds.reduce((sum, bed) => sum + areaM2(bed.shape), 0);
-    const litres = plural(roughly(topUpLitres(area)), 'litre');
     const take = beds.length === 1 ? 'takes' : 'take';
-    return `At ${TOP_UP_CM} cm, ${plural(beds.length, 'bed')} ${take} about ${litres}.`;
+    return `At ${TOP_UP_CM} cm, ${plural(beds.length, 'bed')} ${take} ${litresInBags(topUpLitres(area))}.`;
   },
   'dry-day': ({ outlook: { weather = [], today, hour = 0 } }) => {
     const from = hour < LATE_HOUR ? today : addDays(today, 1);
@@ -158,12 +157,6 @@ const facts: Record<NonNullable<GeneralJob['fact']>, (at: InSeason) => string> =
     return `Frost can come from about ${day}.`;
   },
 };
-
-/** To two figures, as an estimate deserves: 87, 340, 1,200. */
-function roughly(amount: number): number {
-  const step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, amount))) - 1);
-  return Math.round(amount / step) * step;
-}
 
 // ── Putting one away ─────────────────────────────────────────────────────────
 

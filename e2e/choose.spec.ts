@@ -31,9 +31,11 @@ test('a list is filled without typing, and becomes a draft', async ({ page }) =>
   await expect(need(page)).toContainText('3 crops so far. Your list needs about');
 
   const leek = row(page, 'Leek');
-  await expect(leek).toContainText('40 plants, for about 7 kg.');
+  await expect(leek).toContainText('40 plants. Half of UK growers get about 0.8 to 4 kg');
   await leek.getByRole('button', { name: /^More/ }).click();
-  await expect(leek).toContainText('45 plants, for about 8 kg. The usual for 2 people is 40.');
+  await expect(leek).toContainText(
+    '45 plants. Half of UK growers get about 0.9 to 5 kg from that much ground. The usual for 2 people is 40.',
+  );
   await leek.getByRole('button', { name: 'Must have' }).click();
   await expect(leek.getByRole('button', { name: 'Must have' })).toHaveAttribute(
     'aria-pressed',

@@ -2,41 +2,17 @@
 import { type Repo, repo, type Tx } from '@/db';
 import { isLifted } from '@/domain/schedule';
 import type { Crop, Harvest, ISODate, Note, ProblemLog } from '@/domain/types';
-import type { NewPhoto } from '@/services/photos';
+import { dropPhotos, type PhotoDraft, savePhotos } from '@/services/photos/drafts';
 import type { Place } from './model/entries';
 
 type Saved = Promise<number | null>;
 type On = { repo: Repo };
-
-/** A photo that is in the journal already, or one that was just chosen. */
-export type PhotoDraft = { id: string } | { key: string; photo: NewPhoto };
 
 /** Where it belongs. All of them are said, so that a change takes the others away. */
 const placed = (place: Place | null) => ({
   bedId: place && 'bedId' in place ? place.bedId : undefined,
   treeId: place && 'treeId' in place ? place.treeId : undefined,
 });
-
-/** Keeps the new ones, forgets those that were taken away, and says which there are now. */
-async function savePhotos(
-  tx: Tx,
-  drafts: readonly PhotoDraft[],
-  before: readonly string[] = [],
-): Promise<string[] | undefined> {
-  const ids: string[] = [];
-  for (const draft of drafts) {
-    ids.push('id' in draft ? draft.id : (await tx.add('photos', draft.photo)).id);
-  }
-  await dropPhotos(
-    tx,
-    before.filter((id) => !ids.includes(id)),
-  );
-  return ids.length > 0 ? ids : undefined;
-}
-
-async function dropPhotos(tx: Tx, ids: readonly string[] = []): Promise<void> {
-  for (const id of ids) if (await tx.get('photos', id)) await tx.remove('photos', id);
-}
 
 export interface NoteDraft {
   date: ISODate;
