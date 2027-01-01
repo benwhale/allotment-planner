@@ -232,6 +232,7 @@ interface Pin {
   stage: Exclude<StageKey, 'prickOut' | 'hardenOff'>;   // those two follow the others
   sooner: number; hardenDays?: number;        // days sooner than the crop would be ready; days of hardening off to make do with
   start?: ISODate;                            // the first day for starting the crop when it was set
+  shiftDays?: number;                         // no date that stays: the first harvest is so many days later than the library's days make it, or sooner when negative
 }
 type Support = 'wigwam' | 'double-row' | 'canes' | 'net' | 'sticks' | 'arch' | 'strings' | 'cage' | 'stakes-and-string' | 'wires'
              | 'existing' | 'none';           // existing = something that stays when the crop goes, such as a fence
