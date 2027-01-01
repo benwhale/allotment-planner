@@ -549,6 +549,7 @@ Ownership of overlapping jobs, so that nothing is built twice:
 | Butt level and `buttAdvice` | `domain/water` (D3). D7 only ranks crops and gaps. |
 | Rain-gauge entry UI | bed sheet Water section (U3); D2 only stores and uses `RainReading` |
 | Soil jobs (manure, lime, pH test, green manure, winter cover) | `domain/condition` (D5): `conditionTasks`. U4 groups and shows them. |
+| The jobs of a year by weekly visit, and the calendar file (`visitsAhead`, `calendarFile`) | `domain/calendar`. It takes the jobs of `plotTasks` without the weather, adds the next turn of the yearly ones (`yearOfTasks`), and groups and words them with `domain/tasks`. |
 | Wording of `Reason`s and dates | `domain/reasons` (D5). Every screen calls it instead of writing its own sentence. |
 | When a planting is ready, and when its bed is free | `domain/schedule` (D4), from the plan and what was logged. `domain/forecast` (D8) corrects the harvest dates with what was seen and with the weather. |
 | Harvest jobs | `domain/schedule` (D4): each picking round, the last harvest, clearing the bed. `domain/tasks` moves the first picking to the date of the forecast. `domain/forecast` (D8) only asks: "Flowering yet?", the readiness test, "Finished?". |

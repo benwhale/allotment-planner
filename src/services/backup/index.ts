@@ -17,10 +17,13 @@ function download(file: File): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Whether this browser can hand a file to another app, such as Files or a mail. */
-export const canShareFiles = (): boolean =>
-  typeof navigator.canShare === 'function' &&
-  navigator.canShare({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] });
+/**
+ * Whether this browser can hand a file to another app, such as Files or a mail. It can depend on the
+ * kind of file, which is that of a backup unless one is given.
+ */
+export const canShareFiles = (
+  file = new File(['{}'], 'a.json', { type: 'application/json' }),
+): boolean => typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
 
 /**
  * Shares or saves a backup, and remembers when. Says false when the share sheet was closed without
