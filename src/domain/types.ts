@@ -784,6 +784,7 @@ export const SeedPacketSchema = stored({
   unit: z.enum(['seeds', 'g', 'sets', 'tubers', 'cloves', 'plants']).optional(),
   testedOn: ISODateSchema.optional(), // passed a germination test on this day
   finishedOn: ISODateSchema.optional(), // used up
+  photoIds: z.array(Id).optional(), // the front and the back of it, say
   notes: z.string().optional(),
 }).refine((p) => p.count === undefined || p.unit !== undefined, {
   error: 'Say what is counted',
@@ -819,6 +820,23 @@ export const RainReadingSchema = stored({
   mm: z.number().nonnegative(),
 });
 export type RainReading = z.infer<typeof RainReadingSchema>;
+
+/** The lowest that a max-min thermometer on the plot has shown since it was last set back. */
+export const ColdReadingSchema = stored({
+  plotId: Id,
+  date: ISODateSchema, // read, and set back again
+  since: ISODateSchema, // set back before that, always an earlier day
+  minC: z.number().min(-40).max(40),
+  /**
+   * The lowest that the weather service had for the same nights when this was saved. Kept, because
+   * the service reaches back only three months. Absent when it was not known.
+   */
+  areaMinC: z.number().optional(),
+}).refine(({ since, date }) => since < date, {
+  error: 'It was read before it was set back',
+  path: ['since'],
+});
+export type ColdReading = z.infer<typeof ColdReadingSchema>;
 
 /** The bed condition ledger. */
 export const AmendmentSchema = stored({

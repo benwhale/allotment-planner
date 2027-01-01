@@ -44,6 +44,7 @@ export const syncedTables: RecordTable[] = recordTables.filter((t) => t !== 'pho
 const ONE_FOR_EACH: Partial<Record<RecordTable, (row: SyncedRow) => string>> = {
   taskStates: (row) => String(row.taskKey),
   rainReadings: (row) => `${row.plotId} ${row.date}`,
+  coldReadings: (row) => `${row.plotId} ${row.date}`,
 };
 
 const CLASH_LIMIT = 100;
