@@ -125,9 +125,9 @@ describe('how a crop did', () => {
     expect(outcome(pick('a', trug))).toBe('well');
     expect(outcome(pick('a', handful))).toBe('grown');
     expect(outcome(pick('a', handful), pick('a', handful))).toBe('grown');
-    // Twenty leeks should give 3.6 kg.
-    expect(outcome(pick('a', { kind: 'g', g: 1400 }))).toBe('grown');
-    expect(outcome(pick('a', { kind: 'g', g: 1900 }))).toBe('well');
+    // The middle one of the UK's growers gets 0.95 kg from the ground of twenty leeks.
+    expect(outcome(pick('a', { kind: 'g', g: 900 }))).toBe('grown');
+    expect(outcome(pick('a', { kind: 'g', g: 1000 }))).toBe('well');
   });
 
   it('did not do well when it gave far less than so many plants should', () => {
@@ -152,6 +152,36 @@ describe('how a crop did', () => {
     expect(resultOf('potato-maincrop', some)?.outcome).toBe('grown');
     // Nobody knows how many plants gave it.
     expect(of('leek', undefined, { kind: 'g', g: 1600 })).toBe('well');
+  });
+
+  it('counts cabbages, cauliflowers, squashes and pumpkins by the head', () => {
+    const of = (cropId: string, plantCount: number, n: number) =>
+      resultOf(cropId, {
+        plantings: [sown(cropId, 'a', { plantCount })],
+        harvests: [pick('a', { kind: 'count', n })],
+      })?.outcome;
+    for (const id of ['summer-cabbage', 'spring-cabbage', 'cauliflower', 'winter-cauliflower']) {
+      expect(of(id, 6, 6), id).toBe('well');
+      expect(of(id, 6, 3), id).toBe('well');
+      expect(of(id, 6, 2), id).toBe('grown');
+    }
+    // One plant can give two or three of these.
+    for (const id of ['winter-squash', 'pumpkin']) {
+      expect(of(id, 3, 3), id).toBe('well');
+      expect(of(id, 3, 2), id).toBe('grown');
+    }
+    // One kale plant is picked again and again, so a number of pickings says nothing.
+    expect(of('kale', 4, 4)).toBe('grown');
+  });
+
+  it('asks no more of what is weighed than the middle grower gets', () => {
+    const kale = (g: number) =>
+      resultOf('kale', {
+        plantings: [sown('kale', 'a', { plantCount: 4 })],
+        harvests: [pick('a', { kind: 'g', g })],
+      })?.outcome;
+    expect(kale(600)).toBe('grown');
+    expect(kale(700)).toBe('well');
   });
 
   it('leaves out who may fail yet', () => {

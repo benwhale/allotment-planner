@@ -12,7 +12,10 @@ import { plantNumbers } from './011-plant-numbers';
 import { sync } from './012-sync';
 import { honestRecords } from './013-honest-records';
 import { noDigBeds } from './014-no-dig-beds';
-import { shiftedHarvests } from './015-shifted-harvests';
+import { packetPhotos } from './015-packet-photos';
+import { coldReadings } from './016-cold-readings';
+import { earlierPlaces } from './017-earlier-places';
+import { shiftedHarvests } from './018-shifted-harvests';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -46,5 +49,8 @@ export const migrations: readonly Migration[] = [
   sync,
   honestRecords,
   noDigBeds,
+  packetPhotos,
+  coldReadings,
+  earlierPlaces,
   shiftedHarvests,
 ];

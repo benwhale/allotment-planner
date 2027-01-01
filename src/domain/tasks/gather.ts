@@ -21,7 +21,14 @@ import {
 import { later } from '../schedule/anchors';
 import { isInBed } from '../schedule/reflow';
 import { companyOf, fitOf, hostOf, type Standing, standing } from '../sharing';
-import { growTogether, supportJobs, supportNeeds, supportOf, supportPieces } from '../spacing';
+import {
+  growTogether,
+  supportCanes,
+  supportJobs,
+  supportNeeds,
+  supportOf,
+  supportPieces,
+} from '../spacing';
 import type {
   Amendment,
   Bed,
@@ -196,6 +203,7 @@ function putUpFor(one: Placed, bed: Bed, all: readonly Placed[]): TaskContext['p
   return {
     pieces: supportPieces(support, fit).length,
     needs: supportNeeds(support, fit, crop),
+    canes: supportCanes(support, fit, crop),
   };
 }
 
@@ -278,6 +286,10 @@ function coversBed(task: Task): Task {
   return cover ? { ...task, action: { cover: cover as 'fleece' | 'mesh' | 'cloche' } } : task;
 }
 
+/** One of the jobs in the library that are for frosty nights only. */
+export const isForFrost = ({ kind, title }: Pick<Task, 'kind' | 'title'>): boolean =>
+  (kind === 'care' || kind === 'tree-care') && /\bfrosty?\b/i.test(title);
+
 /**
  * Jobs such as 'Protect blossom from frost' stand in the library for a whole season. They are worth
  * a line only when a frost is coming, and then once for each frost: tonight, or tomorrow night.
@@ -293,8 +305,7 @@ function onFrostyNights(
     ...(frostSettings && { frost: frostSettings }),
   }).filter((night) => night.date > today && night.date <= addDays(today, 2));
   return tasks.flatMap((task) => {
-    const isYearly = task.kind === 'care' || task.kind === 'tree-care';
-    if (!isYearly || !/\bfrosty?\b/i.test(task.title)) return [task];
+    if (!isForFrost(task)) return [task];
     const { from, to } = task.window;
     // Cold air has to reach a branch, while flowers near the ground are caught by a ground frost.
     const night = nights.find(

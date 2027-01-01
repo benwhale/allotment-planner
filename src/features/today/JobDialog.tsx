@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSaving } from '@/app/shell';
+import { compostWords } from '@/domain/condition';
 import { describeReasons } from '@/domain/reasons';
 import { cropNoun } from '@/domain/schedule';
 import {
@@ -22,6 +23,7 @@ import { SegmentedControl } from '@/ui/SegmentedControl';
 import { CustomJobDialog } from './CustomJobDialog';
 import { useDay } from './day';
 import { NothingDialog } from './NothingDialog';
+import { SettingOutLines } from './SettingOutLines';
 import { doneWords, laterWords, seeSpace, whereWords } from './said';
 import { save } from './save';
 import { useDateProblem } from './use-date-problem';
@@ -82,6 +84,7 @@ export function JobDialog({
     doneOn > today
       ? 'That day is still to come.'
       : chosen.map((task) => problemOn(task, doneOn)).find(Boolean);
+  const compost = compostWords(chosen, { ...records, crops: records.library.crop }, today);
   const days = laterDays(today, job.window, first.lastChance);
 
   /** Does it for the places that are ticked, which may be fewer. */
@@ -204,6 +207,8 @@ export function JobDialog({
         <p>
           <Words {...words} why={describeReasons(first.reasons, reasonNames) || words.why} />
         </p>
+        <SettingOutLines tasks={tasks.length > 1 ? chosen : tasks} />
+        {compost && <p>{compost}</p>}
         {tasks.length > 1 && (
           <fieldset>
             <legend className="mb-2 text-small font-semibold">Where</legend>

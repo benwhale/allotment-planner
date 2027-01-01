@@ -107,7 +107,7 @@ Everything needed to map the plot, plant it, and see correct state on a phone.
 
 - Sync, so that phone and PC share data (S1, 03 §8).
 - Printable plan and sowing calendar.
-- Notifications for frost and watering once installed.
+- Notifications for frost and watering once installed. (Dated jobs can ring already, through the phone's own calendar: 02 §4.7e.)
 
 ### Not in scope (for now)
 

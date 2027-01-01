@@ -1,12 +1,12 @@
 /** The layer "Gaps": the ground that is free from the day shown, and for how long. */
 import { useMemo } from 'react';
-import { useLayout } from '@/db';
+import { shiftThen } from '@/domain/beds';
 import { regionToWorld } from '@/domain/geometry';
 import { plural } from '@/domain/reasons/format';
 import type { Bed, ISODate } from '@/domain/types';
 import { type MapLayer, type Scene, type SceneNode, soilOf, writePlate } from '@/map';
 import { MapKey, MapKeyItem } from '@/ui/MapKey';
-import { useDrawnDate, useGrown } from './data';
+import { useDrawnDate, useDrawnLayout, useGrown } from './data';
 import {
   freeGround,
   type Gap,
@@ -27,7 +27,7 @@ const known = new WeakMap<Bed, { grown: readonly Grown[]; ask: (date: ISODate) =
 function askOf(bed: Bed, grown: readonly Grown[]) {
   const last = known.get(bed);
   if (last?.grown === grown) return last.ask;
-  const neighbours = neighboursIn(bed.id, grown);
+  const neighbours = neighboursIn(bed.id, grown, shiftThen(bed));
   const freeIn = freeGround(bed, neighbours);
   const isOnGround = onGround();
   const ask = (date: ISODate) => gapOn(bed, neighbours, date, freeIn, isOnGround);
@@ -89,7 +89,7 @@ function useNodes({ layout, nodes, date }: Scene) {
 }
 
 function Legend() {
-  const gaps = useGaps(useLayout(), useDrawnDate());
+  const gaps = useGaps(useDrawnLayout(), useDrawnDate());
   if (!gaps) return null;
   const free = [...gaps.values()].filter((gap) => gap !== null).length;
   if (free === 0) {

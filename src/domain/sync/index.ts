@@ -24,6 +24,7 @@ export const isLasting = (table: string): boolean => LASTING.includes(table);
 
 /** Fields that make sense only together, so both change or neither does. */
 export const TOGETHER: readonly (readonly string[])[] = [
+  ['shape', 'earlier'], // its crops are measured from one, and those of earlier years from both
   ['bedId', 'region', 'hostId'], // measured from that bed, and shared with that planting
   ['cropId', 'varietyId', 'varietyName', 'seedPacketId', 'methodId'],
   ['plan', 'pinned'],
@@ -38,6 +39,7 @@ export const TOGETHER: readonly (readonly string[])[] = [
  * that a group goes to one device whole: a way of growing fits its crop, and dates fit both.
  */
 const MERGED_TOGETHER: readonly (readonly string[])[] = [
+  ['shape', 'earlier'],
   // How many plants there are, and which way their rows run, is worked out for the place.
   ['plotId', 'bedId', 'region', 'hostId', 'rowDirectionDeg', 'plantCount'],
   [

@@ -1,9 +1,10 @@
 import Dexie from 'dexie';
 import { expect, it, onTestFinished } from 'vitest';
-import { BedSchema, PlantingSchema } from '../../domain/types';
+import { BedSchema, ColdReadingSchema, PlantingSchema, SeedPacketSchema } from '../../domain/types';
 import { aBed } from '../../test/db';
 import { createDb, databaseName, recordTables } from '../schema';
 import { type Migration, migrations } from '.';
+import { earlierPlaces } from './017-earlier-places';
 
 it('numbers versions 1, 2, 3 …', () => {
   expect(migrations.map((m) => m.version)).toEqual(migrations.map((_, i) => i + 1));
@@ -157,12 +158,76 @@ it('keeps the beds of a device from before no-dig was said', async () => {
   db.close();
 });
 
+it('keeps the seed packets of a device from before they had photos', async () => {
+  const name = 'migrations-packet-photos';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 15),
+  );
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  const row = { ...meta, cropId: 'leek', varietyName: 'Musselburgh', packedYear: 2026 };
+  await old.table('seedPackets').put(row);
+  old.close();
+
+  const db = createDb(name);
+  const kept = await db.seedPackets.get('a');
+  expect(kept).toEqual(row);
+  const now = { ...kept, photoIds: ['b'] };
+  expect(SeedPacketSchema.parse(now)).toEqual(now);
+  db.close();
+});
+
+it('adds a table for thermometer readings and leaves the rain gauge alone', async () => {
+  const name = 'migrations-cold';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m.version < 16),
+  );
+  const meta = { createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  const rain = { id: 'a', ...meta, plotId: 'plot', date: '2026-12-01', mm: 4 };
+  await old.rainReadings.put(rain);
+  old.close();
+
+  const db = createDb(name);
+  expect(await db.rainReadings.toArray()).toEqual([rain]);
+  const cold = { ...meta, id: 'b', plotId: 'plot', date: '2026-12-08', since: '2026-12-01' };
+  await db.coldReadings.put({ ...cold, minC: -3.5, areaMinC: -1 });
+  const [kept] = await db.coldReadings.where({ plotId: 'plot' }).toArray();
+  expect(ColdReadingSchema.parse(kept)).toEqual({ ...cold, minC: -3.5, areaMinC: -1 });
+  const backwards = { ...kept, since: '2026-12-08' };
+  expect(ColdReadingSchema.safeParse(backwards).success).toBe(false);
+  db.close();
+});
+
+it('keeps the beds of a device from before beds had earlier places', async () => {
+  const name = 'migrations-earlier-places';
+  onTestFinished(() => Dexie.delete(name));
+  const old = createDb(
+    name,
+    migrations.filter((m) => m !== earlierPlaces),
+  );
+  const meta = { id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 };
+  const row = { ...aBed('plot'), ...meta };
+  await old.table('beds').put(row);
+  old.close();
+
+  const db = createDb(name);
+  const kept = await db.beds.get('a');
+  expect(kept).toEqual(row);
+  const place = { until: '2026-07-01', shape: row.shape, corner: { x: 0, y: 0 } };
+  const now = { ...kept, earlier: [place] };
+  expect(BedSchema.parse(now)).toEqual(now);
+  db.close();
+});
+
 it('keeps the plantings of a device from before harvests were shifted', async () => {
   const name = 'migrations-shifted';
   onTestFinished(() => Dexie.delete(name));
   const old = createDb(
     name,
-    migrations.filter((m) => m.version < 15),
+    migrations.filter((m) => m.version < 18),
   );
   const row = {
     ...{ id: 'a', createdAt: 0, updatedAt: 0, deletedAt: null, rev: 1 },
