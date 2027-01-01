@@ -47,7 +47,7 @@ export function ReplacePart({
   const tick = (line: ReplaceLine) => {
     const key = lineKey(line);
     const title = `${wantedTitle(line)} added to the box`;
-    const saving = savePacket(title, boughtFor(line, box));
+    const saving = savePacket(title, { packet: boughtFor(line, box) });
     setBought((was) => new Map(was).set(key, { line, saving }));
     void saving.then(
       ({ packetId, historyId }) =>
