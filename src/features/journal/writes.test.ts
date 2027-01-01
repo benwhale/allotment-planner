@@ -77,6 +77,33 @@ it('keeps a photo that came from another device while a note or a problem was op
   }
 });
 
+it('does not put back a photo that was taken away elsewhere while its entry was open', async () => {
+  const { on, live, undo, place } = await setUp();
+  const draft = { date, place, text: 'Beans' };
+  await saveNote('Note', { ...draft, photos: [aPhoto('a'), aPhoto('b')] }, undefined, on);
+  const [opened] = await live('notes');
+  const hadPhotos: string[] = opened.photoIds;
+  const [first = '', second = ''] = hadPhotos;
+  const photos = hadPhotos.map((id) => ({ id }));
+  const elsewhere = { ...draft, photos: [{ id: second }], hadPhotos };
+  await saveNote('Elsewhere', elsewhere, opened, on);
+  await saveNote('Change', { ...draft, text: 'Peas', photos, hadPhotos }, opened, on);
+  expect((await live('notes'))[0]).toMatchObject({ text: 'Peas', photoIds: [second] });
+  expect((await live('photos')).map(({ id }) => id)).not.toContain(first);
+
+  // The same when the adding of it was undone.
+  const [before] = await live('notes');
+  const more = { ...draft, photos: [{ id: second }, aPhoto('c')], hadPhotos: [second] };
+  const step = await saveNote('More', more, before, on);
+  const [reopened] = await live('notes');
+  await undo(step);
+  const had: string[] = reopened.photoIds;
+  expect(had).toHaveLength(2);
+  const unchanged = { ...draft, photos: had.map((id) => ({ id })), hadPhotos: had };
+  await saveNote('Save', unchanged, reopened, on);
+  expect((await live('notes'))[0].photoIds).toEqual([second]);
+});
+
 it('logs a problem, and says when it was over', async () => {
   const { on, live, place } = await setUp();
   const draft = {

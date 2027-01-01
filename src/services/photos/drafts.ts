@@ -15,7 +15,7 @@ export interface PhotoChange {
 /**
  * Keeps the new ones, forgets those that were taken away, and says which there are. `now` is what the
  * record has at this moment: one that has come since the form was opened, such as from another
- * device, was never in the form, so it stays.
+ * device, was never in the form, so it stays. One that has gone since is not put back.
  */
 export async function savePhotos(
   tx: Tx,
@@ -24,6 +24,7 @@ export async function savePhotos(
 ): Promise<string[] | undefined> {
   const ids: string[] = [];
   for (const draft of photos) {
+    if ('id' in draft && !now.includes(draft.id)) continue;
     ids.push('id' in draft ? draft.id : (await tx.add('photos', draft.photo)).id);
   }
   await dropPhotos(
