@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Glyph, stageToDraw } from '@/art';
-import { harvestWords } from '@/domain/tasks';
+import { harvestWords, takesWords } from '@/domain/tasks';
 import type { Task } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
@@ -12,11 +12,11 @@ const LISTED = 3;
 
 /** What is ready to pick, most pressing first. A tap asks how much there was. */
 export function HarvestCard() {
-  const { agenda, names, today } = useDay();
+  const { agenda, names, today, visit, records } = useDay();
   const [open, setOpen] = useState<Task | null>(null);
   const [isAll, setIsAll] = useState(false);
-  const ready = agenda.harvest;
-  const isLong = ready.length > LISTED + 1;
+  const ready = (visit?.agenda ?? agenda).harvest;
+  const isLong = !visit && ready.length > LISTED + 1;
   const shown = isAll || !isLong ? ready : ready.slice(0, LISTED);
   return (
     <>
@@ -39,7 +39,12 @@ export function HarvestCard() {
                     )
                   }
                   title={task.title}
-                  detail={<Words {...harvestWords(task, today, names)} />}
+                  detail={
+                    <>
+                      <Words {...harvestWords(task, today, names)} />
+                      {visit && ` ${takesWords({ tasks: [task] }, records)}`}
+                    </>
+                  }
                   onSelect={() => setOpen(task)}
                 />
               );

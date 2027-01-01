@@ -30,8 +30,10 @@ import { type AdvisedBedWater, byDryness, isUrgentServed } from '@/domain/water'
 import { useForecasts } from '@/services/forecast';
 import { usePlotWater } from '@/services/water';
 import { useFrostDates, useIsWeatherAwaited, usePlotTime, useWeather } from '@/services/weather';
+import type { Carry } from './carry';
 import { type Records, useRecords } from './records';
 import type { Ticks } from './use-held';
+import type { VisitChoice } from './visit';
 import { isIntoGround, isPutOff } from './writes';
 
 export interface Day {
@@ -69,8 +71,13 @@ export interface Day {
   isServed: boolean;
 }
 
-/** The day as the screen shows it, with what has just been ticked off. */
-export const DayContext = createContext<(Day & { ticks: Ticks }) | null>(null);
+/** The day as the screen shows it, with what has just been ticked off and what there is time for. */
+export interface ShownDay extends Day, VisitChoice {
+  ticks: Ticks;
+  carry: Carry;
+}
+
+export const DayContext = createContext<ShownDay | null>(null);
 
 export function useDay() {
   const day = use(DayContext);

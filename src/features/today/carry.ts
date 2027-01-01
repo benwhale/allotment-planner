@@ -5,8 +5,8 @@
 import { useEffect, useState } from 'react';
 import type { ISODate, Plot, WateringEvent, WateringMethod } from '@/domain/types';
 import { unitsFor } from '@/domain/water';
-import { localKey } from '@/env';
 import { readPoured } from '@/services/water';
+import { keep, kept } from './kept';
 
 interface Choice {
   on: ISODate;
@@ -26,31 +26,15 @@ export interface Carry {
   choose: (units: number | null) => Promise<void>;
 }
 
-function kept(): Choice | null {
-  try {
-    return JSON.parse(localStorage.getItem(localKey('carry')) ?? 'null');
-  } catch {
-    return null;
-  }
-}
-
-function keep(choice: Choice): void {
-  try {
-    localStorage.setItem(localKey('carry'), JSON.stringify(choice));
-  } catch {
-    // Where storage is blocked or full, it lasts for as long as the screen is open.
-  }
-}
-
 export function useCarry(
   on: ISODate,
   defaults: Plot['defaults'],
   /** Today so far, as the screen shows it. */
   poured: readonly WateringEvent[],
 ): Carry {
-  const [choice, setChoice] = useState(kept);
+  const [choice, setChoice] = useState(() => kept<Choice>('carry'));
   useEffect(() => {
-    if (choice) keep(choice);
+    if (choice) keep('carry', choice);
   }, [choice]);
   const method = defaults.wateringMethod;
   const isNow = choice?.on === on && choice.method === method;

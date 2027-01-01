@@ -7,6 +7,7 @@ import { MonthSection } from './MonthSection';
 import { RemindersView } from './RemindersView';
 import { StartCard } from './StartCard';
 import { SummaryCard } from './SummaryCard';
+import { TimeCard } from './TimeCard';
 import { TodayPanel } from './TodayScreen';
 import { WaterCard } from './WaterCard';
 import { WeatherCard } from './WeatherCard';
@@ -16,6 +17,7 @@ export const todayCards: TodayCard[] = [
   { id: 'frost', order: 10, Component: FrostCard },
   { id: 'summary', order: 12, Component: SummaryCard },
   { id: 'weather', order: 20, Component: WeatherCard },
+  { id: 'time', order: 25, Component: TimeCard },
   { id: 'water', order: 30, Component: WaterCard },
   { id: 'jobs', order: 40, Component: JobsCard },
   { id: 'harvest', order: 50, Component: HarvestCard },
