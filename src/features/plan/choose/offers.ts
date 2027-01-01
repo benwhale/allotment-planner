@@ -156,7 +156,7 @@ export const offersNamed = (crops: readonly Crop[], search: string): Offer[] =>
     );
 
 /**
- * '6 plants, for about 11 kg.', and 'About half a bed, about 10 plants.' for a crop that goes by the
+ * '12 plants, for about 16 cobs.', and 'About half a bed, about 10 plants.' for a crop that goes by the
  * ground. `inBed` is what an ordinary bed takes of it.
  */
 export function howMuchWords(

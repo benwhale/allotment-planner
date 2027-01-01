@@ -1,11 +1,12 @@
 import { saved, useSaving } from '@/app/shell';
 import type { ISODate, Note } from '@/domain/types';
+import type { PhotoDraft } from '@/services/photos/drafts';
+import { PhotoField, usePhotoDrafts } from '@/services/photos/PhotoField';
 import { Button } from '@/ui/Button';
 import { LongTextField } from '@/ui/Fields';
 import type { JournalRecords, Place } from '../model/entries';
 import { saveNote } from '../writes';
 import { useDraftField, useFormDraft } from './form-draft';
-import { PhotoField, usePhotoDrafts } from './PhotoField';
 import { DayField, PlaceField } from './parts';
 
 /** Writes a note, or changes one. In the sheet of a bed or tree the place is settled. */
@@ -26,7 +27,13 @@ export function NoteForm({
   const [text, setText] = useDraftField(kept, 'text', before?.text ?? '');
   const [place, setPlace] = useDraftField<Place | null>(kept, 'place', known ?? placeOf(before));
   const [date, setDate] = useDraftField(kept, 'date', before?.date ?? today);
-  const drafts = usePhotoDrafts(kept, before?.photoIds);
+  const drafts = usePhotoDrafts(
+    useDraftField<PhotoDraft[]>(
+      kept,
+      'photos',
+      (before?.photoIds ?? []).map((id) => ({ id })),
+    ),
+  );
   const { photos } = drafts;
   const [isSaving, saveOnce, letAgain] = useSaving();
   const isEmpty = text.trim() === '' && photos.length === 0;

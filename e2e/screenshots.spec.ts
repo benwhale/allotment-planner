@@ -332,6 +332,15 @@ const screens: Picture[] = [
   },
   { name: 'calendar', path: './#/plan/calendar?month=3&show=all', fullPage: true },
   { name: 'rotation-plan', path: './#/plan/rotation', fullPage: true },
+  { name: 'rotation-all-beds', path: './#/plan/before', fullPage: true },
+  {
+    name: 'rotation-ask',
+    path: './#/plan/before',
+    steps: async (page) => {
+      await page.getByRole('button', { name: 'Fill in the blanks' }).click();
+      await rest(page);
+    },
+  },
   {
     name: 'gaps',
     path: './#/plan/gaps',

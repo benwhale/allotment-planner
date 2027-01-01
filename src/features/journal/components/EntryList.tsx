@@ -2,11 +2,11 @@ import { Bug, NotebookPen, ShoppingBasket } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { formatAbout, formatDay } from '@/domain/reasons';
+import { Photos } from '@/services/photos/Photos';
 import { List, ListRow } from '@/ui/Card';
 import { ConditionIcon, PlantIcon } from '@/ui/icons';
 import type { Entry, EntryKind, JournalRecords } from '../model/entries';
 import { EntryDialog, isOwn, type OwnEntry } from './EntryDialog';
-import { Photos } from './Photo';
 
 const icons: Record<EntryKind, typeof Bug> = {
   growing: PlantIcon,

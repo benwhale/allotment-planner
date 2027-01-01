@@ -14,7 +14,7 @@ import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { LetterMark } from '@/ui/LetterMark';
 import { Split } from '@/ui/Split';
-import { pathToChoose, pathToPlanting } from '../draft/paths';
+import { BEFORE, pathToChoose, pathToPlanting } from '../draft/paths';
 import { type BedLine, isForDisease, type PlotRotation, plotRotation, type Repeat } from './model';
 import { apartWords, familyWords, infectedWords, limitWords, lineWords } from './words';
 
@@ -55,9 +55,7 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
         first={
           <>
             {since === undefined ? (
-              <p>
-                Nothing is written down for the last few years. Tap a bed to add what grew there.
-              </p>
+              <p>Nothing is written down for the last few years.</p>
             ) : (
               <Key groups={shown} />
             )}
@@ -74,6 +72,9 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
                 </p>
               ))}
             </div>
+            <Button variant="secondary" block onClick={() => navigate(BEFORE)}>
+              Add what grew before
+            </Button>
           </>
         }
         second={

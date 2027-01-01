@@ -95,7 +95,18 @@ export async function add(kind: Kind): Promise<void> {
 
 const storedKeys = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'rev', 'plotId'];
 /** What is true of the first one only: where it is, what it holds and what somebody said of it. */
-const ownKeys = ['name', 'shape', 'z', 'x', 'y', 'canopyRadiusCm', 'butt', 'rotationSlot', 'notes'];
+const ownKeys = [
+  'name',
+  'shape',
+  'earlier',
+  'z',
+  'x',
+  'y',
+  'canopyRadiusCm',
+  'butt',
+  'rotationSlot',
+  'notes',
+];
 
 /** What a copy has in common with the first one. Nothing has been laid on a bed that is new. */
 function fieldsOf({ record, target }: Thing): object {
