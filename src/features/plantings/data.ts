@@ -7,7 +7,7 @@ import { yearOf } from '@/domain/dates';
 import { toldApart } from '@/domain/geometry';
 import type { PacketBox } from '@/domain/seeds';
 import { useHousehold } from '@/services/plan';
-import { useFrostDates } from '@/services/weather';
+import { useFrostDates, useUsualWarmth } from '@/services/weather';
 import type { Records } from './model/advice';
 import { createJoin, type Growing, type Grown } from './model/grown';
 import { type StandingTree, standingIn } from './model/trees';
@@ -20,9 +20,13 @@ export function useGrowing(): (Growing & { catalogue: Catalogue }) | undefined {
   const harvests = useRows('harvests');
   const frost = useFrostDates(yearOf(today));
   const household = useHousehold();
+  const warmth = useUsualWarmth();
   return useMemo(
-    () => catalogue && beds && harvests && { catalogue, beds, harvests, frost, today, household },
-    [catalogue, beds, harvests, frost, today, household],
+    () =>
+      catalogue &&
+      beds &&
+      harvests && { catalogue, beds, harvests, frost, today, household, warmth },
+    [catalogue, beds, harvests, frost, today, household, warmth],
   );
 }
 

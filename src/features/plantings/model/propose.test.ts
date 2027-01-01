@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { builtInCatalogue } from '@/data/crops';
+import { climate, cropNamed } from '@/domain/forecast/test-season';
 import { firstStage, nextStart } from '@/domain/schedule';
 import {
   firstEarlyPotato,
@@ -13,13 +14,16 @@ import {
   tomato,
 } from '@/domain/schedule/test-crops';
 import type { Crop, DateWindow, Pin, Rect, Shape } from '@/domain/types';
+import { warmthOf } from '@/domain/weather';
 import {
+  allSowings,
+  daysApart,
   guessStarted,
   heldUpBy,
-  mostTimes,
   type Neighbour,
   type Place,
   type Proposal,
+  pickingEnds,
   plantsIn,
   propose,
   type Started,
@@ -28,6 +32,7 @@ import {
   usualRepeat,
   usualWish,
   type Wish,
+  weeklyOf,
 } from './propose';
 
 const bed = { shape: { type: 'rect', x: 40, y: 60, w: 300, h: 120 } } as const;
@@ -601,8 +606,79 @@ describe('repeat sowings', () => {
     const late = place({ today: '2027-07-01' });
     const p = four({}, late);
     expect(p.sowings.length).toBeLessThan(4);
-    expect(mostTimes(p, frost)).toBe(p.sowings.length);
-    expect(mostTimes(four(), frost)).toBeGreaterThan(4);
+    expect(allSowings(p, { frost })).toHaveLength(p.sowings.length);
+    expect(allSowings(four(), { frost }).length).toBeGreaterThan(4);
+  });
+
+  describe('where the warmth of the plot is known', () => {
+    const heads = cropNamed('lettuce-hearting');
+    const at = place({ warmth: warmthOf([], climate, '2027-01-05') });
+    const start = { from: '2027-04-05', to: '2027-04-05' };
+    const method = heads.methods.find(({ id }) => id === 'direct-sow');
+    const series = (over: Partial<Wish> = {}, there = at) =>
+      proposed(heads, there, { method, start, repeat: { everyDays: 14, times: 4 }, ...over });
+    const starts = (p: Proposal) => p.sowings.map(({ plan }) => plan.sowDirect?.from);
+    const keptOf = (p: Proposal) => p.sowings.map(({ plan, pinned }) => ({ plan, pinned }));
+
+    it('spaces the pickings and not the sowings', () => {
+      const p = series();
+      expect(starts(p)[0]).toBe('2027-04-05');
+      expect(starts(p)).not.toEqual(starts(series({}, place())));
+      expect(daysApart(p.sowings, p.wish.method)).toBe(14);
+    });
+
+    it('keeps the dates of a plan, and spaces them anew when that is asked for', () => {
+      const kept = keptOf(series());
+      const again = series({ kept, start: undefined });
+      expect(keptOf(again)).toEqual(kept);
+      const closer = series({ kept, start: undefined, repeat: { everyDays: 10, times: 4 } });
+      expect(starts(closer)[0]).toBe('2027-04-05');
+      expect(daysApart(closer.sowings, closer.wish.method)).toBe(10);
+    });
+
+    it('goes on by days with a plan that was made by days', () => {
+      const kept = keptOf(series({}, place()));
+      const more = series({ kept, start: undefined, repeat: { everyDays: 14, times: 5 } });
+      expect(starts(more).slice(0, 4)).toEqual(kept.map(({ plan }) => plan.sowDirect?.from));
+      expect(starts(more)[4]).toBe('2027-05-31');
+    });
+
+    it('goes on from the last of them while nobody knows the warmth, as far apart', () => {
+      const kept = keptOf(series({ start: { from: '2027-03-27', to: '2027-03-27' } }));
+      const more = { kept, start: undefined, repeat: { everyDays: 14, times: 6 } };
+      for (const there of [at, place()]) {
+        const p = series(more, there);
+        expect(p.sowings).toHaveLength(6);
+        expect(keptOf(p).slice(0, 4)).toEqual(kept);
+        expect(starts(p)).toEqual([...starts(p)].sort());
+        expect(new Set(starts(p)).size).toBe(6);
+        expect(daysApart(p.sowings, p.wish.method)).toBe(14);
+        expect(
+          allSowings(p, there)
+            .slice(0, 6)
+            .map(({ plan }) => plan),
+        ).toEqual(p.sowings.map(({ plan }) => plan));
+      }
+    });
+
+    it('says until which month there is something to pick', () => {
+      const all = allSowings(series(), at);
+      const ends = pickingEnds(all);
+      expect(ends.map(({ month }) => month)).toEqual([...ends.map(({ month }) => month)].sort());
+      expect(ends.at(-1)?.times).toBe(all.length);
+    });
+  });
+
+  it('knows how many plants it takes for so many a week', () => {
+    const weekly = weeklyOf(cropNamed('lettuce-hearting'), { everyDays: 14, times: 4 });
+    expect(weekly?.unit).toBe('heads');
+    expect(weekly?.plants(2)).toBe(4);
+    for (const everyDays of [7, 10, 14, 24]) {
+      const { plants, from } = weeklyOf(cropNamed('kohlrabi'), { everyDays, times: 4 }) ?? {};
+      for (const n of [1, 2, 3, 5, 8]) expect(from?.(plants?.(n) ?? 0)).toBe(n);
+    }
+    expect(weeklyOf(cropNamed('pea'), { everyDays: 14, times: 4 })).toBeNull();
+    expect(weeklyOf(cropNamed('outdoor-cucumber'), { everyDays: 14, times: 4 })).toBeNull();
   });
 
   it('suggests how often from the crop', () => {

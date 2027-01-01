@@ -1,6 +1,7 @@
 /** What is known about each crop in each bed. Each answer is worked out once. */
 import { type ConditionAdvice, conditionRules } from '../condition';
 import type { FrostDates, ISODate } from '../types';
+import type { Warmth } from '../weather/warmth';
 import { isFiller, type Shared, shareWith } from './among';
 import type { Entry } from './arrange';
 import { placeTerms, type Term, timeTerms } from './fits';
@@ -51,12 +52,19 @@ export function knowledgeOf(
     frost,
     today,
     household,
-  }: { season: number; frost: FrostDates; today: ISODate; household: number | undefined },
+    warmth,
+  }: {
+    season: number;
+    frost: FrostDates;
+    today: ISODate;
+    household: number | undefined;
+    warmth?: Warmth | null | undefined;
+  },
 ): Knowledge {
   const wish = (crop: number) => wanted[crop] as Wanted;
   const at = (site: number) => sites[site] as Site;
   const timingUnder = remember((crop: number, cover: Site['bed']['cover']) =>
-    timingOf(wish(crop), cover, { frost, today }),
+    timingOf(wish(crop), cover, { frost, today, warmth }),
   );
   const timing = (crop: number, site: number) => timingUnder(crop, at(site).bed.cover);
   const placeOf = remember((crop: number, site: number) => placeTerms(wish(crop), at(site)));

@@ -48,7 +48,7 @@ Every item in the owner's brief (R1 to R24) and later additions from the owner (
 | R5 | Mark beds as watered | One-tap "watered" per bed or for all thirsty beds; light, soak or number of cans | 02 §4.1, §4.3 | U4, U3 |
 | R6 | Apple tree roots taking water etc. | Trees and hedges as map objects with canopy and root-influence zones that add water demand, rain interception and shade to overlapping beds | 03 §5.4 | D3, P1, P2 |
 | R7 | Add plants | Plantings: crop, variety, bed, area or rows, method, dates; drawn at true spacing | 02 §4.2, 03 §4 | U1 |
-| R8 | Succession sowing | Repeat sowings every N days with automatic cut-off; follow-on crops; gap finder | 03 §5.5 | D4, U1, U6 |
+| R8 | Succession sowing | Repeat sowings for a picking every N days, spaced by warmth, with automatic cut-off; follow-on crops; gap finder | 03 §5.5 | D4, U1, U6 |
 | R9 | The space they need | Spacing engine: rows or blocks, plants per area, mature-spread drawing, per-planting override | 03 §5.5 | D4, U1 |
 | R10 | When to sow and when to harvest | Event chain per planting resolved to real dates from frost dates, with harvest window | 03 §5.5 | D4, U5 |
 | R11 | Varieties | Variety records override crop defaults (earliness, season, type, resistance); unlimited custom varieties; seed box | 03 §4 | C1, U1 |

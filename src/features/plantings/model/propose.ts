@@ -5,6 +5,7 @@
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
 import type { Vec } from '@/domain/geometry';
 import { type Dates, isTooLate, outlookFor } from '@/domain/grow-list';
+import { yieldOf } from '@/domain/grow-list/numbers';
 import {
   type Amount,
   allot,
@@ -24,7 +25,13 @@ import {
   type Space,
   spaceIn,
 } from '@/domain/grow-list/slot';
-import { type Repeat, type Stand, standIn, usualRepeat } from '@/domain/grow-list/stand';
+import {
+  isSpacedByWarmth,
+  type Repeat,
+  type Stand,
+  standIn,
+  usualRepeat,
+} from '@/domain/grow-list/stand';
 import {
   type CropChoice,
   daysFor,
@@ -89,7 +96,7 @@ import { type Among, joined } from './mix';
 
 export { type Amount, asMuchAs, type Spot, usualAmount } from '@/domain/grow-list/plots';
 export type { Follows, Neighbour, Place } from '@/domain/grow-list/slot';
-export { daysApart, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
+export { daysApart, isSpacedByWarmth, LEAST_DAYS, usualRepeat } from '@/domain/grow-list/stand';
 
 /** Something that has already been done. */
 export interface Started {
@@ -400,11 +407,54 @@ export function without(place: Place, some: Wish['around']): Place {
 export const plantsIn = ({ sowings }: Pick<Proposal, 'sowings'>): number =>
   sowings.reduce((sum, { fit }) => sum + fit.count, 0);
 
-/** The most sowings that the season has time for, the first included. */
-export function mostTimes({ crop, variety, wish, sowings }: Proposal, frost: FrostDates): number {
-  const first = sowings[0]?.plan[firstStage(wish.method)]?.from;
+/** All the sowings that the season has time for, the first included. There is always that one. */
+export function allSowings(
+  { crop, variety, wish, sowings }: Proposal,
+  { frost, warmth }: Pick<Place, 'frost' | 'warmth'>,
+): Pick<Sowing, 'plan'>[] {
+  const last = sowings.at(-1);
+  const from = last?.plan[firstStage(wish.method)]?.from;
+  if (!last || !from) return sowings.slice(0, 1);
   const { everyDays } = wish.repeat ?? usualRepeat(crop);
-  return first ? mostSowings({ crop, variety, method: wish.method }, frost, first, everyDays) : 1;
+  const choice = { crop, variety, method: wish.method };
+  // Sowings that are so many days apart stay so until somebody changes that.
+  const goesByDays = sowings.length > 1 && !isSpacedByWarmth(sowings);
+  const [, ...more] = mostSowings(choice, frost, from, everyDays, {
+    warmth: goesByDays ? null : warmth,
+    first: last,
+    already: sowings.length - 1,
+  });
+  return [...sowings, ...more];
+}
+
+/** A month in which the last sowing would be picked, and how many sowings it takes. */
+export interface PickingEnd {
+  /** The first day of the month. */
+  month: ISODate;
+  times: number;
+}
+
+/** Until when repeat sowings can go on being picked: for each month, as many of them as reach it. */
+export function pickingEnds(all: readonly Pick<Sowing, 'plan'>[]): PickingEnd[] {
+  const ends = new Map<ISODate, number>();
+  all.forEach(({ plan: { firstHarvest, lastHarvest = firstHarvest } }, i) => {
+    if (lastHarvest && i > 0) ends.set(`${midpoint(lastHarvest).slice(0, 7)}-01`, i + 1);
+  });
+  return [...ends].map(([month, times]) => ({ month, times }));
+}
+
+/**
+ * How many plants each sowing needs for so many a week, and the other way round. Null for a crop of
+ * which one plant gives more than one, or less, and when a sowing has to last for less than a week.
+ */
+export function weeklyOf({ id }: Pick<Crop, 'id'>, { everyDays }: Repeat) {
+  const { amount, unit } = yieldOf({ id }, 1) ?? {};
+  if (amount !== 1 || !unit || everyDays < 7) return null;
+  return {
+    unit,
+    from: (plants: number) => Math.floor((plants * 7) / everyDays),
+    plants: (aWeek: number) => Math.ceil((aWeek * everyDays) / 7),
+  };
 }
 
 // ── When ─────────────────────────────────────────────────────────────────────

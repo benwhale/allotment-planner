@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween } from '../dates';
 import { describeReason } from '../reasons';
+import { methodOf, midpoint, successionPlan } from '../schedule';
 import { frost } from '../schedule/test-crops';
 import { aTree } from '../tasks/test-plot';
-import type { Harvest, HarvestForecast, Observation, Planting, ProblemLog } from '../types';
+import type {
+  DateWindow,
+  Harvest,
+  HarvestForecast,
+  Observation,
+  Planting,
+  ProblemLog,
+} from '../types';
+import { warmthOf } from '../weather';
 import { lateCause } from './cause';
 import { plotForecasts } from './plot';
 import {
+  climate,
   cropNamed,
   foresee,
   grown,
@@ -180,6 +190,38 @@ describe('the seasons before', () => {
   it('hardly move it when only one was odd', () => {
     expect(Math.abs(now([slow(2026, 1.1)]).driftDays)).toBeLessThanOrEqual(3);
     expect(Math.abs(now([slow(2026, 3)]).driftDays)).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('a series that was spaced by warmth', () => {
+  const warmth = warmthOf([], climate, '2027-01-01');
+  /** The first of two sowings, sown on its day. */
+  const sownOn = (cropId: string, start: string, year: number) => {
+    const crop = cropNamed(cropId);
+    const choice = { crop, method: methodOf(crop, 'direct-sow') };
+    const firstSow = `${year}-${start}`;
+    const options = { firstSow, count: 2, intervalDays: 14, warmth };
+    const [one] = successionPlan(choice, frost, options).sowings;
+    return grown(cropId, 'direct-sow', firstSow, {
+      ...one,
+      id: `${cropId}-${year}`,
+      actual: { sowDirect: firstSow },
+    });
+  };
+
+  it.each([
+    ['lettuce-hearting', '03-27'],
+    ['beetroot', '06-25'],
+  ])('teaches nothing when %s is picked as planned', (cropId, start) => {
+    const now = sownOn(cropId, start, 2027);
+    const today = `2027-${start}`;
+    const book = foresee(now, today);
+    const past = [2025, 2026].map((year) => sownOn(cropId, start, year));
+    const harvests = past.map(({ id, plan }) =>
+      picked(id, midpoint(plan.firstHarvest as DateWindow)),
+    );
+    const own = foresee(now, today, { plantings: [...past, now], harvests });
+    expect(Math.abs(daysBetween(book.likelyFirst, own.likelyFirst))).toBeLessThanOrEqual(1);
   });
 });
 

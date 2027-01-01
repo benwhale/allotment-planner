@@ -28,6 +28,11 @@ export interface Warmth {
     growing: Growing,
     year?: YearKind,
   ) => ISODate;
+  /**
+   * How many days a crop takes from `to` for what it does in so many days from `from`, both in a usual
+   * year: what takes 60 days from April takes fewer from June.
+   */
+  sameFrom: (from: ISODate, days: number, to: ISODate, growing: Growing) => number;
   /** How much warmer (+) or cooler the measured days of a period were than usual. Null without any. */
   against: (from: ISODate, to: ISODate) => { diffC: number; days: number } | null;
 }
@@ -91,25 +96,40 @@ export function warmthOf(
     return usualGain(n, growing, n < now ? 'usual' : year);
   };
 
+  const neededFor = (start: number, days: number, growing: Growing) => {
+    let needed = 0;
+    for (let n = 0; n < days; n++) needed += usualGain(start + n, growing, 'usual');
+    return needed;
+  };
+  /** Counts days until they come to a sum, within bounds of how many it usually takes. */
+  const count = (needed: number, usualDays: number, gain: (n: number) => number) => {
+    const [least, most] = [LEAST_SHARE, MOST_SHARE].map((share) => Math.round(usualDays * share));
+    let days = 0;
+    let sum = 0;
+    while (days < (most as number) && (sum < needed - 1e-6 || days < (least as number))) {
+      sum += gain(days);
+      days++;
+    }
+    return days;
+  };
+
   const reaching: Warmth['reaching'] = (from, needed, usualDays, growing, year = 'usual') => {
     const start = numberOf(from);
-    const [least, most] = [LEAST_SHARE, MOST_SHARE].map((share) => Math.round(usualDays * share));
-    let count = 0;
-    let sum = 0;
-    while (count < (most as number) && (sum < needed - 1e-6 || count < (least as number))) {
-      sum += gainOn(start + count, growing, year);
-      count++;
-    }
-    return addDays(from, count);
+    return addDays(
+      from,
+      count(needed, usualDays, (n) => gainOn(start + n, growing, year)),
+    );
   };
 
   return {
     reaching,
     after(from, length, growing, year) {
-      const start = numberOf(from);
-      let needed = 0;
-      for (let n = 0; n < length; n++) needed += usualGain(start + n, growing, 'usual');
-      return reaching(from, needed, length, growing, year);
+      return reaching(from, neededFor(numberOf(from), length, growing), length, growing, year);
+    },
+    sameFrom(from, days, to, growing) {
+      const start = numberOf(to);
+      const needed = neededFor(numberOf(from), days, growing);
+      return count(needed, days, (n) => usualGain(start + n, growing, 'usual'));
     },
     against(from, to) {
       const start = numberOf(from);

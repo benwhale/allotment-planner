@@ -2,21 +2,24 @@
 import { useSetting } from '@/db';
 import { type Fit, groupingOf } from '@/domain/spacing';
 import type { Bed } from '@/domain/types';
-import { Stepper, SwitchRow } from '@/ui/Fields';
+import { SelectField, Stepper, SwitchRow } from '@/ui/Fields';
 import { formatSize } from '@/ui/format';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import type { Grown } from '../model/grown';
 import {
   type Amount,
+  allSowings,
+  isSpacedByWarmth,
   LEAST_DAYS,
-  mostTimes,
   type Place,
   type Proposal,
+  pickingEnds,
   usualRepeat,
+  weeklyOf,
 } from '../model/propose';
 import { spaceOf } from '../model/space';
 import type { Own } from '../model/when';
-import { fitWords } from '../model/words';
+import { capital, fitWords, monthName, sowingGapWords } from '../model/words';
 import { FormPart } from './FormPart';
 import { SpaceFields } from './SpaceFields';
 
@@ -146,25 +149,57 @@ export function RepeatPart({
   dropped: readonly Grown[];
   onChange: (part: Own) => void;
 }) {
-  const { crop, wish } = proposal;
+  const { crop, sowings, wish } = proposal;
   // Nothing is sown again and again on ground that is shared.
   if (crop.perennial || wish.started || wish.among || wish.around) return null;
   const usual = usualRepeat(crop);
   const { repeat } = wish;
   const { everyDays, times } = repeat ?? usual;
-  const most = mostTimes(proposal, place.frost);
+  const all = repeat ? allSowings(proposal, place) : [];
+  const most = Math.max(1, all.length);
+  const ends = pickingEnds(all);
+  const end = ends.find((one) => one.times >= Math.min(times, most));
+  const weekly = weeklyOf(crop, { everyDays, times });
+  const plants = sowings[0]?.fit.count ?? 0;
+  const { amount } = wish;
+  const byWarmth = isSpacedByWarmth(sowings);
   const set = (part: Partial<typeof usual>) =>
     onChange({ repeat: { everyDays, times: Math.min(times, most), ...part } });
   return (
     <FormPart title="Again later">
       <SwitchRow
         label="Repeat sowings"
-        detail={`Sow the same again every ${everyDays} days, for a steady supply.`}
+        detail="Sow the same again, for a steady supply."
         checked={repeat !== undefined}
         onChange={(isOn) => onChange({ repeat: isOn ? usual : undefined })}
       />
       {repeat && (
         <>
+          {weekly && weekly.from(plants) > 0 && (
+            <Stepper
+              label={`${capital(weekly.unit)} a week`}
+              value={weekly.from(plants)}
+              min={1}
+              max={Math.max(weekly.from(plants), weekly.from(proposal.mostPlants))}
+              onChange={(aWeek) => {
+                const count = weekly.plants(aWeek);
+                onChange({
+                  amount: 'region' in amount ? { ...amount, count } : { plants: count },
+                });
+              }}
+            />
+          )}
+          {end && ends.length > 1 && times > 1 && (
+            <SelectField
+              label="Keep picking until"
+              value={end.month}
+              options={ends.map(({ month }) => ({ value: month, label: monthName(month) }))}
+              onChange={(month) => {
+                const chosen = ends.find((one) => one.month === month);
+                if (chosen) set({ times: chosen.times });
+              }}
+            />
+          )}
           {most > 1 && (
             <Stepper
               label="Sowings"
@@ -175,12 +210,13 @@ export function RepeatPart({
             />
           )}
           <Stepper
-            label="Days between them"
+            label={byWarmth ? 'Days between pickings' : 'Days between them'}
             value={everyDays}
             min={LEAST_DAYS}
             max={90}
             onChange={(n) => onChange({ repeat: { times, everyDays: n } })}
           />
+          {byWarmth && <p>{sowingGapWords(proposal)}</p>}
           {times >= most && most < MANY_TIMES && (
             <p>
               {most === 1

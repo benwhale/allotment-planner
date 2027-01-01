@@ -5,6 +5,7 @@ import { type Current, currentPlan } from '../grow-list/season';
 import { expectationOf, frostUnderCover, isPerennial, methodOf } from '../schedule';
 import { isForBeds } from '../spacing';
 import type { Bed, FrostDates, GrowItem, ISODate, SeedPacket } from '../types';
+import type { Warmth } from '../weather/warmth';
 import {
   type Arrangement,
   type Arranger,
@@ -31,6 +32,8 @@ export interface DraftInput {
   /** The plot's own, before any cover. */
   frost: FrostDates;
   today: ISODate;
+  /** What is usual on the plot, for the gaps between repeat sowings. */
+  warmth?: Warmth | null | undefined;
 }
 
 export type ItemId = GrowItem['id'];
@@ -87,7 +90,7 @@ export interface Groundwork extends Omit<DraftInput, 'items'> {
 /** That of the last draft serves again if only the places have changed, because it is slow to make. */
 export function groundworkOf(
   wanted: readonly Wanted[],
-  { records, season, frost, today, packets }: DraftInput,
+  { records, season, frost, today, warmth, packets }: DraftInput,
   last?: Groundwork,
 ): Groundwork {
   const isSamePlot =
@@ -95,16 +98,17 @@ export function groundworkOf(
     last.packets === packets &&
     last.season === season &&
     last.frost === frost &&
+    last.warmth === warmth &&
     last.today === today;
   if (isSamePlot && groundworkKey(last.wanted) === groundworkKey(wanted)) return last;
-  const around = { records, season, frost, today, ...(packets && { packets }) };
+  const around = { records, season, frost, today, warmth, ...(packets && { packets }) };
   const { household } = records.plot;
   const sites = isSamePlot ? last.sites : sitesFor(around);
   return {
     ...around,
     wanted,
     sites,
-    known: knowledgeOf(wanted, sites, { season, frost, today, household }),
+    known: knowledgeOf(wanted, sites, { season, frost, today, household, warmth }),
     sizes: new Map(),
   };
 }

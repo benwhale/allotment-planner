@@ -4,7 +4,15 @@
  */
 import { addDays, daysBetween } from '../dates';
 import { formatDay } from '../reasons/format';
-import { choiceOf, cropNoun, firstStage, lastStartDate, seasonOf } from '../schedule';
+import {
+  choiceOf,
+  cropNoun,
+  firstStage,
+  isDate,
+  lastStartDate,
+  midpoint,
+  seasonOf,
+} from '../schedule';
 import { frostOr } from '../schedule/resolve';
 import type { ISODate, PlanAdjustment, Reason, TaskState } from '../types';
 import { emergenceOf, hasNotComeUp } from './emergence';
@@ -272,7 +280,15 @@ function unevenSowings({ all, today }: Plot): Matter[] {
     const known = before?.forecast;
     if (!before || !known || known.status === 'check' || !next?.forecast) return [];
     if (missingSeed(before)) return [];
-    const planned = daysBetween(startOf(before, 'plan'), startOf(next, 'plan'));
+    // Those that are spaced by warmth were meant to be picked so far apart, and not sown.
+    const [one, other] = [before, next].map(({ planting }) => planting.plan.firstHarvest);
+    const isByWarmth = [before, next].some(
+      ({ planting: { pinned = [] } }) => !pinned.every(isDate),
+    );
+    const planned =
+      isByWarmth && one && other
+        ? daysBetween(midpoint(one), midpoint(other))
+        : daysBetween(startOf(before, 'plan'), startOf(next, 'plan'));
     const now = daysBetween(known.likelyFirst, next.forecast.likelyFirst);
     // Later sowings catch up a little, because it is warmer. Only what the drift adds counts.
     const drift =

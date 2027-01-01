@@ -136,6 +136,8 @@ const SPRING_CUTS = { from: '03-15', to: '05-31' } as const;
 
 /** A start moved by more than this is another season's, so dates set for the old one are not. */
 const ANOTHER_SEASON_DAYS = 183;
+/** One moved by more than this grows in other weather than its harvest was shifted for. */
+const AS_WARM_DAYS = 42;
 
 const HARVEST_STAGES: readonly StageKey[] = ['firstHarvest', 'lastHarvest', 'clear'];
 
@@ -180,8 +182,11 @@ export function choiceOf(planting: Pick<Planting, 'methodId'>, ctx: ScheduleCont
   return { crop: ctx.crop, variety: ctx.variety, method: methodOf(ctx.crop, planting.methodId) };
 }
 
+/** Whether it holds a date, and does not only say how much later the crop is than usual. */
+export const isDate = ({ shiftDays }: Pick<Pin, 'shiftDays'>): boolean => shiftDays === undefined;
+
 /** Dates that the user set, by stage, with the lead that each has on the crop. */
-type OwnDates = Partial<Record<StageKey, { when: DateWindow } & Lead>>;
+type OwnDates = Partial<Record<StageKey, { when: DateWindow } & Lead & Pick<Pin, 'shiftDays'>>>;
 
 export interface Base {
   plan: Plan;
@@ -210,7 +215,9 @@ export function basePlan(planting: Scheduled, ctx: ScheduleContext): Base {
   const isAsPlanned = !started || Boolean(stored[started]);
   const choice = startedAs(choiceOf(planting, ctx), isAsPlanned ? rootStage(stored) : started);
   if (started && !isAsPlanned) {
-    pins = pins.filter(({ stage }) => HARVEST_STAGES.includes(stage) && stored[stage]);
+    pins = pins.filter(
+      (pin) => isDate(pin) && HARVEST_STAGES.includes(pin.stage) && stored[pin.stage],
+    );
     const kept = pins.map(({ stage }) => [stage, stored[stage]]);
     const fresh = planFrom(choice, day(actual[started] as ISODate), frost);
     stored = { ...fresh, ...Object.fromEntries(kept) };
@@ -233,8 +240,10 @@ function ownDates(plan: Plan, pins: readonly Pin[]): OwnDates {
   for (const { stage, start, ...lead } of pins) {
     const when = plan[stage];
     if (!when) continue;
-    if (start && from && Math.abs(daysBetween(start, from)) > ANOTHER_SEASON_DAYS) continue;
+    const most = lead.shiftDays === undefined ? ANOTHER_SEASON_DAYS : AS_WARM_DAYS;
+    if (start && from && Math.abs(daysBetween(start, from)) > most) continue;
     own[stage] = { when, ...lead };
+    if (lead.shiftDays !== undefined) continue;
     const at = HARVEST_STAGES.indexOf(stage);
     for (const next of at < 0 ? [] : HARVEST_STAGES.slice(at + 1)) {
       const [set, asked] = [own[next], plan[next]];
@@ -271,8 +280,10 @@ export function modelled(
   plan: Plan,
   choice: CropChoice,
   frost: FrostDates,
+  lateDays?: number,
 ): DateWindow | undefined {
-  const harvest = (first?: DateWindow) => harvestPlan(choice, startsOf(plan), frost, first);
+  const harvest = (first?: DateWindow) =>
+    harvestPlan(choice, startsOf(plan), frost, first, lateDays);
   const sowing = plan.sowIndoors ?? plan.sowDirect;
   switch (stage) {
     case 'prickOut':
@@ -437,9 +448,10 @@ function timelineOf(
   };
 
   const engine = (stage: StageKey, from: Plan) =>
-    modelled(stage, from, choice, frost) ?? (plan[stage] as DateWindow);
+    modelled(stage, from, choice, frost, own[stage]?.shiftDays) ?? (plan[stage] as DateWindow);
   const overtaken = new Set<StageKey>();
-  const isPinned = (stage: StageKey) => own[stage] !== undefined && !overtaken.has(stage);
+  const isPinned = (stage: StageKey) =>
+    own[stage] !== undefined && own[stage].shiftDays === undefined && !overtaken.has(stage);
 
   // From sowing to planting out.
   const sowing = plan.sowIndoors ? 'sowIndoors' : plan.sowDirect ? 'sowDirect' : null;
@@ -470,7 +482,7 @@ function timelineOf(
     let when = engine(stage, expected);
     // The user may expect the first of it as late as the season ends as a rule.
     if (stage === 'lastHarvest' && first && isPinned('firstHarvest')) when = notBefore(when, first);
-    const set = own[stage];
+    const set = own[stage]?.shiftDays === undefined ? own[stage] : undefined;
     if (set && stage === 'firstHarvest') when = putBack(set.when, move(when, -set.sooner));
     else if (set && began && set.when.to < began) overtaken.add(stage);
     else if (set) when = set.when;

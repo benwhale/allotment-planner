@@ -1,6 +1,6 @@
 /** Moves what was filed under the wrong crop to the right one, with everything recorded about it. */
 import { builtInCatalogue, refiled } from '../data/crops';
-import { clearingAfter, endingBy, harvestPlan, referenceFrost } from '../domain/schedule';
+import { clearingAfter, endingBy, harvestPlan, isDate, referenceFrost } from '../domain/schedule';
 import type { DateWindow, Planting, StageKey } from '../domain/types';
 import type { Repo } from './repo';
 import type { AllotmentDb } from './schema';
@@ -19,7 +19,7 @@ function planAs(
   if (!crop || !method) return plan;
   const choice = { crop, variety: builtInCatalogue.variety(cropId, varietyId), method };
   const set = (stage: StageKey) =>
-    pinned?.some((pin) => pin.stage === stage) ? plan[stage] : undefined;
+    pinned?.some((pin) => pin.stage === stage && isDate(pin)) ? plan[stage] : undefined;
   const own = set('firstHarvest');
   const { firstHarvest, lastHarvest } = harvestPlan(choice, plan, referenceFrost(seasonYear), own);
   const cleared = set('clear');
