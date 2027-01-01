@@ -84,7 +84,7 @@ describe('paper', () => {
       <Paper title="May 2026">
         <PaperSection title="Bed 2">
           <PaperRow title="Sow carrots" aside="4 to 18 May" />
-          <PaperRow title="Net the peas" />
+          <PaperRow title="Net the peas" notes={['Before they flower.']} />
         </PaperSection>
       </Paper>,
     );
@@ -93,7 +93,7 @@ describe('paper', () => {
     const rows = within(screen.getByRole('list', { name: 'Bed 2' })).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
       'Sow carrots, 4 to 18 May',
-      'Net the peas',
+      'Net the peasBefore they flower.',
     ]);
   });
 

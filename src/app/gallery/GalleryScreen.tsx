@@ -621,7 +621,11 @@ function Specimens() {
       <Specimen name="Paper">
         <Paper title="May 2026" detail="3 jobs, as planned on Fri 1 May 2026.">
           <PaperSection title="Bed 2">
-            <PaperRow title="Sow carrots" aside="4 to 18 May" />
+            <PaperRow
+              title="Sow carrots"
+              aside="4 to 18 May"
+              notes={['Depth: 1 cm. Rows: 15, 45 and 75 cm from the north side.']}
+            />
             <PaperRow title="Net the peas" />
           </PaperSection>
           <PaperSection title="Around the plot">
