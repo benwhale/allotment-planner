@@ -491,6 +491,8 @@ Rotation groups use the Okabe–Ito set, each with a letter and a token:
 | `text-title` | 30 / 36 | Screen titles, in Besley |
 | `text-numeral` | 40 / 44 | Large figures, in Besley |
 
+On paper, which is read at arm's length and not in glare, a `Paper` (§5.3) sets its headings at 17 px and its rows at 14 px, also where they are not bold.
+
 Text is left-aligned. No capitals, no letter-spacing, no centred paragraphs. A fact that must be read at a glance, such as a state or an amount to water, is bold beside a stamp or is a figure of 24 px or more. "Semibold" is set to 700, because Fira Sans has no 600 and Besley is drawn at 700.
 
 **Shape.** Corners go by role, not one radius everywhere: `rounded-control` and `rounded-card` are 6 px (blocks, fields, dialogs), `rounded-tag` is 3 px (tick boxes), a stamp's square has square corners like the plate it comes from, `rounded-sheet` is 0 because a sheet is a sheet of paper, and `rounded-full` is only for things that are round, such as a radio button or a water butt. Nothing is pill-shaped. A rule or outline that carries meaning is `--stroke` thick. Spacing is on a 4 px grid.
@@ -567,6 +569,7 @@ The kit in `src/ui/` carries the look, so a screen built from it has the look wi
 | **Date dots** | When something happened in each year on record, such as the last frost. It shows how sure a date is, which a date alone does not | One ink dot a year on a ruled line of dates, stacked where they would touch. The dates that matter are ink flags on poles, each with its word and its day |
 | **Water amount** | How much water one bed got, or each bed of a round | Strips to pick from in one tap: light or a good soak, then cans from 1 to 12, or minutes where the plot is watered with a hose or a drip line. "Measure it another way" opens the other one and a stepper for litres. Each tap is a whole answer and is saved at once |
 | **Water source** | Where that water came from | A choice strip: the tap, then each butt by its name, with what is in the chosen one below. It is only there on a plot with a butt |
+| **Paper** | A page to print, such as the sheet for the shed (4.1) | The page as it will come out, outlined, black on white in every theme. A title with a small picture, and ruled sections of rows, each with an empty tick box for a pencil, its days after its name, and a line to write on. On A4 the picture is beside the title and the sections stand in two columns. Printing leaves out everything else on the screen |
 | **Crop tile** | The picture of a crop wherever one is needed | A square of soil with the crop's own glyph on it. It needs no outline |
 | **Tile row** | Pick one thing by its picture, such as a crop to put in a bed | Blocks side by side, each with its picture over its name. The name has two lines, or one with a second for what tells two of them apart, such as the variety. The chosen one is ink reversed to white. The row scrolls sideways, and a tile can be pulled up out of it |
 | **Notice** | Something to know: frost tonight, blight weather | Urgent: a full-width solid `--alert` block. Otherwise a section with an icon. Never a card with a coloured stripe down one side |
