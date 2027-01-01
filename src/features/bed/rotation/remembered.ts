@@ -4,7 +4,7 @@
  */
 import type { NewRecord } from '@/db';
 import { yearOf } from '@/domain/dates';
-import { countsAs, rotationGroups, seasonEnd } from '@/domain/rotation';
+import { countsAs, type HistoryCrop, rotationGroups, seasonEnd } from '@/domain/rotation';
 import type { Bed, Crop, ISODate, Planting, RotationGroup } from '@/domain/types';
 
 const SEASONS = 4;
@@ -39,6 +39,23 @@ export function rememberedCrop(
 /** Nothing is known of it but its year, so taking it back loses nothing. */
 export const isRemembered = ({ plan, actual }: Pick<Planting, 'plan' | 'actual'>): boolean =>
   Object.keys(plan).length === 0 && Object.keys(actual).join() === 'clear';
+
+/**
+ * What a season of a bed's history has, in two parts: what was only remembered, by crop with its
+ * planting, which can be taken back here, and everything else, which has a story of its own.
+ */
+export function toldApart(
+  grew: readonly HistoryCrop[],
+  plantings: readonly Planting[],
+  season: number,
+): { remembered: Map<string, string>; others: HistoryCrop[] } {
+  const own = plantings.filter((p) => p.seasonYear === season && isRemembered(p));
+  const ids = new Set(own.map((p) => p.id));
+  return {
+    remembered: new Map(own.map((p) => [p.cropId, p.id])),
+    others: grew.filter(({ plantingId }) => !plantingId || !ids.has(plantingId)),
+  };
+}
 
 /** The crops that take part in a rotation, by family. Perennials stay where they are. */
 export function cropsByGroup(crops: readonly Crop[]): { group: RotationGroup; crops: Crop[] }[] {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bedHistory, checkPlanting, isOnlyAYear } from '@/domain/rotation';
 import type { Planting } from '@/domain/types';
 import { mustCrop, testBed, testPlanting, testRotation } from '@/test/growing';
-import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop } from './remembered';
+import { cropsByGroup, isRemembered, pastSeasons, rememberedCrop, toldApart } from './remembered';
 
 const bed = testBed('Bed 3');
 const context = (...plantings: Planting[]) => testRotation(plantings);
@@ -45,6 +45,29 @@ describe('what grew before the app', () => {
     expect(isRemembered(rememberedCrop(bed, mustCrop('onion'), 2025))).toBe(true);
     expect(isRemembered(inYear('onion', 2025))).toBe(false);
     expect(isRemembered(testPlanting(bed.id, 'onion', 2027))).toBe(false);
+  });
+
+  it('leaves a crop that stood over winter in the season that the history has it in', () => {
+    const broccoli = testPlanting(bed.id, 'purple-sprouting-broccoli', 2026, {
+      actual: { plantOut: '2025-06-10', clear: '2026-04-20' },
+    });
+    const potatoes = {
+      ...testPlanting(bed.id, 'potato', 2025),
+      ...rememberedCrop(bed, mustCrop('potato'), 2025),
+    };
+    const failed = testPlanting(bed.id, 'carrot', 2025, {
+      actual: { sowDirect: '2025-04-10', clear: '2025-04-30' },
+      failed: true,
+    });
+    const plantings = [broccoli, potatoes, failed];
+    const history = historyOf(...plantings);
+    const inSeason = (year: number) => {
+      const grew = history.find((h) => h.year === year)?.crops ?? [];
+      const { remembered, others } = toldApart(grew, plantings, year);
+      return [[...remembered.keys()], others.map((crop) => crop.cropId)];
+    };
+    expect(inSeason(2025)).toEqual([['potato'], ['purple-sprouting-broccoli']]);
+    expect(inSeason(2026)).toEqual([[], []]);
   });
 
   it('is picked from crops by family, without those that stay put', () => {

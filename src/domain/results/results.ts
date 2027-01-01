@@ -3,8 +3,10 @@
  * grew. Nobody is asked for a verdict: it comes from the failures, the harvests and the problems.
  */
 import { groupBy } from '../group-by';
+import { growersGet } from '../grow-list/growers';
 import { yieldOf } from '../grow-list/numbers';
 import { isLifted, isPerennial } from '../schedule';
+import { countedAs } from '../tasks/harvest';
 import type { Crop, Failure, Harvest, Planting, ProblemLog, Variety } from '../types';
 import { type Amount, sumOf } from './amounts';
 
@@ -163,8 +165,26 @@ const SEVERAL_EACH: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * At least half of what so many plants should give, by number or by weight. Where nobody has a figure
- * it is about three bowls, and never less than that where only some of the plants were counted.
+ * Heads and fruits that are counted, where a plant gives more than one or the crop does not say that
+ * it comes by the head. The RHS lets two or three pumpkins grow on a plant.
+ */
+const HEADS_EACH: Readonly<Record<string, number>> = {
+  pumpkin: 2,
+  'spring-cabbage': 1,
+  'winter-squash': 2,
+};
+
+/** How many a plant gives, for what is counted by the head. */
+function headsEach(crop: Crop): number | undefined {
+  if (SEVERAL_EACH.has(crop.id)) return undefined;
+  return HEADS_EACH[crop.id] ?? (isLifted(crop) || countedAs(crop) ? 1 : undefined);
+}
+
+/**
+ * At least half of what so many plants should give, by number or by weight. By weight it is also
+ * enough to have what the middle one of the UK's growers gets from that ground, because plants that
+ * do well give far more than that. Where nobody has a figure it is about three bowls, and never less
+ * than that where only some of the plants were counted.
  */
 function isPlenty(
   crop: Crop,
@@ -172,14 +192,14 @@ function isPlenty(
   { g, count, rough }: Amount,
 ): boolean {
   const { amount, unit } = yieldOf(crop, plants) ?? {};
-  const eachGivesOne = isLifted(crop) && !SEVERAL_EACH.has(crop.id);
-  const number = unit ? amount : eachGivesOne ? plants : undefined;
+  const number = unit ? amount : (headsEach(crop) ?? 0) * plants;
   if (isAll && number && count >= number / 2) return true;
   const kg =
     g / 1000 +
     rough.trug * HOLDS_KG.trug +
     rough.bowl * HOLDS_KG.bowl +
     rough.handful * HOLDS_KG.handful;
-  const half = amount && !unit ? amount / 2 : PLENTY_KG;
-  return kg >= (isAll ? half : Math.max(half, PLENTY_KG));
+  const usual = growersGet(crop, plants)?.middle ?? Number.POSITIVE_INFINITY;
+  const enough = amount && !unit ? Math.min(amount / 2, usual) : PLENTY_KG;
+  return kg >= (isAll ? enough : Math.max(enough, PLENTY_KG));
 }

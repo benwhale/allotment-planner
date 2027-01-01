@@ -1,6 +1,6 @@
 /** Which ground in a bed is free from a day on, and for how long. */
 import { addDays, daysBetween, yearOf } from '@/domain/dates';
-import { area, intersectionArea } from '@/domain/geometry';
+import { area, intersectionArea, translate, type Vec } from '@/domain/geometry';
 import { keptFor } from '@/domain/grow-list/beds';
 import { groundIn, type Neighbour } from '@/domain/grow-list/slot';
 import { treesIn } from '@/domain/influences';
@@ -28,15 +28,25 @@ const LEAST_DAYS = 21;
 /** A gap of this many weeks is as good as free for good. */
 const LONG_WEEKS = 26;
 
-/** What a bed's plantings take of its ground, and when. */
-export const neighboursIn = (bedId: string, grown: readonly Grown[]): Neighbour[] =>
+/**
+ * What a bed's plantings take of its ground, and when. `shift` is for a bed as it once lay, whose
+ * corner was elsewhere.
+ */
+export const neighboursIn = (
+  bedId: string,
+  grown: readonly Grown[],
+  shift: Vec | null = null,
+): Neighbour[] =>
   grown.flatMap(({ planting, ctx, ground }) =>
     planting.bedId === bedId && ground
       ? [
           {
             id: planting.id,
             hostId: planting.hostId,
-            region: planting.region,
+            region:
+              shift && planting.region
+                ? translate(planting.region, shift.x, shift.y)
+                : planting.region,
             noun: cropNoun(ctx.crop),
             ...ground,
           },

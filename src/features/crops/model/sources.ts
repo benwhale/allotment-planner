@@ -34,6 +34,8 @@ const NAMES: Record<string, string> = {
   'hgic.clemson.edu': 'Clemson University',
   'extension.umaine.edu': 'University of Maine',
   'pgro.org': 'Processors and Growers Research Organisation',
+  'potatoes.ahdb.org.uk': 'Agriculture and Horticulture Development Board',
+  'warwick.ac.uk': 'University of Warwick',
   'doi.org': 'Published research',
 };
 

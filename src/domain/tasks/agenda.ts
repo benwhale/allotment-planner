@@ -53,7 +53,7 @@ export interface Agenda extends JobLists {
 type List = keyof JobLists | 'harvest';
 
 /** A job with the day it can start, or on which the user wants to hear of it again. */
-interface Dated {
+export interface Dated {
   task: Task;
   from: ISODate;
   to: ISODate;
@@ -135,7 +135,7 @@ const pickingOrder = (crop: Crop | undefined): number =>
   crop ? PICKING_ORDER.indexOf(crop.harvest.style) : PICKING_ORDER.length;
 
 /** Makes one row of the jobs that are alike, in the place of the first of them. */
-function together(dated: readonly Dated[], names: PlotNames): Job[] {
+export function together(dated: readonly Dated[], names: PlotNames): Job[] {
   const groups = new Map<string, [Dated, ...Dated[]]>();
   for (const one of dated) {
     const kind = likeness(one.task, names);
