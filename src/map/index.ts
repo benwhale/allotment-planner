@@ -10,7 +10,16 @@ export { PlotMap, type PlotMapProps } from './PlotMap';
 export { PlotPicture, type PlotPictureProps } from './PlotPicture';
 export { type Held, type HeldLook, keeping, lookOf, toCome } from './plant-look';
 export { STRING_GAP_PX, useTextMeasure } from './SceneView';
-export { blankBed, buildScene, cased, paintBed, plotShape, soilOf, writePlate } from './scene';
+export {
+  blankBed,
+  buildScene,
+  cased,
+  paintBed,
+  plotShape,
+  shiftOf,
+  soilOf,
+  writePlate,
+} from './scene';
 export {
   createMapStore,
   homeFrame,
