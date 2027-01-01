@@ -866,6 +866,16 @@ Pure functions over `SeedPacket`, crop data and the schedule (R28). Package U10 
 - `stepDown(amount)`: full to most, most to some, some to empty. `leftAs(amount, today, before?)` is what is stored for an amount: a number that was counted before goes, and what is used up gets the day.
 - `packetWords`, `stateWords` and `whyWords` put a packet, its state and the reasons for that in words, for every screen that shows one. The state is drawn by `SeedStamp` in `src/ui`.
 
+### 5.12 `shopping`: what to buy besides seed
+
+`shoppingList(records, outlook) → BuyLine[]` works the list out from the plan for the next 365 days. Nothing of it is stored but the ticks: a done `TaskState` whose `taskKey` is `buy:` and what the line is about. A line that stands for several beds has a key for each. A line goes when the job that it is for is done or dismissed.
+
+- **Compost and manure**: the jobs of `conditionTasks` that spread either, one line for those that open in the same month and are still to buy. `litresFor` takes 2.5 cm over the whole bed for the yearly top-up of a no-dig bed, and over the ground of the crop otherwise. Crops that are fed by the plant (`isFedByPlant`) get a bucket of 10 litres each. `litresInBags` rounds to two figures and then up to whole bags of 50 litres.
+- **Covers**: `coversWanted` (`schedule`), which the jobs of covering come from too. There is one line for each kind of cover in each bed, whatever grows under it. Its size is the box round the ground of those crops, with the height of the tallest added on every side (30 to 120 cm, 30 for fleece, none for a cloche), up to the next half metre. This is our own estimate. Mesh does the work of netting and a cloche that of fleece, where one crop wants both and the first goes on no more than 14 days after the other is wanted. An answer to the warning of a pest settles the mesh, as it does on Today.
+- **Supports**: the job of putting one up, with `supportNeeds`. `supportCanes` gives the number and length for adding up.
+- **Young plants**: what `wishesIn` starts from plants, unless the box has them.
+- **Boards**: for a raised bed with timber sides that came on the map more than a day after the plot and at most 120 days ago, and in which nothing has been done.
+
 ## 6. Map rendering
 
 The map core lives in `src/map/` (not in a feature) so that the Plot tab, the editor, plantings, layers and the bed sheet can all use it. It exports `<PlotMap>` (props: the layout from `useLayout()`, today's date, and the collected `mapSources`, `mapLayers` and `mapTools`), the map store (camera, selection, mode, chosen layer, scrubbed date), `buildScene`, hit-testing, `<MapPicture>` (a few things as the map draws them, for a list of what can be put there), `<PlotPicture>` (a still of the plot or of a part of it, with what grows there, for a page that scrolls), and the plug-in interfaces from §3. `lookOf` says how one planting is drawn. For plans there are `CropMark`, a crop's tile, and `marksIn`, which finds the room for the tiles in a bed. The four days that stand for a season on such pictures are in `domain/grow-list/season-days`. The map never reads the database: features hand it data through `mapSources`. The camera's gesture logic is a pure reducer over pointer events and is unit-tested with synthetic events, because Playwright cannot produce a real pinch.

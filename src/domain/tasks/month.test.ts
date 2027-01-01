@@ -625,12 +625,12 @@ describe('what the plot adds to the reason', () => {
   it('is how much compost the beds take that have had none', () => {
     // Two beds of 3.6 square metres, at 25 litres on each.
     expect(why('get-compost', plotOf(), '2027-10-10')).toMatch(
-      /each year\. At 2\.5 cm, 2 beds take about 180 litres\.$/,
+      /each year\. At 2\.5 cm, 2 beds take about 180 litres, or 4 bags of 50\.$/,
     );
     const spread = (over: Partial<Amendment>) =>
       why('get-compost', plotOf({ amendments: [amended('1', over)] }), '2027-10-10');
-    const forOne = /1 bed takes about 90 litres\.$/;
-    const forBoth = /2 beds take about 180 litres\.$/;
+    const forOne = /1 bed takes about 90 litres, or 2 bags of 50\.$/;
+    const forBoth = /2 beds take about 180 litres, or 4 bags of 50\.$/;
     expect(spread({})).toMatch(forOne);
     expect(spread({ kind: 'manure' })).toMatch(forOne);
     expect(spread({ kind: 'mulch', mulch: 'compost' })).toMatch(forOne);
@@ -645,7 +645,7 @@ describe('what the plot adds to the reason', () => {
 
     const large = Array.from({ length: 13 }, (_, i) => aBed(String(i)));
     expect(why('get-compost', plotOf({ beds: large as Bed[] }), '2027-10-10')).toMatch(
-      /13 beds take about 1,200 litres\.$/,
+      /13 beds take about 1,200 litres, or 24 bags of 50\.$/,
     );
   });
 

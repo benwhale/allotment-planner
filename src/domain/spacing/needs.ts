@@ -1,7 +1,7 @@
 /** What a support is called, and what it takes to put it up. */
 import type { Crop, Support } from '../types';
 import type { Fit } from './fit';
-import { supportPieces } from './pieces';
+import { type SupportPiece, supportPieces } from './pieces';
 
 type Build = Pick<Crop, 'height'>;
 
@@ -135,11 +135,35 @@ const isClimbed = (support: Support): boolean =>
 const sum = (values: readonly number[]): number => values.reduce((all, value) => all + value, 0);
 
 /** '2.4 m', or '90 cm' */
-const long = (cm: number): string =>
+export const long = (cm: number): string =>
   cm >= 100 ? `${Math.round(cm / 10) / 10} m` : `${Math.round(cm)} cm`;
 
 const some = (count: number, one: string, more = `${one}s`): string =>
   `${count} ${count === 1 ? one : more}`;
+
+/** So many canes of one length. */
+export interface Canes {
+  count: number;
+  lengthCm: number;
+}
+
+/** The canes in it, for adding up what to buy. Undefined for what takes none. */
+export function supportCanes(support: Support, fit: Fit, crop: Build): Canes | undefined {
+  const pieces = supportPieces(support, fit);
+  const feet = sum(pieces.map((piece) => piece.feet.length));
+  if (feet === 0) return undefined;
+  const cm = heightOf(crop, support);
+  const climbed = caneFor(cm + IN_GROUND_CM);
+  if (support === 'canes') return { count: feet, lengthCm: caneFor(cm) };
+  if (support === 'wigwam') return { count: feet, lengthCm: climbed };
+  if (support === 'double-row')
+    return { count: feet + alongTop(pieces, climbed), lengthCm: climbed };
+  return undefined;
+}
+
+/** The canes that lie along the top of a double row. */
+const alongTop = (pieces: readonly SupportPiece[], caneCm: number): number =>
+  sum(pieces.map(({ lengthCm }) => Math.max(1, Math.ceil(lengthCm / caneCm))));
 
 /**
  * What to have ready for it: '30 canes of 2.4 m, and 2 more to lie along the top.' Empty when there
@@ -161,7 +185,7 @@ export function supportNeeds(support: Support, fit: Fit, crop: Build): string {
       return `${canes}, tied together at the top${pieces.length > 1 ? `, for ${pieces.length} wigwams` : ''}.`;
     }
     case 'double-row': {
-      const along = sum(pieces.map(({ lengthCm }) => Math.max(1, Math.ceil(lengthCm / climbed))));
+      const along = alongTop(pieces, climbed);
       const isAlone = pieces.every(({ widthCm }) => widthCm === 0);
       const posts = isAlone ? ' In one row they need a stout post at each end.' : '';
       return `${some(feet, 'cane')} of ${long(climbed)}, and ${along} more to lie along the top.${posts}`;

@@ -2,7 +2,7 @@
 import { addDays, daysBetween, inYearlyWindow, onYear, yearOf } from '../dates';
 import { frostOutlook, isHarmedBy } from '../frost';
 import { formatDay, formatRange } from '../reasons/format';
-import { supportJobs, supportOf, type Way } from '../spacing';
+import { type Canes, supportJobs, supportOf, type Way } from '../spacing';
 import type {
   Bed,
   Cover,
@@ -67,7 +67,7 @@ export interface TaskContext extends ScheduleContext {
   /** For a crop that grows among another: `companyOf` in domain/sharing. */
   company?: Company | undefined;
   /** How many supports go up for it, and what to have ready: `supportNeeds` in domain/spacing. */
-  putUp?: { pieces: number; needs: string } | undefined;
+  putUp?: { pieces: number; needs: string; canes?: Canes | undefined } | undefined;
   /** Something else is planned on its ground, from this day. */
   wantedFrom?: ISODate | undefined;
 }
@@ -646,6 +646,9 @@ const HELD_AFTER_DAYS: Partial<Record<Support, number>> = {
 };
 const HELD_BEFORE_DAYS = 7;
 
+/** The job of putting up what holds a crop, and no other. */
+export const isPuttingUp = ({ key }: Pick<Task, 'key'>): boolean => key.includes(':support:');
+
 /** The job of putting up what holds it, with what that takes. */
 function supportTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
   const { care, perennial, supports = [] } = ctx.crop;
@@ -738,36 +741,62 @@ const PROTECT_VERB: Record<Crop['protection'][number]['type'], (noun: string) =>
   collar: (noun) => `Put collars round the ${noun}`,
 };
 
-function protectTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
-  // What a perennial needs comes round every year, so it is part of its yearly care. For the others
-  // there is nothing to cover until they are in the ground.
-  if (isPerennial(ctx.crop) || !isInBed(e)) return [];
+type CoverType = Crop['protection'][number]['type'];
+
+/** 'insect mesh', 'collars' */
+export const coverNoun = (type: CoverType): string => COVER_NOUN[type];
+
+/** A cover that a planting wants, whether or not it is in the ground yet. */
+export interface CoverNeed {
+  type: CoverType;
+  /** When to put it on. */
+  window: DateWindow;
+  why: string[];
+}
+
+/**
+ * What to put over a crop, one for each cover, however many pests it keeps off. Without what the
+ * bed has already, and without what is long past. What a perennial needs is in its yearly care.
+ */
+export const coversWanted = (planting: TaskPlanting, ctx: TaskContext): CoverNeed[] =>
+  coverNeeds(expectationOf(planting, ctx), ctx);
+
+function coverNeeds(e: Expectation, ctx: TaskContext): CoverNeed[] {
+  if (isPerennial(ctx.crop)) return [];
   const cover = ctx.bed?.cover ?? 'open';
   const inGround: StageKey = e.get('plantOut') ? 'plantOut' : 'sowDirect';
-  // One job for each cover, however many pests it keeps off.
-  const tasks = new Map<string, Task>();
-  for (const p of ctx.crop.protection) {
-    if (SATISFIED_BY[p.type].includes(cover)) continue;
-    const when = (p.fromStage && anchorFor(e, p.fromStage)) ?? anchorFor(e, inGround);
+  const needs = new Map<CoverType, CoverNeed>();
+  for (const { type, why, fromStage } of ctx.crop.protection) {
+    if (SATISFIED_BY[type].includes(cover)) continue;
+    const when = (fromStage && anchorFor(e, fromStage)) ?? anchorFor(e, inGround);
     if (!when || addDays(when.to, CARE_LINGER_DAYS) < ctx.today) continue;
-    const why: Reason = { kind: 'text', text: p.why };
-    const same = tasks.get(p.type);
+    const same = needs.get(type);
     if (same) {
-      same.reasons.push(why);
+      same.why.push(why);
       if (when.from < same.window.from) same.window = { ...when };
       continue;
     }
-    tasks.set(p.type, {
-      key: `${planting.id}:protect:${p.type}`,
-      kind: 'protect',
-      title: PROTECT_VERB[p.type](cropNoun(ctx.crop)),
-      window: { ...when },
-      plantingId: planting.id,
-      ...bedOf(planting),
-      reasons: [why],
-    });
+    needs.set(type, { type, window: { ...when }, why: [why] });
   }
-  return [...tasks.values()];
+  return [...needs.values()];
+}
+
+/** The key of the job of putting a cover on. */
+export const protectKey = (plantingId: string, type: CoverType): string =>
+  `${plantingId}:protect:${type}`;
+
+function protectTasks(planting: TaskPlanting, e: Expectation, ctx: TaskContext): Task[] {
+  // There is nothing to cover until they are in the ground.
+  if (!isInBed(e)) return [];
+  return coverNeeds(e, ctx).map(({ type, window, why }) => ({
+    key: protectKey(planting.id, type),
+    kind: 'protect',
+    title: PROTECT_VERB[type](cropNoun(ctx.crop)),
+    window,
+    plantingId: planting.id,
+    ...bedOf(planting),
+    reasons: why.map((text) => ({ kind: 'text', text })),
+  }));
 }
 
 // ── Every year ───────────────────────────────────────────────────────────────
