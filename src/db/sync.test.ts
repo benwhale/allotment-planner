@@ -322,6 +322,17 @@ describe('two devices', () => {
     expect(await live(phone, 'taskStates')).toMatchObject([{ state: 'dismissed' }]);
   });
 
+  it('have one thermometer reading for a day', async () => {
+    const { phone, pc, plot, settle, tick } = await twoDevices();
+    const reading = { plotId: plot.id, date: '2027-04-10', since: '2027-04-03' };
+    await phone.repo.add('coldReadings', { ...reading, minC: 1 });
+    tick();
+    await pc.repo.add('coldReadings', { ...reading, minC: -1 });
+    await settle();
+    expect(await live(phone, 'coldReadings')).toMatchObject([{ minC: -1 }]);
+    expect(await live(pc, 'coldReadings')).toMatchObject([{ minC: -1 }]);
+  });
+
   it('agree on the cover of a bed after each logged one', async () => {
     const { phone, pc, bed, settle, tick } = await twoDevices();
     await phone.repo.update('beds', bed.id, { cover: 'mesh' });

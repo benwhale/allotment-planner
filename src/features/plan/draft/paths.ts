@@ -10,6 +10,8 @@ export const pathToChoose = (season: number) => `/plan/choose?season=${season}`;
 export const pathToNewCrop = (name: string) => `/crops/new?name=${id(name)}`;
 export const pathToCrop = (cropId: string) => `/crops/${id(cropId)}`;
 export const YEAR = '/plan';
+/** What grew in every bed before the app. */
+export const BEFORE = '/plan/before';
 export const GROW_LIST = '/plan/list';
 export const CROPS = '/plan/crops';
 export const SEEDS = '/plan/seeds';
