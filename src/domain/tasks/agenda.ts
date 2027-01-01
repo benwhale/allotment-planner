@@ -16,7 +16,7 @@ const SHORT_LIST = 5;
  * With so many days left it is the last chance. Somebody who goes to the plot once a week has to
  * hear of it on the visit before.
  */
-const CLOSING_DAYS = 10;
+export const CLOSING_DAYS = 10;
 
 /** One row of the list. */
 export interface Job {

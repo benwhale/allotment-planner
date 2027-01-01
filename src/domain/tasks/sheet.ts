@@ -4,6 +4,7 @@ import { formatRange, MONTH_NAMES } from '../reasons/format';
 import { bringWords, cropNoun, isAskingAfter, isAskingIf } from '../schedule';
 import { earlier, later } from '../schedule/anchors';
 import type { CustomTask, DateWindow, ISODate, Plot, Task, TaskState } from '../types';
+import { CLOSING_DAYS } from './agenda';
 import { nextTurn } from './custom';
 import { isSettledByWarning, latestDecisions } from './decisions';
 import { foretoldTasks, WAITING } from './foretold';
@@ -239,8 +240,9 @@ function whenWords(
   const day = (date: ISODate) => formatRange({ from: date, to: date });
   if (to < start) {
     if (isLastChance) return `the last good day was ${day(to)}`;
+    if (lastChance && lastChance < start) return `the last good day was ${day(lastChance)}`;
     // As on Today, which says until when it is still worth doing once that is near.
-    return lastChance && lastChance <= last
+    return lastChance && lastChance <= later(last, addDays(start, CLOSING_DAYS))
       ? `late, last chance by ${day(lastChance)}`
       : `late, due by ${day(to)}`;
   }

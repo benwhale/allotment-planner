@@ -43,7 +43,8 @@ test('closer in, the calendar goes by weeks, and the plot shows the same day', a
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 160, box.y + 60, { steps: 6 });
   await page.mouse.up();
-  expect(Number(await day.inputValue())).toBeGreaterThan(Number(before) + 2);
+  // The page is drawn again a moment after the pull.
+  await expect.poll(async () => Number(await day.inputValue())).toBeGreaterThan(Number(before) + 2);
   await expect(sheet(page)).toHaveCount(0);
   // Every step has a key as well.
   await day.fill('10');

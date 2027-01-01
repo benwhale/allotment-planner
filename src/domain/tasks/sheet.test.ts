@@ -184,6 +184,13 @@ describe('the sheet of a month', () => {
     expect(sowing('2027-04-02')).toEqual([
       'Indoors | Sow aubergines indoors | late, last chance by 9 Apr',
     ]);
+    // Also when that is in the next month, and no longer once it has gone by.
+    expect(sowing('2027-03-31')).toEqual([
+      'Indoors | Sow aubergines indoors | late, last chance by 9 Apr',
+    ]);
+    expect(sowing('2027-04-10')).toEqual([
+      'Indoors | Sow aubergines indoors | the last good day was 9 Apr',
+    ]);
     expect(sowing('2027-03-28')).toEqual([
       'Indoors | Sow aubergines indoors | late, due by 24 Mar',
     ]);

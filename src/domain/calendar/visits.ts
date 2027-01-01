@@ -4,6 +4,7 @@ import { capital, describeReasons, small } from '../reasons';
 import { isAskingAfter, isAskingIf } from '../schedule';
 import {
   ANY_TIME_DAYS,
+  CLOSING_DAYS,
   customIdOf,
   type Dated,
   isForFrost,
@@ -51,8 +52,6 @@ export interface VisitInput {
 }
 
 export const WEEKS = 52;
-/** With so many days left or fewer it is said that this is the last chance. As on Today. */
-const CLOSING_DAYS = 10;
 
 const GROWING: readonly Task['kind'][] = [
   'sow-indoors',
