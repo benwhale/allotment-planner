@@ -8,8 +8,9 @@ import { WEEKS } from './visits';
 const isYearly = ({ key }: Task): boolean => /:yearly:|:harvest:\d/.test(key);
 
 /**
- * `foretoldTasks` has one turn of each yearly job. The one that is on now comes round again before the
- * year is over: whoever prunes in January prunes in December as well. */
+ * `foretoldTasks` has one turn of each yearly job. The one that is on now comes round again before
+ * the year is over: whoever prunes in January prunes in December as well.
+ */
 export function yearOfTasks(records: PlotRecords, outlook: Omit<PlotOutlook, 'weather'>): Task[] {
   const tasks = foretoldTasks(records, outlook);
   const known = new Set(tasks.map(({ key }) => key));
