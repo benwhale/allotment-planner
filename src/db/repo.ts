@@ -6,6 +6,7 @@
  */
 import { v7 as uuidv7 } from 'uuid';
 import { type ZodError, z } from 'zod';
+import { earlierAfter, wasOverBefore } from '../domain/beds';
 import { DEFAULT_TIME_ZONE, dateInZone } from '../domain/dates';
 import {
   clipRegion,
@@ -408,7 +409,8 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       for (const crop of await db.plantings.where('bedId').equals(bed.id).toArray()) {
         if (crop.deletedAt !== null || !crop.region || placed?.has(crop.id)) continue;
         const standing = translate(crop.region, by.x, by.y);
-        const region = refitRegion(standing, oldGround, is);
+        // One from before the bed changed keeps the ground that it had then.
+        const region = wasOverBefore(crop, bed) ? standing : refitRegion(standing, oldGround, is);
         if (region === null) {
           const nowhere = { bedId: null, region: undefined, needsConfirm: true };
           await change('plantings', crop.id, nowhere, true);
@@ -423,19 +425,51 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       if (isShifted) await remeasureHistory(bed.id, by);
     };
 
+    /** The patch for a bed, with where it was until today when the patch moves or resizes it. */
+    const withEarlier = async (id: string, patch: RecordPatch<'beds'>) => {
+      const bed = (await live('beds', id)) as unknown as Bed;
+      if (!patch.shape || 'earlier' in patch || sameContent(patch.shape, bed.shape)) return patch;
+      const plot = (await read('plots', bed.plotId)) as Plot | undefined;
+      const zone = (plot && withLocation(plot).location?.timezone) ?? DEFAULT_TIME_ZONE;
+      const today = dateInZone(now(), zone);
+      const isNew = dateInZone(bed.createdAt, zone) >= today;
+      return { ...patch, earlier: earlierAfter(bed, patch.shape, today, isNew) };
+    };
+
+    /** Somebody said since when a bed is where it is, so other crops may be from before that. */
+    const refitEarlier = async (bed: Bed, previous: Bed) => {
+      if (sameContent(bed.earlier, previous.earlier)) return;
+      for (const crop of await db.plantings.where('bedId').equals(bed.id).toArray()) {
+        const hasChanged = wasOverBefore(crop, previous) && !wasOverBefore(crop, bed);
+        if (crop.deletedAt === null && hasChanged) await refitRestored(crop, true);
+      }
+    };
+
+    /** A crop that was not cleared before its bed changed after all is on the bed as it is now. */
+    const refitReturned = async (crop: Planting, previous: Planting) => {
+      const bed = crop.bedId ? await db.beds.get(crop.bedId) : undefined;
+      if (!bed || !wasOverBefore(previous, bed) || wasOverBefore(crop, bed)) return;
+      await refitRestored(crop);
+    };
+
     /** A planting that undo brings back may find its bed smaller than it was. */
-    const refitRestored = async (planting: Planting) => {
+    const refitRestored = async (planting: Planting, isForBed = false) => {
       const bed = planting.bedId ? await db.beds.get(planting.bedId) : undefined;
-      if (!bed || !planting.region) return;
+      if (!bed || !planting.region || wasOverBefore(planting, bed)) return;
       const ground = localBedShape(bed.shape);
       // Regions may overhang a bed that is not a rectangle, so only a real loss counts.
       if (overlapFraction(planting.region, ground, 40) > 0.5 && ground.type !== 'rect') return;
       const region = clipRegion(planting.region, ground);
       if (region === planting.region) return;
-      await change('plantings', planting.id, {
-        ...(region ? { region } : { region: undefined, bedId: null }),
-        needsConfirm: true,
-      });
+      await change(
+        'plantings',
+        planting.id,
+        {
+          ...(region ? { region } : { region: undefined, bedId: null }),
+          needsConfirm: true,
+        },
+        isForBed,
+      );
     };
 
     /** "That was the last of it" on a harvest is also the planting's actual last harvest. */
@@ -480,6 +514,9 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       refreshBedSurface,
       refitPlantings,
       refitRestored,
+      refitEarlier,
+      refitReturned,
+      withEarlier,
       refreshLastHarvest,
       remeasureHistory,
     };
@@ -547,15 +584,19 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
           return row as never;
         },
         async update(table, id, patch) {
-          const { previous, row } = await work.change(table, id, patch);
+          const full =
+            table === 'beds' ? await work.withEarlier(id, patch as RecordPatch<'beds'>) : patch;
+          const { previous, row } = await work.change(table, id, full);
           if (table === 'beds') {
             const [bed, old] = [row, previous] as unknown as [Bed, Bed];
             await work.logBedSurface(bed, old);
             await work.refitPlantings(bed, old);
+            await work.refitEarlier(bed, old);
           }
           if (table === 'plantings') {
             const [crop, old] = [row, previous] as unknown as [Planting, Planting];
             if (!sameGround(crop, old)) await work.keepBedsOf(old, crop);
+            await work.refitReturned(crop, old);
           }
           if (table === 'amendments') {
             const [line, old] = [row, previous] as unknown as [Amendment, Amendment];
@@ -696,6 +737,10 @@ export function createRepo(db: AllotmentDb, options: RepoOptions = {}) {
       }
       // The bed of a crop that gets earlier ground back may have changed meanwhile.
       if (hasNewGround(row) && !placed.has(id)) await work.refitRestored(is as Planting);
+      if (table === 'plantings' && was && is) {
+        const crop = await db.plantings.get(id);
+        if (crop) await work.refitReturned(crop, was as Planting);
+      }
       if (table === 'harvests') {
         await work.refreshLastHarvest(
           (was as Harvest | null) ?? undefined,

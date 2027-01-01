@@ -13,6 +13,7 @@ import {
   useTransition,
 } from 'react';
 import { useShallow } from 'zustand/shallow';
+import { layoutOn } from '../domain/beds';
 import { centroid, type Vec } from '../domain/geometry';
 import type { ISODate } from '../domain/types';
 import type { LengthUnit } from '../ui/format';
@@ -109,6 +110,11 @@ export function PlotMap({
   const layerId = store(shownLayerId);
   const mode = store((s) => s.mode);
   const date = useFollowing(store((s) => s.date) ?? today, mode === 'date');
+  // Who looks at another day sees the beds as they lay then. Sketching a season is on another day too,
+  // but is work on the beds as they are, and so is giving a crop its ground.
+  const toolId = store((s) => s.toolId);
+  const isThen =
+    mode === 'date' && !tools.some((tool) => tool.id === toolId && tool.mode !== 'date');
   const hasGrid = store((s) => s.hasGrid) || mode === 'edit';
   const hasNames = store((s) => s.hasNames);
   const turn = store((s) => s.turn);
@@ -116,8 +122,6 @@ export function PlotMap({
   const selection = store((s) => s.selection);
   const insets = store((s) => s.insets);
   const [zoom, setZoom] = useState(() => store.getState().camera.zoom);
-
-  const layout = useMemo(() => withDrafts(stored, drafts), [stored, drafts]);
 
   // A saved draft goes when the stored layout has its shape. It also goes when that layout changes
   // in another way, because the save is in it by then and something else has happened since.
@@ -152,6 +156,8 @@ export function PlotMap({
     ),
     orderedSources.every((s) => told[s.id]?.date === toldOf),
   );
+  const storedThen = isThen ? layoutOn(stored, shown.date) : stored;
+  const layout = useMemo(() => withDrafts(storedThen, drafts), [storedThen, drafts]);
   const activeLayers = useMemo(
     () => layers.filter((l) => l.kind === 'always' || l.id === layerId).sort(byOrder),
     [layers, layerId],
@@ -162,8 +168,8 @@ export function PlotMap({
   const crops = chosen ? (chosen.crops ?? 'none') : 'drawn';
   const [buildScene] = useState(createSceneBuilder);
   const bare = useMemo(
-    () => buildScene({ layout, stored, ...shown, crops, hasTextures }),
-    [buildScene, layout, stored, shown, crops, hasTextures],
+    () => buildScene({ layout, stored: storedThen, ...shown, crops, hasTextures }),
+    [buildScene, layout, storedThen, shown, crops, hasTextures],
   );
   const { scene, nodes } = useWhole(
     useMemo(
@@ -460,7 +466,7 @@ export function PlotMap({
         <SourceHost
           key={source.id}
           source={source}
-          layout={stored}
+          layout={isThen ? layoutOn(stored, date) : stored}
           date={date}
           onReport={reportLooks}
         />
