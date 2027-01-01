@@ -1,5 +1,6 @@
 /** How a crop goes into the ground: how deep, where the rows go, and how far apart in the row. */
 import { compassPoint, localBedShape, rotationOf, unrotatedBounds } from '../geometry';
+import { small } from '../reasons';
 import { firstStage, isTransplanted, methodOf } from '../schedule';
 import { fitOf, standing } from '../sharing';
 import type { Fit } from '../spacing';
@@ -197,6 +198,12 @@ const ON_MAP = 'where the map shows';
 
 /** More rows than this are counted from the first one, if they are evenly spaced. */
 const NAMED_ROWS = 6;
+
+/** The same lines as sentences, for paper: 'Depth: 2 cm. Rows: 15 and 45 cm from the north side.' */
+export const settingOutWords = (how: SettingOut, unit?: TapeUnit): string =>
+  settingOutLines(how, unit)
+    .map(({ about, words }) => `${about}: ${small(words)}.`)
+    .join(' ');
 
 /** Each line with what it is about: 'Rows', 'at 15, 45, 75 and 105 cm from the north side'. */
 export function settingOutLines(

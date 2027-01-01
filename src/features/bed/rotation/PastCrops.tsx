@@ -1,7 +1,12 @@
 import { useMemo, useState } from 'react';
 import { searchCrops } from '@/data/crops';
 import { repo, useCatalogue, useRows } from '@/db';
-import { type HistoryCrop, type RotationContext, rotationGroups } from '@/domain/rotation';
+import {
+  type HistoryCrop,
+  type RotationContext,
+  rotationGroups,
+  seasonEnd,
+} from '@/domain/rotation';
 import type { Bed, Crop } from '@/domain/types';
 import { Chip } from '@/ui/Chip';
 import { cn } from '@/ui/cn';
@@ -104,6 +109,12 @@ function Choice({
 
   return (
     <>
+      {bed.earlier?.some(({ until }) => until > seasonEnd(season)) && (
+        <p>
+          {bed.name} has been moved or resized since {season}. Say what grew in the bed itself,
+          wherever it was then.
+        </p>
+      )}
       <SearchField label="Find a crop" value={query} onChange={setQuery} />
       {known.length > 0 && (
         <p>

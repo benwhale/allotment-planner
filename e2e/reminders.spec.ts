@@ -38,6 +38,7 @@ test('the jobs of the year are saved as a file for the phone’s calendar', asyn
   expect(text).toMatch(/^BEGIN:VCALENDAR\r\n/);
   expect(text).toMatch(/SUMMARY:Allotment: .*sow carrots/);
   expect(text).toMatch(/plant out the leeks/i);
+  expect(text).toMatch(/Sow carrots\..* Depth: [\d.]+ cm\. Rows: /);
   // Each is on a Sunday at six, and rings once.
   const starts = [...text.matchAll(/DTSTART:(\d{4})(\d\d)(\d\d)T180000\r/g)];
   expect(starts.length).toBeGreaterThan(1);

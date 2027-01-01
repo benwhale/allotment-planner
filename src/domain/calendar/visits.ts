@@ -1,6 +1,6 @@
 /** The jobs of the coming year, shared out over one visit to the plot a week, for a calendar. */
 import { addDays, daysBetween, laterOf } from '../dates';
-import { capital, describeReasons } from '../reasons';
+import { capital, describeReasons, small } from '../reasons';
 import { isAskingAfter, isAskingIf } from '../schedule';
 import {
   ANY_TIME_DAYS,
@@ -16,6 +16,7 @@ import {
   midSentence,
   nextTurn,
   type PlotNames,
+  placeWords,
   together,
 } from '../tasks';
 import type { CustomTask, ISODate, Task, TaskState } from '../types';
@@ -138,7 +139,7 @@ function openJobs(
   until: ISODate,
 ): Dated[] {
   const decided = latestDecisions(states);
-  const all = [...tasks.map(withoutWaiting), ...furtherTurns(customTasks, today, until)];
+  const all = [...tasks, ...furtherTurns(customTasks, today, until)];
   const isOut = ({ kind }: Task) => Number(kind === 'plant-out');
   // Planting out goes by the visit on which the hardening off starts.
   return all
@@ -162,22 +163,6 @@ function openJobs(
       const end = isAnyTime ? addDays(until, ANY_TIME_DAYS) : to;
       return [{ task, from: laterOf(from, putOff), to: end }];
     });
-}
-
-/**
- * A crop that goes in among another waits until that is big enough. Which day that will be is a
- * guess, so it is put to the end of its time, with the reason why.
- */
-function withoutWaiting(task: Task): Task {
-  if (task.kind !== 'wait' || !task.action || !('stage' in task.action)) return task;
-  const kind = ({ sowDirect: 'sow-direct', plantOut: 'plant-out' } as const)[
-    task.action.stage as 'sowDirect' | 'plantOut'
-  ];
-  if (!kind) return task;
-  const { to } = task.window;
-  const title = capital(task.title.replace(/^Wait to /, ''));
-  const key = task.key.replace(/:wait$/, '');
-  return { ...task, key, kind, title, window: { from: to, to } };
 }
 
 /** The user's own jobs that repeat, each time that they come round after the next. */
@@ -220,17 +205,21 @@ const NAMED = 2;
 
 /** 'Allotment: sow carrots, plant out the leeks and 3 more' */
 export function visitTitle({ jobs }: Visit, names: PlotNames): string {
+  // Which of the repeat sowings it is stands in the notes: 'sowing 2 and 3 more' is a riddle.
   const nameOf = (job: Job) =>
-    `${job.lastChance ? 'last chance to ' : ''}${midSentence(jobTitle(job, names))}`;
+    `${job.lastChance ? 'last chance to ' : ''}${midSentence(jobTitle(job, names)).replace(/, sowing \d+$/, '')}`;
   const titles = [...new Set(jobs.map(nameOf))];
   // One more is as short by its name as by its number.
   const named = titles.length <= NAMED + 1 ? titles : titles.slice(0, NAMED);
-  const more = titles.length - named.length;
+  const more = jobs.filter((job) => !named.includes(nameOf(job))).length;
   return `Allotment: ${joined(more > 0 ? [...named, `${more} more`] : named)}`;
 }
 
+/** What a job needs to know besides, such as how deep. Empty when there is nothing to say. */
+export type HowWords = (task: Task) => string;
+
 /** A line for each job: 'Sow carrots. Bed 5, by Sat 20 Jun. Best done 1 to 20 Jun here.' */
-export const visitLines = ({ date, jobs }: Visit, names: PlotNames): string[] =>
+export const visitLines = ({ date, jobs }: Visit, names: PlotNames, how?: HowWords): string[] =>
   jobs.map((job) => {
     const { where, when, why } = jobWords(job, date, names);
     const facts = capital([where, when].filter(Boolean).join(', '));
@@ -238,5 +227,19 @@ export const visitLines = ({ date, jobs }: Visit, names: PlotNames): string[] =>
     const [first] = job.tasks;
     const reasons = job.tasks.flatMap((task) => task.reasons.map((one) => describeReasons([one])));
     const all = GROWING.includes(first.kind) ? [...new Set(reasons)].join(' ') : why;
-    return [`${jobTitle(job, names)}.`, facts && `${facts}.`, all].filter(Boolean).join(' ');
+    return [`${jobTitle(job, names)}.`, facts && `${facts}.`, all, how && howAt(job, names, how)]
+      .filter(Boolean)
+      .join(' ');
   });
+
+/** With the place before it where that makes a difference: 'For Bed 2, depth: 1 cm.' */
+function howAt({ tasks }: Job, names: PlotNames, how: HowWords): string {
+  const all = tasks.flatMap((task) => {
+    const words = how(task);
+    return words ? [{ words, place: placeWords(task, names) }] : [];
+  });
+  const isSame = new Set(all.map(({ words }) => words)).size < 2;
+  return isSame
+    ? (all[0]?.words ?? '')
+    : all.map(({ place, words }) => `For ${place}, ${small(words)}`).join(' ');
+}

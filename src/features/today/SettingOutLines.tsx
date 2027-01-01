@@ -1,12 +1,12 @@
-import { useSetting } from '@/db';
 import { placeWords, settingOutLines } from '@/domain/tasks';
 import type { Task } from '@/domain/types';
 import { useDay } from './day';
+import { useTapeUnit } from './tape';
 
 /** For the moment with the seeds in hand: how deep, where the rows go and how far apart. */
 export function SettingOutLines({ tasks }: { tasks: readonly Task[] }) {
   const { howTo, names } = useDay();
-  const unit = useSetting('lengthUnit') === 'ft' ? 'in' : 'cm';
+  const unit = useTapeUnit();
   const places = tasks.flatMap((task) => {
     const how = howTo(task);
     const lines = how ? settingOutLines(how, unit) : [];

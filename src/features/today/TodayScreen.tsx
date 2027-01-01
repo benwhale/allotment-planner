@@ -16,6 +16,7 @@ import { EmptyState, Loading } from '@/ui/EmptyState';
 import { LogIcon, TodayIcon } from '@/ui/icons';
 import { useCarry } from './carry';
 import { DayContext, type Day as DayOfPlot, useWorkedOutDay } from './day';
+import { SheetRow } from './SheetRow';
 import { type Ticks, useHeld } from './use-held';
 import { useVisit } from './visit';
 
@@ -59,10 +60,12 @@ function TodayList() {
   return (
     <Day>
       <Cards cards={cards.filter(({ Line }) => !Line)} />
-      {/* Only the lines themselves know whether they have anything to say. */}
-      <div className="has-[[data-lines]:empty]:hidden">
+      {/* Only the lines themselves know whether they have anything to say. Without them the row goes,
+          and so does the block when it is the only one. */}
+      <div className="has-[li:only-child_[data-lines]:empty]:hidden [&_li:has([data-lines]:empty)]:hidden">
         <Card>
-          <List label={LATER_TITLE}>
+          <List label="More">
+            <SheetRow />
             <ListRow
               title={LATER_TITLE}
               detail={
