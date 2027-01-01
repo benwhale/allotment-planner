@@ -51,7 +51,7 @@ test('a grow list becomes a draft, which becomes plans when it is used', async (
   expect(await bedOf(page, 'Leek')).toBe(where);
 
   await press(page, 'Apply this plan');
-  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Seed for 2027' })).toBeVisible();
   await press(page, 'See it on the plot');
   await expect(heading(page, 'Sketch 2027')).toBeVisible();
@@ -69,7 +69,7 @@ test('using it can be undone, for all of it and for a bed', async ({ page }) => 
   await press(page, 'Undo');
   await expect(placed(page, 'Leek')).toBeVisible();
   await press(page, 'Apply this plan');
-  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
   const message = page.getByRole('dialog', { name: 'Your plan for 2027' });
   await message.getByRole('button', { name: 'Undo' }).click();
   await expect(placed(page, 'Leek')).toBeVisible();
@@ -202,7 +202,7 @@ test('ground that is left gets ideas, and a plan that is not started can be draf
   expect(crop).not.toBe('');
 
   await press(page, 'Apply this plan');
-  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
   await press(page, 'Rearrange what isn’t started');
   await expect(placed(page, 'Leek')).toBeVisible();
   await expect(page.getByText('All your 3 crops have a place.')).toBeVisible();
@@ -216,10 +216,10 @@ test('Plan opens on the year with the one button that comes next', async ({ page
   await expect(page.getByText('All your 2 crops have a place.')).toBeVisible();
   // The draft is found again from the first screen of Plan.
   await press(page, 'Back');
-  await expect(page.getByText(/^Your draft has a place for 2 of your 2 crops\./)).toBeVisible();
+  await expect(page.getByText(/^Your draft fits 2 of your 2 crops\./)).toBeVisible();
   await press(page, 'Open my draft');
   await press(page, 'Apply this plan');
-  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
   await page.goto('./#/plan');
   await expect(
     page.getByText(/crops are in your beds for 2027\. \d beds have no plan yet\./),

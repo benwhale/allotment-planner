@@ -36,7 +36,7 @@ test('marigolds that nobody listed go in with the tomatoes, once they are asked 
   await page.keyboard.press('Escape');
 
   await press(page, 'Apply this plan');
-  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
 });
 
 test('a crop that is planned already gets them from its bed on My year, with an undo', async ({
@@ -45,7 +45,7 @@ test('a crop that is planned already gets them from its bed on My year, with an 
   await listForNextYear(page, 'Tomato, outdoor');
   await press(page, 'Draft my plan');
   await press(page, 'Apply this plan');
-  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
   await page.goto('./#/plan');
   await page.reload(); // the message is gone by that
   await page

@@ -91,7 +91,7 @@ it('tells what the estimate rests on', async () => {
   await repo.update('plots', plotId, {
     location: { lat: 50, lon: 0, label: 'A made-up place', timezone: 'Europe/London' },
   });
-  expect(await screen.findByText(/what stands outside the plot\.$/)).toBeTruthy();
+  expect(await screen.findByText(/anything outside the plot aren’t counted\.$/)).toBeTruthy();
   // A tree that shades it has a stem as short as that of a bush, for all that the app knows.
   await repo.add('trees', {
     plotId,
