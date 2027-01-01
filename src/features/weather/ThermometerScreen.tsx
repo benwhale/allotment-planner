@@ -65,16 +65,26 @@ function Findings({
       </p>
     );
   }
-  const { readings, coldestC, warmestC } = learned;
+  const { readings, tempC, coldestC, warmestC, isLimited } = learned;
   const kind = kindLike(learned);
   const isOther = isWorthSaying(learned) && kind !== (plot.frost?.microclimate ?? 'average');
   return (
     <div className="flex flex-col gap-2">
       <p className="font-semibold">{learnedWords(learned)}.</p>
-      <p>
-        That is the middle of your last {readings} cold readings, which were{' '}
-        {rangeWords(coldestC, warmestC)}. Frost warnings and tonight’s low allow for it.
-      </p>
+      {isLimited ? (
+        <p>
+          Your last {readings} cold readings say more: they were {rangeWords(coldestC, warmestC)}.
+          The app goes no further than {differenceWords(tempC)}, because a thermometer{' '}
+          {tempC < 0 ? 'near the ground reads too cold' : 'by a wall or a shed reads too warm'}.
+          Check where yours hangs. Frost warnings and tonight’s low allow for{' '}
+          {degrees(Math.abs(tempC))}.
+        </p>
+      ) : (
+        <p>
+          That is the middle of your last {readings} cold readings, which were{' '}
+          {rangeWords(coldestC, warmestC)}. Frost warnings and tonight’s low allow for it.
+        </p>
+      )}
       {isOther && (
         <p>
           The frost dates that sowing goes by have not changed. Your readings fit the kind of plot

@@ -67,25 +67,37 @@ export function usePlotFrost(): PlotFrost | undefined {
 
 /**
  * Writes down a reading, in place of any of the same day. What the weather service had for its
- * nights is kept with it, unless they are not all known yet.
+ * nights is kept with it, and with earlier readings whose nights were not all known yet.
  */
 export function saveColdReading(
   plotId: string,
-  reading: Pick<ColdReading, 'date' | 'since' | 'minC'>,
+  { date, since, minC }: Pick<ColdReading, 'date' | 'since' | 'minC'>,
   days: readonly WeatherDay[],
   on: { db: AllotmentDb; repo: Repo } = { db, repo },
 ): Promise<TransactionResult<void>> {
-  const areaMinC = areaLow(days, reading);
   return on.repo.transaction('Thermometer', async (tx) => {
-    for (const row of await on.db.coldReadings.where({ plotId }).toArray()) {
-      if (row.deletedAt === null && row.date === reading.date) {
-        await tx.remove('coldReadings', row.id);
+    const rows = (await on.db.coldReadings.where({ plotId }).toArray())
+      .filter((row) => row.deletedAt === null)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const before = rows.filter((row) => row.date === date);
+    const next = rows.find((row) => row.date > date);
+    for (const row of rows) {
+      if (row.date === date) await tx.remove('coldReadings', row.id);
+      // A visit that is written down late: the thermometer was set back then, and not only before.
+      else if (row === next && row.since < date) {
+        const areaMinC = areaLow(days, { since: date, date: row.date }) ?? undefined;
+        await tx.update('coldReadings', row.id, { since: date, areaMinC });
+      } else if (row.areaMinC === undefined) {
+        const areaMinC = areaLow(days, row);
+        if (areaMinC !== null) await tx.update('coldReadings', row.id, { areaMinC });
       }
     }
-    const { date, since, minC } = reading;
+    // The service may have forgotten nights that it knew when the reading was first written down.
+    const kept = before.find((row) => row.since === since && row.areaMinC !== undefined)?.areaMinC;
+    const areaMinC = areaLow(days, { since, date }) ?? kept;
     await tx.add('coldReadings', {
       ...{ plotId, date, since, minC },
-      ...(areaMinC !== null && { areaMinC }),
+      ...(areaMinC !== undefined && { areaMinC }),
     });
   });
 }

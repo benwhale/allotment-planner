@@ -83,8 +83,9 @@ describe('what the readings teach', () => {
   });
 
   it('goes less far for a warm plot than for a cold one', () => {
-    expect(learn(off(5, 5, 5, 5))?.tempC).toBe(2);
-    expect(learn(off(-9, -9, -9, -9))?.tempC).toBe(-6);
+    expect(learn(off(5, 5, 5, 5))).toMatchObject({ tempC: 2, isLimited: true });
+    expect(learn(off(-9, -9, -9, -9))).toMatchObject({ tempC: -6, isLimited: true });
+    expect(learn(off(2, 2, 2, 2))).not.toHaveProperty('isLimited');
   });
 
   it('uses what was kept with a reading before the weather that is known now', () => {

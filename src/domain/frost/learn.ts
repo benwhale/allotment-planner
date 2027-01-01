@@ -27,6 +27,8 @@ export interface LearnedCold {
   readings: number;
   coldestC: number;
   warmestC: number;
+  /** The readings say more than the app goes along with, so `tempC` is as far as it goes. */
+  isLimited?: true;
 }
 
 /** What a night's low depends on: the settings of the plot, and what its thermometer has taught. */
@@ -94,7 +96,11 @@ export function learnCold(compared: readonly ComparedReading[]): LearnedCold | n
   const middle = differences.slice(Math.ceil(half) - 1, Math.floor(half) + 1);
   const median = middle.reduce((sum, c) => sum + c, 0) / middle.length;
   const tempC = tenths(Math.min(WARMEST_C, Math.max(COLDEST_C, median)));
-  return { tempC, readings: differences.length, coldestC, warmestC };
+  const isLimited = median > WARMEST_C || median < COLDEST_C;
+  return {
+    ...{ tempC, readings: differences.length, coldestC, warmestC },
+    ...(isLimited && { isLimited }),
+  };
 }
 
 /** What a night on the plot differs from the forecast: learned, or else usual for its kind. */

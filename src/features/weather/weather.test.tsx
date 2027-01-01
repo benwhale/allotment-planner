@@ -201,6 +201,20 @@ describe('the thermometer', () => {
     expect(await screen.findByText(/So far 3 of 4 count\.$/)).toBeTruthy();
   });
 
+  it('says so when it does not go as far as the readings', async () => {
+    serve(calm('2026-04-20'));
+    const [plot] = await db.plots.toArray();
+    for (const day of ['05', '12', '19', '26']) {
+      const date = `2026-02-${day}`;
+      const reading = { plotId: plot?.id ?? '', date, since: '2026-02-01', minC: 6, areaMinC: 1 };
+      await repo.add('coldReadings', reading);
+    }
+    render(<ThermometerScreen />, { wrapper: MemoryRouter });
+    expect(await screen.findByText(/say more: they were 5\s°C warmer/)).toBeTruthy();
+    expect(screen.getByText(/goes no further than 2\s°C warmer/)).toBeTruthy();
+    expect(screen.queryByText(/That is the middle/)).toBeNull();
+  });
+
   it('takes no reading from before the thermometer was reset', async () => {
     serve(calm('2026-04-20'));
     render(<ThermometerScreen />, { wrapper: MemoryRouter });
