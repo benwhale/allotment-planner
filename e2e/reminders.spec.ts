@@ -10,7 +10,7 @@ test('the jobs of the year are saved as a file for the phone’s calendar', asyn
 }, info) => {
   await listForNextYear(page, 'Leek', 'Carrot');
   await page.getByRole('button', { name: 'Draft my plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Use this plan' }).click();
+  await page.getByRole('button', { name: 'Apply this plan' }).click();
   await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
 
   await putAway(page, 'Your plan for 2027');
@@ -23,7 +23,7 @@ test('the jobs of the year are saved as a file for the phone’s calendar', asyn
   await expect(first.nth(1)).toContainText('Sat');
   expect(await misfits(page)).toEqual({ small: [], width: page.viewportSize()?.width });
   await shoot(page, 'reminders', info.project.name);
-  await page.getByText('It can’t warn of frost').scrollIntoViewIfNeeded();
+  await page.getByText('It can’t warn you about frost').scrollIntoViewIfNeeded();
   await shoot(page, 'reminders-end', info.project.name);
 
   await page.getByLabel('Day').selectOption('Sunday');

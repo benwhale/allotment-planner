@@ -47,7 +47,7 @@ function Likeness({ library, name }: { library: Library; name: string }) {
   return (
     <>
       <p className="text-lead">What does {name ? `“${name}”` : 'it'} grow like?</p>
-      <p>Pick the nearest crop. Its needs and its jobs are copied, and you change what differs.</p>
+      <p>Pick the closest match, then change what’s different.</p>
       <SearchField label="Find a crop" value={search} onChange={setSearch} />
       {found.length === 0 ? (
         <p>Nothing matches “{search.trim()}”. Try part of the name.</p>

@@ -55,7 +55,7 @@ function Height({ cm, onSave }: { cm: number; onSave: (cm: number) => void }) {
     <div className="flex flex-col gap-1">
       <LengthField label="Height" cm={cm} unit={unit} onSave={onSave} />
       <p className="text-small text-ink-muted">
-        How much shade it gives, and how much shelter from the rain, goes by this.
+        This sets how much shade and rain shelter it gives.
       </p>
     </div>
   );

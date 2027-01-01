@@ -61,7 +61,7 @@ function Legend() {
   const date = useDrawnDate();
   if (status === 'loading') return null;
   if (status === 'no-location')
-    return <Line>Say in Settings where your plot is, to see this.</Line>;
+    return <Line>Add your plot’s location in Settings to see this.</Line>;
   if (status === 'no-weather') return <Line>There is no recent weather to work from.</Line>;
   const all = [...waters.values()];
   const present = new Set(all.map((water) => moistureOn(water, date)));

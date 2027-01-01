@@ -71,8 +71,8 @@ function Reading({
       <div className="flex flex-col gap-4">
         {earlierMm !== null && (
           <p>
-            You wrote down {earlierMm} mm today, and can change it here. If you have emptied the
-            gauge since, add the two together.
+            You logged {earlierMm} mm today. Change it here, or add the two together if you’ve
+            emptied the gauge since.
           </p>
         )}
         <Stepper
@@ -93,7 +93,7 @@ function Reading({
             const date = e.target.value;
             if (date && date <= today) setEmptied(date);
           }}
-          hint="The rain is shared out over the days since then, the way the weather service saw it fall. It counts for every bed."
+          hint="This counts for every bed, spread over the days since then."
         />
       </div>
     </Dialog>

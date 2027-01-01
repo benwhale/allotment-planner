@@ -66,16 +66,16 @@ export function yearWords(
   const others = `${waiting} on your list ${waiting === 1 ? 'has' : 'have'} no bed yet.`;
   switch (stage) {
     case 'empty':
-      return `Pick what you want to grow, and the app finds each crop a bed and a time.`;
+      return `Pick what you want to grow, then draft a plan for it.`;
     case 'aside':
-      return `You have ${crops} on your list. ${count === 1 ? 'It is' : 'They are'} not in the draft. Open the draft to see why.`;
+      return `You have ${crops} on your list, but ${count === 1 ? 'it isn’t' : 'none are'} in your draft. Open it to see why.`;
     case 'listed':
-      return `You have ${crops} on your list. The app can find each one a bed and a time.`;
+      return `You have ${crops} on your list. Ready to draft your plan?`;
     case 'drafted':
       if (planned > 0) {
-        return `${inBeds} already. Your draft has a place for ${count} more, which you can still use.${waiting > 0 ? ` ${others}` : ''}`;
+        return `${inBeds}. Your draft has room for ${count} more.${waiting > 0 ? ` ${others}` : ''}`;
       }
-      return `Your draft has a place for ${count} of your ${plural(count + waiting, 'crop')}. Nothing is planned until you use it.`;
+      return `Your draft fits ${count} of your ${plural(count + waiting, 'crop')}. Open it to change it or apply it.`;
     case 'planned':
       return [
         `${inBeds}.`,

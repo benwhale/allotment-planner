@@ -42,8 +42,8 @@ export function ConditionSection({ target }: SheetProps) {
     return (
       <div className="flex flex-col gap-4">
         <p>
-          Nothing is written down about this bed’s soil yet. What you do to it is kept here, and the
-          app warns you when the next crop or job does not go with it.
+          Nothing recorded for this soil yet. Log what you do, and you’ll be warned if it doesn’t
+          suit the next crop or job.
         </p>
         <Button variant="secondary" onClick={() => sheet.open(target, { action: 'condition' })}>
           Say what was done

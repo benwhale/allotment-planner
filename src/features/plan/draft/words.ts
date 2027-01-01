@@ -60,15 +60,14 @@ export function summaryWords({ beds, unplaced, asked, room }: Draft): string {
 /** Once there is nothing left to draft. */
 export const doneWords = (season: number, isAll: boolean): string =>
   isAll
-    ? `What you chose for ${season} is in your beds. You can change it at any time.`
-    : `The rest of what you chose for ${season} is in your beds. Crops without one are listed on this page.`;
+    ? `All your ${season} crops have a bed.`
+    : `Your other ${season} crops have a bed. The ones without are listed here.`;
 
 /** How much ground the list asks for, beside what there is. */
 export function needWords({ asked, room }: Need): string {
   if (room === 0) return 'No bed is free for it yet.';
   if (asked === 0) return `You have about ${bedsWords(room)} free.`;
-  const only = asked > room ? 'only ' : '';
-  return `Your list needs about ${bedsWords(asked)}, and you ${only}have about ${bedsWords(room)} free.`;
+  return `You need about ${bedsWords(asked)} and have about ${bedsWords(room)} free.`;
 }
 
 // ── A crop in its bed ────────────────────────────────────────────────────────
@@ -270,13 +269,13 @@ export function whyWords(
     case 'late':
       return `It is too late to start it for ${names.year}.`;
     case 'cover':
-      return 'It is grown in a greenhouse or a polytunnel, and no bed is in one.';
+      return 'It needs a bed in a greenhouse or polytunnel.';
     case 'small':
       return 'No bed is large enough for it.';
     case 'avoid': {
       const kinds = new Set(reasons.map(({ kind }) => kind));
       return kinds.has('soil-disease')
-        ? 'Every bed that it could go in has had a disease of it.'
+        ? 'Every bed it could go in has had a disease it can catch.'
         : 'The soil is not ready for it in any bed.';
     }
     case 'room': {
@@ -284,7 +283,7 @@ export function whyWords(
       const full = describeReasons(reasons, names);
       return fits
         ? `${full} There is room for ${fits.plants ? `${fits.plants} of them` : AMOUNT_WORDS[fits.amount]} in ${fits.bed.name}.`
-        : `${full}${item.mustHave ? '' : ' As a must it would choose before the others.'}`;
+        : `${full}${item.mustHave ? '' : ' Make it a must-have to place it first.'}`;
     }
   }
 }

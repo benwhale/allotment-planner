@@ -256,7 +256,7 @@ export function waitWords(why: WaitReason): string {
     case 'until':
       return `There is time until ${formatDay(why.date)}.`;
     case 'new':
-      return 'It came up after you chose the time. To fit it in, choose All and then your time again.';
+      return 'This came up after you chose your time. To fit it in, tap All, then your time again.';
     case 'no-room':
       return `It takes ${aboutMinutes(why.minutes)}, and there is no room for that.`;
   }

@@ -34,7 +34,7 @@ export function WeatherCard() {
         title="Where is your plot?"
         action={<Button onClick={() => navigate('/settings')}>Say where it is</Button>}
       >
-        With its weather, this page can tell you when to water and when a frost is coming.
+        Add your plot’s location to see when to water and when frost is due.
       </Notice>
     );
   }
@@ -51,9 +51,8 @@ export function WeatherCard() {
     return (
       <Notice icon={CloudOff} title="No weather yet">
         {problem?.kind === 'offline'
-          ? 'This phone has no connection. '
-          : 'The weather service isn’t answering. '}
-        Until it’s back, this page can’t tell which beds are dry.
+          ? 'You’re offline. Watering advice will be back when you are.'
+          : 'The weather service isn’t answering. Watering advice will be back when it is.'}
       </Notice>
     );
   }

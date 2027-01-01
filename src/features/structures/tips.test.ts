@@ -85,7 +85,7 @@ describe('a tip in full', () => {
     const { spot: _, ...full } = tip({});
     expect(inFull(full, layout)).not.toHaveProperty('place');
     expect(inFull(full, layout).why).toContain('There is no room for it there');
-    expect(inFull(full, { ...layout, beds: [] }).why).toContain('Draw your beds first.');
+    expect(inFull(full, { ...layout, beds: [] }).why).toContain('Draw your beds first');
   });
 });
 

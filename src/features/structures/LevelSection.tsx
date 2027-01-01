@@ -42,10 +42,7 @@ export function LevelSection({ target }: SheetProps) {
   if (!isButt(structure)) {
     return (
       <div className="flex flex-col gap-4">
-        <p>
-          Say how much it holds. Then the app keeps track of what is in it, from the rain on its
-          roof and from what you water with.
-        </p>
+        <p>How much does it hold? Add that to keep track of what’s in it.</p>
         <SizeChoice structure={structure} />
       </div>
     );
@@ -61,9 +58,7 @@ function Level({ butt }: { butt: Butt }) {
   if (status === 'loading' || !level) return <Loading />;
   const words = [
     sinceWords(level, butt.butt, today),
-    level.roofM2 === 0 &&
-      !linkTip &&
-      'No roof fills it, so it only goes down as you water from it. Say here when you have filled it.',
+    level.roofM2 === 0 && !linkTip && 'No roof fills this one, so log it here when you fill it.',
     refillWords(level, today),
     lastsWords(level),
   ].filter((sentence) => typeof sentence === 'string');
@@ -75,7 +70,7 @@ function Level({ butt }: { butt: Butt }) {
       {linkTip && <TipBlock key={linkTip.key} tip={linkTip} canTurnDown />}
       {level.roofM2 > 0 && status === 'no-location' && <NoLocation />}
       {level.roofM2 > 0 && status === 'no-weather' && (
-        <p>There is no recent weather, so no rain is counted. The app asks again by itself.</p>
+        <p>There’s no recent weather, so rain isn’t counted yet.</p>
       )}
       <Chart level={level} />
     </div>
@@ -134,9 +129,7 @@ function Look({ butt, level }: { butt: Butt; level: ButtLevel }) {
         }))}
         onChange={(share) => save(Number(share))}
       />
-      <p className="text-small text-ink-muted">
-        The app counts on from what you see, so a look now and then keeps it right.
-      </p>
+      <p className="text-small text-ink-muted">Check it now and then to keep this right.</p>
     </div>
   );
 }
@@ -185,7 +178,7 @@ function NoLocation() {
   const navigate = useNavigate();
   return (
     <div className="flex flex-col items-start gap-3">
-      <p>Once the app knows where your plot is, it counts the rain that runs in.</p>
+      <p>Add your plot’s location to count the rain that runs in.</p>
       <Button variant="secondary" icon={MapPin} onClick={() => void navigate('/settings')}>
         Say where it is
       </Button>

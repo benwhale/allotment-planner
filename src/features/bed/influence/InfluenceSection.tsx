@@ -41,7 +41,7 @@ export function InfluenceSection({ target }: SheetProps) {
               />
             ))}
           </List>
-          <p className="text-small">What each bed needs already counts this.</p>
+          <p className="text-small">Your watering advice already allows for this.</p>
         </div>
       )}
       {tree && <TreeFields tree={tree} />}

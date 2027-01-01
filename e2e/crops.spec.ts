@@ -361,9 +361,9 @@ test('a bed of trees is left to them, unless its settings say otherwise', async 
   await openList(page);
   await openBed(page);
   await openSection(page, 'Bed settings');
-  await expect(sheet(page).getByText('It is left to the trees in it.')).toBeVisible();
+  await expect(sheet(page).getByText('Kept for its trees.')).toBeVisible();
   await sheet(page).getByLabel('What it is for').selectOption('Vegetables, in rotation');
-  await expect(sheet(page).getByText('Any crop can be suggested for it.')).toBeVisible();
+  await expect(sheet(page).getByText('Any crop can be suggested.')).toBeVisible();
   await page.goto('./#/crops/courgette?do=plant');
   await expect(where.getByRole('list', { name: 'Could work' })).toContainText('Trees stand in it.');
   await expect(fruitBed).toBeVisible();
@@ -415,7 +415,7 @@ test('a crop of the user’s own works like any other', async ({ page }) => {
   // What is planted keeps its crop.
   await page.goto('./#/crops/oca');
   await press(page, 'Change or delete it');
-  await expect(page.getByText('It has to stay while it is planted')).toBeVisible();
+  await expect(page.getByText('You can’t delete it while it’s planted')).toBeVisible();
 });
 
 test('a crop of the user’s own can be changed and deleted', async ({ page }) => {
@@ -510,7 +510,7 @@ test('a variety of the user’s own can be changed, deleted and planted', async 
   await sheet(page).getByRole('button', { name: 'Plan 80 leeks' }).click();
   await expect(growing(page)).toHaveText([/^Leek ‘Grandad’s’Sow /]);
   await page.goto('./#/crops/leek?variety=grandad-s&do=variety');
-  await expect(change).toContainText('It has to stay while it is planted');
+  await expect(change).toContainText('You can’t delete it while it’s planted');
   await expect(change.getByRole('button', { name: 'Delete it' })).toBeHidden();
 });
 

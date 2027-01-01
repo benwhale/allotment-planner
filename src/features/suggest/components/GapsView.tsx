@@ -31,17 +31,16 @@ export function GapsView() {
   if (all.length === 0) {
     return (
       <EmptyState icon={CalendarCheck} title="No gaps in the year ahead">
-        Every bed for crops is in use. Ground that is free for three weeks or more shows here, with
-        crops that would fit.
+        All your crop beds are in use. Any gap of three weeks or more will show here.
       </EmptyState>
     );
   }
   return (
     <div className="flex flex-col gap-5">
       <p>
-        Ground that is free for three weeks or more, and what would do best in it.
+        Space that’s free for three weeks or more, and what would do best in it.
         {isRepeated(all) &&
-          ' Each bed is judged by itself, so a crop can come up more than once. Draft my plan shares your grow list out between the beds.'}
+          ' The same crop can come up for several beds. To share your list out between them, use Draft my plan.'}
       </p>
       <Pairs>
         {all.map((gap) => (

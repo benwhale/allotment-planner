@@ -35,7 +35,7 @@ test('marigolds that nobody listed go in with the tomatoes, once they are asked 
   await expect(sheet(page)).toContainText('Their smell may help to keep whitefly and aphids away.');
   await page.keyboard.press('Escape');
 
-  await press(page, 'Use this plan');
+  await press(page, 'Apply this plan');
   await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
 });
 
@@ -44,7 +44,7 @@ test('a crop that is planned already gets them from its bed on My year, with an 
 }) => {
   await listForNextYear(page, 'Tomato, outdoor');
   await press(page, 'Draft my plan');
-  await press(page, 'Use this plan');
+  await press(page, 'Apply this plan');
   await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
   await page.goto('./#/plan');
   await page.reload(); // the message is gone by that

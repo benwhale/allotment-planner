@@ -7,7 +7,7 @@ test('a month says what the plan needs, what is ready and what else to sow', asy
   await page.clock.setFixedTime('2026-12-26T10:00:00');
   await listForNextYear(page, 'Leek', 'Carrot');
   await page.getByRole('button', { name: 'Draft my plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Use this plan' }).click();
+  await page.getByRole('button', { name: 'Apply this plan' }).click();
   await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
 
   await page.goto('./#/plan/calendar');

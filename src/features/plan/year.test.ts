@@ -46,7 +46,7 @@ describe('how far the plan has got', () => {
 
   it('counts what is planned already beside what is only drafted', () => {
     expect(yearWords(so(6, 0, ['2027-04-01', '2027-05-01']), 2027)).toBe(
-      '2 crops are in your beds for 2027 already. Your draft has a place for 6 more, which you can still use.',
+      '2 crops are in your beds for 2027. Your draft has room for 6 more.',
     );
   });
 
@@ -55,7 +55,7 @@ describe('how far the plan has got', () => {
       const only = so(0, 0, [], undefined, { [why]: 1 });
       expect(only).toMatchObject({ stage: 'aside', count: 1 });
       expect(yearWords(only, 2027)).toBe(
-        'You have 1 crop on your list. It is not in the draft. Open the draft to see why.',
+        'You have 1 crop on your list, but it isn’t in your draft. Open it to see why.',
       );
     }
   });
@@ -77,7 +77,7 @@ describe('how far the plan has got', () => {
   });
 
   it('says so in words', () => {
-    expect(yearWords(so(18, 2), 2027)).toMatch(/^Your draft has a place for 18 of your 20 crops\./);
+    expect(yearWords(so(18, 2), 2027)).toMatch(/^Your draft fits 18 of your 20 crops\./);
     expect(yearWords(so(0, 1, ['2027-08-01']), 2027)).toBe(
       '1 crop is in your beds for 2027. 1 on your list has no bed yet.',
     );

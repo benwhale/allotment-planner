@@ -75,8 +75,8 @@ function Balance({ water, plot }: { water: AdvisedBedWater; plot: Plot }) {
         {where && <p>{where}</p>}
         {missingDays > 0 && (
           <p>
-            There is no weather for {plural(missingDays, 'day')} of the last fortnight, so this is a
-            rougher guess than usual.
+            Weather is missing for {plural(missingDays, 'day')} of the last fortnight, so this is a
+            rough guess.
           </p>
         )}
       </div>
@@ -144,8 +144,7 @@ function NoLocation() {
         </Button>
       }
     >
-      Once the app knows where your plot is, it works out from the local rain, sun and wind when
-      this bed needs water.
+      Add your plot’s location to see when this bed needs water.
     </Missing>
   );
 }
@@ -160,10 +159,10 @@ function NoWeather() {
         </Button>
       }
     >
-      There is no recent weather to work from.{' '}
+      There’s no recent weather.{' '}
       {problem?.kind === 'offline'
-        ? 'The phone is offline, and the app asks again as soon as it is not.'
-        : 'The weather service did not answer.'}
+        ? 'You’re offline, so this will update when you’re back.'
+        : 'The weather service didn’t answer.'}
     </Missing>
   );
 }

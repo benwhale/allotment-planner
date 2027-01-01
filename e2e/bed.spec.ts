@@ -318,7 +318,7 @@ test('a plot without a place says what it needs, and still keeps the log', async
   await page.goto('./#/plot');
   await open(page, 'Bed 1');
   await openSection(page, 'Water');
-  await expect(sheet(page).getByText(/^Once the app knows where your plot is/)).toBeVisible();
+  await expect(sheet(page).getByText(/^Add your plot’s location/)).toBeVisible();
   await block(page, 'Watered').click();
   await expect(sheet(page).getByRole('list', { name: 'Waterings' })).toContainText('Watered today');
   await block(page, 'Say where it is').click();

@@ -130,7 +130,7 @@ export function progressOf(
   }
   if (expectation.gone) {
     return {
-      done: `Its season ended about ${aboutWords(expectation.gone, today)}, so it must be gone. If it still stands, log a harvest or move the day it is cleared.`,
+      done: `Its season ended about ${aboutWords(expectation.gone, today)}. Still there? Log a harvest or change the day it’s cleared.`,
     };
   }
   if (expectation.lapsed) return { done: 'It was not started in time for this season.' };

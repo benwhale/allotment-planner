@@ -31,9 +31,8 @@ export function MonthSection() {
   return (
     <div className="flex flex-col gap-3">
       <p>
-        Upkeep that fits your plot and the time of year, such as cleaning the tools. The page behind
-        the last row of Today, “No hurry”, shows four a month at most, and none of them is ever
-        overdue.
+        Seasonal upkeep, such as cleaning your tools. You’ll see up to four a month under “No hurry”
+        on Today.
       </p>
       <SwitchRow
         label="Show them under “No hurry”"

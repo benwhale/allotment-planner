@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a location brings the weather and 30 years of frost dates', async ({ page }) => {
   const [weather, frost] = [card(page, 'Weather'), card(page, 'Frost dates')];
-  await expect(weather).toContainText('once you say where it is');
+  await expect(weather).toContainText('Add your plot’s location');
   await expect(frost).toContainText('typical dates for inland Britain');
 
   await setLocation(page);
@@ -89,7 +89,7 @@ test('four readings of a thermometer teach how cold the plot gets', async ({ pag
   await expect(card(page, 'Weather')).toContainText('Updated just now');
   await page.goto('./#/log');
   await page.getByRole('button', { name: 'Thermometer reading' }).click();
-  await expect(page.getByText('Type the lowest reading at each visit.')).toBeVisible();
+  await expect(page.getByText('Add the lowest reading at each visit.')).toBeVisible();
 
   // The forecast had 4.4 °C every night, and the plot is about 2 °C colder.
   const lowest = page.getByRole('textbox', { name: 'Lowest it shows' });

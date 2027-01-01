@@ -124,7 +124,7 @@ function Story({ journal, today, children }: Reading & { children: ReactNode }) 
       <>
         {children}
         <EmptyState icon={JournalIcon} title="Nothing written yet">
-          Harvests, problems, notes and photos gather here, with what was sown and done to the soil.
+          Your harvests, sowings, soil jobs, problems, notes and photos will show here.
         </EmptyState>
       </>
     );

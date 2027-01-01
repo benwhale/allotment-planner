@@ -88,7 +88,7 @@ function CropList({
           }
         >
           {name
-            ? 'Try part of the name, or add it from what the seed packet says.'
+            ? 'Try part of the name, or add it yourself.'
             : 'Look through all the crops to see when each one starts.'}
         </EmptyState>
       ) : (

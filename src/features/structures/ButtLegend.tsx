@@ -114,6 +114,6 @@ const NoPlaces = ({ hasBeds }: { hasBeds: boolean }) => (
   <p>
     {hasBeds
       ? 'No tips now. A good place for a water butt shows here when there is one.'
-      : 'Draw your beds first. Then the app can say where a water butt would help most.'}
+      : 'Draw your beds first to see where a water butt would help most.'}
   </p>
 );

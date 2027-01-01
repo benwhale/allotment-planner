@@ -92,7 +92,7 @@ function Loaded({ shopping: { records, outlook } }: { shopping: Shopping }) {
     <div className="flex flex-col gap-4">
       {lines.length === 0 ? (
         <EmptyState icon={ShoppingBasket} title="Nothing to buy yet">
-          Once crops have a bed in your plan, what they need shows here, with the week you need it.
+          Plan some crops to see what you need to get, and when.
         </EmptyState>
       ) : (
         <p>What your plan needs in the next twelve months. Tick what you have.</p>

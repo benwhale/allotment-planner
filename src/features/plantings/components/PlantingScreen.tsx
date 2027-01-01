@@ -189,7 +189,7 @@ function ToDecide({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readon
   return (
     <Notice
       title="Check this."
-      detail="Its dates or its space were filled in for you. See whether they are right."
+      detail="Its dates or space were filled in for you. Do they look right?"
     >
       <Button variant="secondary" onClick={() => void saved(title, confirmPlanting(grown, title))}>
         They are right
@@ -281,7 +281,7 @@ function Space({ grown, bed, all }: Omit<PartProps, 'series'> & { all: readonly 
           <p>
             {isStanding([grown])
               ? 'No bed is noted for it.'
-              : 'It has no bed yet. In pots at home it can wait for one until it is planted out.'}
+              : 'No bed yet. It can wait in pots until it’s planted out.'}
           </p>
           {isStarted && !isStanding([grown]) && (
             <Button onClick={() => chooseBed(grown)}>Choose a bed</Button>
@@ -363,8 +363,8 @@ function Removal({ grown, series }: Omit<PartProps, 'bed'>) {
     <Card title="If it goes wrong">
       <p>
         {isLeftOut
-          ? 'It stays on record as one that never went in. Deleting is for mistakes.'
-          : 'A crop that failed stays in the history of the bed. Deleting is for mistakes.'}
+          ? 'It stays on record as never planted. Only delete it if it was added by mistake.'
+          : 'A failed crop stays in the bed’s history. Only delete it if it was added by mistake.'}
       </p>
       <div className="mt-3 flex flex-col gap-3">
         {status === 'failed' ? (

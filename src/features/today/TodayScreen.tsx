@@ -100,7 +100,7 @@ export function LaterScreen() {
         </div>
         <div className="hidden peer-empty:block">
           <EmptyState icon={TodayIcon} title="Nothing here just now">
-            Things to set up, jobs of the month, seed to order and free ground show here.
+            Jobs with no set date will show here.
           </EmptyState>
         </div>
       </Day>

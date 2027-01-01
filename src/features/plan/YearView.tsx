@@ -249,7 +249,7 @@ function Season({
         title="No beds yet"
         action={<Button onClick={() => navigate(PLOT)}>Go to the plot</Button>}
       >
-        Draw your beds first. Then this plans what goes in them.
+        Draw your beds first, then plan what goes in them.
       </EmptyState>
     );
   }

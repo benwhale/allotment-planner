@@ -286,7 +286,7 @@ test('the year is planned with the plot at one side and the beds at the other', 
 }) => {
   await listForNextYear(page, 'Leek', 'Courgette');
   await page.getByRole('button', { name: 'Draft my plan' }).click();
-  const use = page.getByRole('button', { name: 'Use this plan' });
+  const use = page.getByRole('button', { name: 'Apply this plan' });
   await expect(use).toBeVisible();
   const first = page.getByRole('list', { name: 'Beds in 2027' });
   expect((await placeOf(use)).right).toBeLessThan((await placeOf(first)).x);

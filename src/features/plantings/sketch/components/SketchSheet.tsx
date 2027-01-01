@@ -204,9 +204,7 @@ function AboutPlan(props: PlanProps) {
   const { more } = useAdvice(props);
   return (
     <div className="flex flex-col gap-4">
-      {planting.status !== 'planned' && (
-        <p>It is growing already, so the sketch leaves it where it is.</p>
-      )}
+      {planting.status !== 'planned' && <p>It’s already growing, so it stays put.</p>}
       <AdviceList advice={more} />
       <Button variant="secondary" onClick={() => show({ what: 'bed', id: bed.id })}>
         Plan something else for {bed.name}

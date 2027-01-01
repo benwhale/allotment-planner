@@ -382,7 +382,7 @@ export function frostGoneWords(shift: FrostShift, today: ISODate): { title: stri
   const text = isCloudier(shift)
     ? `The forecast has changed. It is still about ${now}, but cloud or wind should keep the ground from freezing.`
     : was === now
-      ? `The forecast has changed a little. At about ${now} the night is now just mild enough for what you have out.`
+      ? `The forecast has changed a little. At about ${now}, the night is just mild enough for what you have out.`
       : `The forecast has changed, from about ${was} to about ${now}. That is mild enough for what you have out.`;
   const when = shift.isTonight ? 'tonight' : onNight(shift.date, today);
   return { title: `Frost less likely ${when}`, text };

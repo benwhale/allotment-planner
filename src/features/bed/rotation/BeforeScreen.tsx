@@ -44,8 +44,8 @@ function AllBeds({ past }: { past: readonly BedPast[] }) {
     <div className="flex flex-col gap-5">
       <p className="max-w-2xl">
         {first
-          ? `${all - blanks.length} of ${all} seasons are written down. The rotation advice gets surer with each one you add. Leave out what you can’t remember.`
-          : `All ${all} seasons are written down, so the rotation advice has what it needs.`}
+          ? `${all - blanks.length} of ${all} seasons recorded. Each one you add improves the advice. Skip any you can’t remember.`
+          : `All ${all} seasons recorded, so the rotation advice has what it needs.`}
       </p>
       {first && (
         <Button className="w-full max-w-2xl" onClick={() => setAsked(first)}>

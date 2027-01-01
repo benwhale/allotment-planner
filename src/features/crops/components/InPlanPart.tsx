@@ -77,7 +77,7 @@ export function InPlanPart({
           )}
           <p>
             {isForBeds(crop)
-              ? 'Either way it is only a plan, until you tick that it is started.'
+              ? 'It’s only a plan until you tick it as started.'
               : 'It is only a wish. A tree stands on the plot itself and needs no bed.'}
           </p>
         </div>

@@ -110,9 +110,9 @@ export function OverDialog({
     >
       <p>
         {isReplaced
-          ? `Something else has just gone in where the ${noun} stood. If it is gone, say so, and it no longer counts as growing.`
-          : `Its season ended about ${formatDay(task.window.to)}, and nothing has been noted. Once it is gone, the ground counts as free.`}{' '}
-        It stays in the history of the bed either way.
+          ? `Something else has gone in where the ${noun} stood. Is that crop finished?`
+          : `Its season ended about ${formatDay(task.window.to)}. Is it finished?`}{' '}
+        It stays in the bed’s history either way.
       </p>
     </Dialog>
   );

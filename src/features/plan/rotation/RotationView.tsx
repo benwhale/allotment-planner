@@ -90,7 +90,7 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
               catalogue={catalogue}
             />
             <Card title={`What suits which bed in ${season}`}>
-              <p>{['This goes only by what grew there.', ...limitWords(plot)].join(' ')}</p>
+              <p>{['Based only on what grew there.', ...limitWords(plot)].join(' ')}</p>
               <List label="Families">
                 {families.map((family) => (
                   <ListRow
@@ -111,8 +111,8 @@ function Rotation({ plot, catalogue }: { plot: PlotRotation; catalogue: Crops })
                 ))}
               </List>
               <p className="mt-2">
-                Squash, salads, sweetcorn and the rest can go almost anywhere, and are only better
-                off in another bed after two years in the same one.
+                Squash, salads, sweetcorn and the rest can go almost anywhere. Just move them after
+                two years in one bed.
               </p>
               {others.map((one) => (
                 <p key={`${one.bed.id} ${one.disease.problemId}`} className="mt-2">
@@ -193,7 +193,7 @@ const Key = ({ groups }: { groups: ReadonlySet<RotationGroup> }) => (
           </li>
         ))}
     </ul>
-    <p>With its colour it was a main crop of the bed. The letter alone is a small patch.</p>
+    <p>Coloured means a main crop. A letter alone means a small patch.</p>
   </div>
 );
 

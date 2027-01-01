@@ -65,7 +65,7 @@ const Frame = ({
 }: { season: number } & Pick<Parameters<typeof Screen>[0], 'foot' | 'children'>) => (
   <Screen
     title="What to grow"
-    subtitle={`In ${season}. Tap what you would like, and change it whenever you want.`}
+    subtitle={`For ${season}. Tap the crops you’d like.`}
     back={GROW_LIST}
     wide
     {...rest}
@@ -82,7 +82,7 @@ const namesOf = (crops: readonly Crop[]) =>
 function soFarWords(wishes: readonly Wish[], need: Need): string {
   if (wishes.length === 0) return 'Nothing on your list yet.';
   const staying = wishes.some(({ crop }) => isPerennial(crop));
-  const notCounted = staying ? ' What stays for years is not counted.' : '';
+  const notCounted = staying ? ' Perennials aren’t counted.' : '';
   return `${plural(wishes.length, 'crop')} so far. ${needWords(need)}${notCounted}`;
 }
 
@@ -161,7 +161,7 @@ function Choices({ drafted, plotId }: { drafted: Drafted; plotId: string }) {
             ))}
             {sought && found.length === 0 && (
               <Card title={`Nothing matches “${sought}”`}>
-                <p>Try part of the name, or add it from what the seed packet says.</p>
+                <p>Try part of the name, or add it yourself.</p>
                 <Button
                   variant="secondary"
                   className="mt-3"
@@ -379,7 +379,7 @@ function WishRow({
             <p className="text-small text-ink-muted">
               {outlook.words}. {howMuchWords(wish, inBed, household)}
               {item.leftOut === season && ' Left out of the draft for now.'}
-              {bed && ` ${bed.name} has it already, so the draft leaves it out.`}
+              {bed && ` Already in ${bed.name}, so it’s not in the draft.`}
             </p>
             {result && <ResultNote result={result} names={names} wanted={variety} />}
             {caution && (

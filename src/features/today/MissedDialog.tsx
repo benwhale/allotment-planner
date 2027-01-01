@@ -57,7 +57,7 @@ export function MissedDialog({ task, onClose }: { task: Task; onClose: () => voi
       }
     >
       <div className="flex flex-col gap-4">
-        <p>It was due {formatRange(task.window)}, and nothing has been noted since.</p>
+        <p>This was due {formatRange(task.window)}. Did you do it?</p>
         <WhenChoice
           label="If you did, roughly when?"
           options={doneAnswers(task, today, withHarvests(row, records.harvests))}

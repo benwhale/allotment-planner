@@ -36,10 +36,7 @@ export function RotationSection({ target }: SheetProps) {
   return (
     <div className="flex flex-col gap-4">
       {since === undefined && (
-        <p>
-          Add what grew here in the last few years, and the app can say what is too soon to come
-          back.
-        </p>
+        <p>Add what grew here in the last few years to see what’s too soon to grow again.</p>
       )}
       {diseases.map((disease) => (
         <Stamp

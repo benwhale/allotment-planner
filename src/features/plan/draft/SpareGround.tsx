@@ -71,8 +71,8 @@ export function SpareGround({
     <Card title="Space left">
       <p>
         {found
-          ? 'None of these are on your list. Add puts one on it, and in this draft.'
-          : 'The draft leaves some ground free, which the calendar shows. There may be other crops for it.'}
+          ? 'Tap Add to put one on your list and in this draft.'
+          : 'There’s still free space in your draft. Want some suggestions?'}
       </p>
       {found && (
         <ul aria-label="Space left" className="my-3 flex flex-col gap-4">
@@ -102,7 +102,7 @@ export function SpareGround({
           disabled={isAsked}
           onClick={() => setAsked(true)}
         >
-          {isAsked ? 'Looking for crops' : 'Suggest crops for it'}
+          {isAsked ? 'Looking for crops' : 'Suggest crops'}
         </Button>
       )}
     </Card>

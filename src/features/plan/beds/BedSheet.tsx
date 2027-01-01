@@ -109,13 +109,11 @@ function About({
             onUse(placements, name);
           }}
         >
-          Use this bed
+          Apply this bed only
         </Button>
       )}
       {isUnrecorded && placements.length > 0 && (
-        <p className="text-small">
-          Nobody has noted what grew here before, so its rotation can’t be checked.
-        </p>
+        <p className="text-small">Add what grew here before to check its rotation.</p>
       )}
       {bed && (
         <Button block variant="secondary" onClick={() => navigate(pathToBed(bed.id))}>

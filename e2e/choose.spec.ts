@@ -28,7 +28,7 @@ test('a list is filled without typing, and becomes a draft', async ({ page }) =>
   await expect(need(page)).toHaveText('Nothing on your list yet.');
   await expect(chip(page, 'Draft my plan')).toBeDisabled();
   for (const crop of ['Leek', 'Carrot', 'Beetroot']) await chip(page, crop).click();
-  await expect(need(page)).toContainText('3 crops so far. Your list needs about');
+  await expect(need(page)).toContainText('3 crops so far. You need about');
 
   const leek = row(page, 'Leek');
   await expect(leek).toContainText('40 plants. Half of UK growers get about 0.8 to 4 kg');

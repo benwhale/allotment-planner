@@ -163,9 +163,9 @@ export function BedChooser({
         <div className="flex flex-col gap-4">
           <p>
             {isStanding
-              ? 'This puts a slip right, as if that had been the bed from the start. After digging a crop up to move it, clear it here instead, and plant it there as “Growing now”.'
+              ? 'Use this to fix a mistake. If you’ve dug the crop up and moved it, clear it here and plant it there as “Growing now”.'
               : wanted.actual
-                ? 'What has been done so far stays noted, and its dates do too.'
+                ? 'Everything you’ve logged stays, dates included.'
                 : `${outlook.words}. ${groundWords(crop, outlook, today)}`}
           </p>
           {/* The sketch knows nothing of packets, and would plan the crop as if there were none. */}
