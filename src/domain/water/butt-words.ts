@@ -182,7 +182,7 @@ const soakWords = ({ soaks }: ButtAdvice): string | null =>
 function placeWords({ spot }: ButtAdvice, names: TipNames): string | null {
   if (!spot) {
     return names.hasNoBeds
-      ? 'Draw your beds first. Then the app can say where it would stand best.'
+      ? 'Draw your beds first to see the best place for it.'
       : 'There is no room for it there, as the plot is now.';
   }
   const nearest = names.bed ? `, nearest to ${names.bed}` : '';

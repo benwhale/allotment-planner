@@ -40,7 +40,7 @@ export function SowPart({
         title="Nothing in the box to sow"
         action={<Button onClick={() => navigate(pathToNewPacket())}>Add a packet</Button>}
       >
-        The packets that you add show here when their time comes, with the dates for your plot.
+        Your packets will show here when it’s time to sow them.
       </EmptyState>
     );
   }

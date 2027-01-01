@@ -50,7 +50,7 @@ export function stepsFor(known: Known): Step[] {
     {
       id: 'location',
       title: 'Say where your plot is',
-      detail: 'Then the app knows its weather, its frosts and when to water.',
+      detail: 'For local weather, frost dates and watering advice.',
       to: '/settings#location',
       isDone: plot.location !== undefined,
     },
@@ -65,7 +65,7 @@ export function stepsFor(known: Known): Step[] {
     {
       id: 'map',
       title: 'Check the map',
-      detail: `${plural(unsure, 'thing has', 'things have')} a question mark, because nobody has said yet whether ${unsure === 1 ? 'it is' : 'they are'} right.`,
+      detail: `${plural(unsure, 'thing has', 'things have')} a question mark. Check ${unsure === 1 ? 'it’s' : 'they’re'} right.`,
       to: '/plot',
       isDone: unsure === 0,
     },
@@ -84,7 +84,7 @@ export function stepsFor(known: Known): Step[] {
           id: 'growing',
           title: 'Check what is growing',
           // In its bed, where a crop that lost ground to a smaller bed says so too.
-          detail: `${plural(guessed, 'crop says', 'crops say')} “Check this”, because the dates or the space may be wrong. Tap the bed to see more.`,
+          detail: `${plural(guessed, 'crop says', 'crops say')} “Check this”. Tap the bed to check the dates and space.`,
           to: '/plot',
           isDone: false,
         }
@@ -98,14 +98,14 @@ export function stepsFor(known: Known): Step[] {
     {
       id: 'plan',
       title: 'Plan what to grow',
-      detail: 'The app says when to sow it, and which bed suits it.',
+      detail: 'See when to sow and which bed suits.',
       to: '/plan',
       isDone: wanted > 0 || statuses.includes('planned'),
     },
     {
       id: 'backup',
       title: 'Make a first backup',
-      detail: 'What you enter is only on your own devices.',
+      detail: 'Your records are only on your own devices.',
       to: '/settings#backup',
       isDone: lastBackupAt !== null,
     },

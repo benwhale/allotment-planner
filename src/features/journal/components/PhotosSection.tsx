@@ -55,8 +55,8 @@ export function PhotosSection() {
       <p>
         {kept && kept.count > 0
           ? `You have ${plural(kept.count, 'photo')}, ${megabytes(kept.bytes)}. `
-          : 'Photos that you add to the journal and to seed packets are kept on your own devices. '}
-        A backup leaves them out, so save them in a file of their own.
+          : 'Your photos are kept on your own devices. '}
+        Backups don’t include them, so save them separately.
       </p>
       {kept && kept.count > 0 && (
         <>

@@ -42,7 +42,7 @@ export function CropPanel({ strip, waiting, hand, hands, season, hasPlans }: Str
           !isElsewhere && (
             <p>
               {hasPlans
-                ? `Everything on your list for ${season} has a bed. Drag a crop to another bed to move it, or drag it here to take it out.`
+                ? `Everything on your ${season} list has a bed. Drag a crop to another bed to move it, or here to take it out.`
                 : `Your list for ${season} is empty. Add what you want to grow.`}
             </p>
           )

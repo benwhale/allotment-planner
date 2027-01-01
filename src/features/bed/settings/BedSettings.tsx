@@ -20,11 +20,11 @@ const uses: Record<Bed['use'], string> = {
 
 /** What that means for which crops the app suggests for it. */
 const suggested: Record<KeptFor, string> = {
-  any: 'Any crop can be suggested for it.',
-  staying: 'Only crops that come back every year are suggested for it.',
-  trees: 'It is left to the trees in it. No other crop is suggested for it.',
-  seedlings: 'No crop is suggested for it.',
-  rest: 'No crop is suggested for it this year.',
+  any: 'Any crop can be suggested.',
+  staying: 'Only perennials are suggested.',
+  trees: 'Kept for its trees. No crops are suggested.',
+  seedlings: 'No crops are suggested.',
+  rest: 'No crops are suggested this year.',
 };
 
 const exposures: Record<Bed['exposure'], string> = {

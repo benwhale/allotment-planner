@@ -31,8 +31,8 @@ export function SoilScreen() {
   return (
     <Screen title="Your soil" back="/today">
       <p>
-        Take a handful of damp soil from a bed that is like most of them, and squeeze it. What you
-        choose goes to every bed, except those that you gave another soil in their own sheet.
+        Squeeze a handful of damp soil from a typical bed. Your answer applies to every bed, except
+        any you’ve set yourself.
       </p>
       <List label="Soils">
         {(Object.keys(soils) as SoilType[]).map((soil) => (

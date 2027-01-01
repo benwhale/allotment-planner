@@ -70,8 +70,7 @@ export function RecordsScreen() {
   return (
     <Screen title="Add records" back="/settings">
       <p>
-        Adds what is in a file to your plot. You see all of it first, and what you have entered
-        yourself stays as it is.
+        Adds records from a file. You can check them first, and nothing you’ve entered will change.
       </p>
       <Button
         icon={FileInput}
@@ -111,8 +110,8 @@ export function RecordsScreen() {
         confirmLabel="Take it back"
       >
         <p>
-          Everything that the last file added goes, and what it took off the map comes back. What
-          you have done elsewhere in the app stays.
+          Removes everything the last file added, and puts back what it took off the map. Your other
+          changes stay.
         </p>
       </ConfirmDialog>
     </Screen>

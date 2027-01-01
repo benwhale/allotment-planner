@@ -1127,7 +1127,7 @@ describe('coming back after a while', () => {
       await screen.findByRole('checkbox', { name: 'Watered: Bed 1' }, { timeout: 5000 }),
     ).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: /left for another day$/ }));
-    expect(screen.getAllByText(/It came up after you chose the time/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/This came up after you chose your time/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/there is no room/)).toBeNull();
   });
 

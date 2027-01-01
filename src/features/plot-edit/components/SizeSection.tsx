@@ -29,7 +29,7 @@ export function SizeSection({ target }: SheetProps) {
   if (!found) return null;
   const { thing, layout } = found;
   if (thing.record.locked) {
-    return <p>Locked, so that it stays as it is. Unlock it to move it or to change its size.</p>;
+    return <p>It’s locked. Unlock it to move or resize it.</p>;
   }
   const plot = { w: layout.plot.widthCm, h: layout.plot.heightCm };
   return (

@@ -137,8 +137,8 @@ export function BackupSection() {
         </p>
         <p className="mt-2">
           {isPaired
-            ? 'It replaces everything on this device and on all the devices that it syncs with, and that can’t be undone.'
-            : 'It replaces everything now on this device, and that can’t be undone.'}{' '}
+            ? 'This replaces everything on all your synced devices, including this one, and can’t be undone.'
+            : 'This replaces everything on this device and can’t be undone.'}{' '}
           Save a backup first if you might want it back.
         </p>
       </ConfirmDialog>

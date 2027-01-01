@@ -32,12 +32,7 @@ export function SeedForDraft({
   const names = fromBox.map(({ name }) => name);
   return (
     <Card title={`Seed for ${season}`}>
-      {!hasBox && (
-        <p>
-          Your seed box is empty here, so this lists all of it. Add the seed you have, and a draft
-          uses that first.
-        </p>
-      )}
+      {!hasBox && <p>Your seed box is empty. Add any seed you already have before you buy more.</p>}
       {names.length > 0 && <p>You have what you need for {listOf(names, 'and')}.</p>}
       {toGet.length > 0 ? (
         <>

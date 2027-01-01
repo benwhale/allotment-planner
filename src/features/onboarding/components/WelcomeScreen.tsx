@@ -37,8 +37,8 @@ function InstallFirst({ place }: { place: string }) {
   return (
     <Screen title="Welcome" subtitle={`First, put the app ${place}.`}>
       <p>
-        There it keeps its own records, apart from those in the browser. So do this before you enter
-        anything, and then open the app from there.
+        The app keeps its own records, separate from your browser. Add it first, then open it from
+        there.
       </p>
       <InstallHelp hasRecords={false} />
       <Button variant="secondary" className="self-start" onClick={() => navigate('/welcome/place')}>
@@ -55,7 +55,7 @@ function Place({ back }: { back: string | undefined }) {
   return (
     <Screen
       title="Where is your plot?"
-      subtitle="For its weather, its frosts and when to water."
+      subtitle="For local weather, frost dates and watering advice."
       back={back}
     >
       {Location && <Location />}
@@ -108,7 +108,7 @@ function Start() {
   return (
     <Screen
       title="What is on it?"
-      subtitle="Start from the one that is most like it. Everything can be changed."
+      subtitle="Pick the closest match. You can change anything later."
       back="/welcome/place"
     >
       <List label="Start from">

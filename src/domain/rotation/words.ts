@@ -20,7 +20,7 @@ export function waitingWords(
     ...waiting.flatMap(({ group, backIn, hereIn }) =>
       hereIn === undefined
         ? []
-        : `This bed has ${cropsOf(group)} in ${hereIn}. More of them can go beside those, and after that another bed is better for them until ${backIn}.`,
+        : `This bed has ${cropsOf(group)} in ${hereIn}. You can add more beside them, but use another bed after that until ${backIn}.`,
     ),
   ];
 }

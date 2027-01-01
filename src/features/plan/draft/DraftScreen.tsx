@@ -36,7 +36,7 @@ export function DraftScreen() {
   return (
     <Screen
       title="Draft my plan"
-      subtitle={`For ${season}. A draft is no plan until you use it.`}
+      subtitle={`For ${season}. Change your draft here until you apply it.`}
       back={YEAR}
       wide
     >
@@ -77,7 +77,7 @@ function Pages({ drafted }: { drafted: Drafted }) {
         title={`Nothing on your list for ${season} yet`}
         action={<Button onClick={() => navigate(pathToChoose(season))}>Choose crops</Button>}
       >
-        Say what you want to grow, and this finds a place and a time for each.
+        Choose your crops to get a bed and a date for each.
       </EmptyState>
     );
   }
@@ -88,8 +88,7 @@ function Pages({ drafted }: { drafted: Drafted }) {
         title="No bed to plan for yet"
         action={<Button onClick={() => navigate(PLOT)}>Go to the plot</Button>}
       >
-        Draw your beds first. Those that are kept for trees, seedlings or crops that stay are left
-        as they are.
+        Draw a bed for your crops first. Beds kept for trees, seedlings or perennials don’t count.
       </EmptyState>
     );
   }
@@ -179,15 +178,15 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
                 {isOnPlot ? picture : months}
               </>
             )}
-            <p>Tap a bed to read why each crop is there, and to change it.</p>
+            <p>Tap a bed to see why, or to change it.</p>
             {isDrafted ? (
               <>
-                <Choice words="Puts these crops in your plan, with dates and jobs. You can undo it.">
+                <Choice words="Adds these crops, dates and jobs to your plan. You can undo it.">
                   <Button block disabled={!canUse} onClick={takeAll}>
-                    Use this plan
+                    Apply this plan
                   </Button>
                 </Choice>
-                <Choice words="The same crops in other beds. Those that you locked stay where they are.">
+                <Choice words="Same crops, different beds. Locked crops stay put.">
                   <Button
                     block
                     variant="secondary"
@@ -215,7 +214,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
                     Change what you grow
                   </Button>
                 </Choice>
-                <Choice words="Forgets the places so far, apart from the locked ones, and finds new ones.">
+                <Choice words="Starts over. Locked crops stay put.">
                   <Button
                     block
                     variant="secondary"
@@ -282,7 +281,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
 
             {already.length > 0 && (
               <Card title="In a bed already">
-                <p className="mb-2">So the draft has no second lot of them.</p>
+                <p className="mb-2">So they’re not in this draft.</p>
                 <List label="In a bed already">
                   {already.map((wish) => (
                     <CropRow
@@ -306,7 +305,7 @@ function Draft({ drafted, tweaks }: { drafted: Drafted; tweaks: Tweaks }) {
             )}
             {staying.length > 0 && (
               <Card title="These stay for years">
-                <p className="mb-2">So the bed is yours to choose.</p>
+                <p className="mb-2">Choose their beds yourself.</p>
                 <List label="These stay for years">
                   {staying.map((wish) => (
                     <CropRow
@@ -390,14 +389,14 @@ function Reopen({
   const { plans, stays } = useMemo(() => reopened(drafted.input), [drafted.input]);
   const { length } = plans;
   if (length === 0) return null;
-  const which = length === 1 ? 'the crop that is' : `the ${length} crops that are`;
+  const which = length === 1 ? 'the crop' : `the ${length} crops`;
   return (
     <Choice
       words={[
-        `Takes ${which} planned but not started out of your plan and into this draft, to find new places and dates.`,
-        'Note what you have sown first, because that stays.',
+        `Moves ${which} you haven’t started back into the draft.`,
+        'Log anything you’ve sown first.',
         ...(stays.length > 0
-          ? [`So ${stays.length > 1 ? 'do' : 'does'} the ${listOf(stays.map(cropNoun), 'and')}.`]
+          ? [`The ${listOf(stays.map(cropNoun), 'and')} will stay in your plan.`]
           : []),
         'You can undo it.',
       ].join(' ')}

@@ -19,11 +19,7 @@ export function WeatherSection() {
   const { status, days, refresh } = weather;
 
   if (status === 'no-location') {
-    return (
-      <p className="text-ink-muted">
-        The weather at your plot shows here once you say where it is.
-      </p>
-    );
+    return <p className="text-ink-muted">Add your plot’s location to see its weather.</p>;
   }
   if (status === 'loading') return <Loading label="Getting the weather" />;
 

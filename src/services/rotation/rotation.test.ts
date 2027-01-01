@@ -153,7 +153,7 @@ describe('what to leave out for now', () => {
       ]),
     ).toEqual([
       'If you have the choice, grow these in another bed for now: the potato family until 2029.',
-      'This bed has peas and beans in 2027. More of them can go beside those, and after that another bed is better for them until 2029.',
+      'This bed has peas and beans in 2027. You can add more beside them, but use another bed after that until 2029.',
     ]);
   });
 

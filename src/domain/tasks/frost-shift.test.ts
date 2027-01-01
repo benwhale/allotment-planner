@@ -83,7 +83,7 @@ describe('a forecast that has changed', () => {
     });
     const seen = look(null, { [saturday]: 2 }, { forecastAt: 1 }).seen;
     expect(look(seen, { [saturday]: 2.4 }, { forecastAt: 2 }).words?.text).toBe(
-      'The forecast has changed a little. At about 2 °C the night is now just mild enough for what you have out.',
+      'The forecast has changed a little. At about 2 °C, the night is just mild enough for what you have out.',
     );
   });
 

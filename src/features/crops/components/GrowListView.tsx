@@ -43,7 +43,7 @@ function SeasonLists({ library }: { library: Library }) {
   const hasUnplaced = wishes.length + homeless.length > 0;
   const isDrafted = wishes.some(({ item }) => item.place?.seasonYear === season);
   const addCrops = () => navigate(pathToChoose(season));
-  const invitation = 'Add what you want to grow. When and where can wait.';
+  const invitation = 'Add what you want to grow. You can sort out when and where later.';
   return (
     <div className="flex flex-col gap-4">
       {seasons.length > 1 && (

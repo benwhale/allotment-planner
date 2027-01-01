@@ -95,7 +95,7 @@ describe('the frost dates in Settings', () => {
   it('are typical ones while the 30 years cannot be had', async () => {
     serve(calm('2026-04-20'), () => refused(500));
     render(<FrostSection />, { wrapper: MemoryRouter });
-    expect(await screen.findByText(/^30 years of local weather have not loaded yet/)).toBeTruthy();
+    expect(await screen.findByText(/Your local weather hasn’t loaded yet/)).toBeTruthy();
     expect(screen.getByText(/^Usually about 25 Apr, and safe from about 8 May\./)).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
   });
@@ -210,9 +210,9 @@ describe('the thermometer', () => {
       await repo.add('coldReadings', reading);
     }
     render(<ThermometerScreen />, { wrapper: MemoryRouter });
-    expect(await screen.findByText(/say more: they were 5\s°C warmer/)).toBeTruthy();
-    expect(screen.getByText(/goes no further than 2\s°C warmer/)).toBeTruthy();
-    expect(screen.queryByText(/That is the middle/)).toBeNull();
+    expect(await screen.findByText(/cold readings were 5\s°C warmer/)).toBeTruthy();
+    expect(screen.getByText(/allow for 2\s°C at most/)).toBeTruthy();
+    expect(screen.queryByText(/Based on your last/)).toBeNull();
   });
 
   it('takes no reading from before the thermometer was reset', async () => {

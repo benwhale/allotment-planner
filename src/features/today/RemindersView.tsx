@@ -112,8 +112,8 @@ function Reminders({ input }: { input: Input }) {
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <p>
-        The app makes a file with the jobs of the coming year. Your phone’s own calendar does the
-        ringing: once a week at most, and not in a week without jobs. Nothing goes to a server.
+        Add the year’s jobs to your phone’s calendar. You’ll get one reminder a week at most, and
+        none in a week without jobs. Nothing goes to a server.
       </p>
       <div className="grid grid-cols-2 gap-3">
         <SelectField label="Day" value={weekday} options={DAYS} onChange={setWeekday} />
@@ -187,17 +187,13 @@ function Reminders({ input }: { input: Input }) {
       <Card title="What it can’t do">
         <ul className="flex list-disc flex-col gap-2 pl-5">
           <li>
-            It doesn’t know what you tick off or change here. After a big change, delete the
-            Allotment calendar on your phone and add a new file. Without that you may see old
-            reminders, or some of them twice.
+            It won’t update when you tick things off or change your plan. After a big change, delete
+            the Allotment calendar and add a new file, or you may see old or repeated reminders.
           </li>
+          <li>It can’t warn you about frost or watering. Check Today for those.</li>
           <li>
-            It can’t warn of frost or say when to water, because both hang on the weather of the
-            day. Look at Today for those.
-          </li>
-          <li>
-            It leaves out the small jobs of the month, such as cleaning the tools, because they have
-            no day. The sheet for the shed has those as well.
+            Small monthly jobs, such as cleaning your tools, aren’t included. They’re on the sheet
+            for the shed.
           </li>
         </ul>
       </Card>

@@ -17,8 +17,8 @@ export function HouseholdSection() {
         }
       />
       <p className="text-small">
-        The grow list and the draft of your plan go by this for how many plants to grow. Numbers
-        that you set yourself stay as they are.
+        Sets how many plants your grow list and draft suggest. Numbers you’ve set yourself won’t
+        change.
       </p>
     </div>
   );

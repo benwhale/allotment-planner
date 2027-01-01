@@ -240,7 +240,7 @@ describe('which bed suits which family', () => {
   it('says what the record cannot tell', () => {
     const recent = plot([one, two], { been: [grew('onion', one, 2026)] });
     expect(limitWords(recent)).toEqual([
-      'Nothing is written down before 2026, and what grew then could change it.',
+      'Nothing is recorded before 2026, so this could change.',
       'Nothing at all is written down for Bed 2, so what suits there is a guess.',
     ]);
     // A plan is no record of what grew.

@@ -59,8 +59,8 @@ function Findings({
     const count = compared.filter(({ use }) => use === 'counts').length;
     return (
       <p>
-        Type the lowest reading at each visit. From {READINGS_NEEDED} readings of cold nights on,
-        frost warnings go by your own plot instead of the area around it.
+        Add the lowest reading at each visit. After {READINGS_NEEDED} cold nights, frost warnings
+        will be based on your own plot.
         {compared.length > 0 && ` So far ${count} of ${READINGS_NEEDED} count.`}
       </p>
     );
@@ -73,22 +73,21 @@ function Findings({
       <p className="font-semibold">{learnedWords(learned)}.</p>
       {isLimited ? (
         <p>
-          Your last {readings} cold readings say more: they were {rangeWords(coldestC, warmestC)}.
-          The app goes no further than {differenceWords(tempC)}, because a thermometer{' '}
-          {tempC < 0 ? 'near the ground reads too cold' : 'by a wall or a shed reads too warm'}.
-          Check where yours hangs. Frost warnings and tonight’s low allow for{' '}
-          {degrees(Math.abs(tempC))}.
+          Your last {readings} cold readings were {rangeWords(coldestC, warmestC)}. Thermometers{' '}
+          {tempC < 0 ? 'near the ground read too cold' : 'by a wall or a shed read too warm'}, so
+          check where yours hangs. Frost warnings and tonight’s low allow for{' '}
+          {degrees(Math.abs(tempC))} at most.
         </p>
       ) : (
         <p>
-          That is the middle of your last {readings} cold readings, which were{' '}
-          {rangeWords(coldestC, warmestC)}. Frost warnings and tonight’s low allow for it.
+          Based on your last {readings} cold readings, {rangeWords(coldestC, warmestC)}. Frost
+          warnings and tonight’s low allow for it.
         </p>
       )}
       {isOther && (
         <p>
-          The frost dates that sowing goes by have not changed. Your readings fit the kind of plot
-          called “{kindLabel(kind)}”, which you can choose in Settings under Frost dates.
+          Your sowing dates haven’t changed. Your readings fit the kind of plot called “
+          {kindLabel(kind)}”. To use that, go to Settings, Frost dates.
         </p>
       )}
     </div>

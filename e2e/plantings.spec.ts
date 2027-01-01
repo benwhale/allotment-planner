@@ -253,7 +253,7 @@ test('the bed of what is growing is put right, and it can fail on a day', async 
   await growing(page).click();
   await page.getByRole('button', { name: 'It is in another bed' }).click();
   const where = page.getByRole('dialog', { name: 'Which bed are the leeks in?' });
-  await expect(where.getByText('This puts a slip right')).toBeVisible();
+  await expect(where.getByText('Use this to fix a mistake')).toBeVisible();
   await expect(where.getByRole('button', { name: /^Bed 8/ })).toHaveCount(0);
   await where.getByRole('button', { name: /^Bed 5/ }).click();
   await expect(sheet(page).getByText('80 leeks.')).toBeVisible();

@@ -210,7 +210,7 @@ describe('the way onto the home screen', () => {
     const backup = screen.getByRole('button', { name: 'Make a backup' });
     const steps = screen.getByRole('list', { name: 'Steps' });
     expect(backup.compareDocumentPosition(steps)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByText(/The app on your home screen keeps its own records/)).toBeTruthy();
+    expect(screen.getByText(/The app on your home screen won’t have these records/)).toBeTruthy();
     cleanup();
     show(<InstallHelp hasRecords={false} />);
     expect(screen.queryByRole('button', { name: 'Make a backup' })).toBeNull();

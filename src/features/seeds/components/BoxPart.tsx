@@ -35,8 +35,7 @@ export function BoxPart({
   if (packets.length === 0) {
     return (
       <EmptyState icon={PackageOpen} title="Your seed box is empty" action={add}>
-        Add the packets you have. You can then see which of them can be sown now, and which are too
-        old to count on.
+        Add your packets to see what you can sow now and what’s too old.
       </EmptyState>
     );
   }

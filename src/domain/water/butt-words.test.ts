@@ -229,9 +229,7 @@ describe('a tip', () => {
     expect(say({})).toBe(
       'One filling is about 2 good soaks of a bed. There is no room for it there, as the plot is now.',
     );
-    expect(say({ hasNoBeds: true })).toBe(
-      'Draw your beds first. Then the app can say where it would stand best.',
-    );
+    expect(say({ hasNoBeds: true })).toBe('Draw your beds first to see the best place for it.');
   });
 
   it('calls a shed the shed, unless it has a name of its own', () => {

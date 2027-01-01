@@ -106,8 +106,8 @@ function SeparateRecords({ way }: { way: Way }) {
         </Button>
       }
     >
-      The app {placeFor(way)} keeps its own records. Make a backup here first
-      {isMac ? '' : ', save it to Files'}, and restore it there, in Settings under Backup.
+      The app {placeFor(way)} won’t have these records. Make a backup here
+      {isMac ? '' : ', save it to Files'}, then restore it there in Settings, under Backup.
     </Notice>
   );
 }

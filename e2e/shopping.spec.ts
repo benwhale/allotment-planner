@@ -11,8 +11,8 @@ test('What to buy adds up what the plan needs besides seed, and keeps what is ti
     await page.getByRole('button', { name: crop, exact: true }).click();
   }
   await page.getByRole('button', { name: 'Draft my plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Use this plan', exact: true }).click();
-  await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+  await page.getByRole('button', { name: 'Apply this plan', exact: true }).click();
+  await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
 
   await page.goto('./#/plan');
   await page.getByRole('button', { name: /^What to buy/ }).click();

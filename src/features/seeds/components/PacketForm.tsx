@@ -138,7 +138,7 @@ export function PacketForm({
         />
         <TextField
           label={`How many ${countWord(stock, before)}`}
-          hint="Only if you have counted. Then the list can say when it is too little for your plan."
+          hint="Optional. Add a count to see if you have enough for your plan."
           error={badCount ? 'Use a whole number, such as 40.' : undefined}
           inputMode="numeric"
           autoComplete="off"

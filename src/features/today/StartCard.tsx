@@ -15,8 +15,7 @@ export function StartCard() {
       title={records.trees.length > 0 ? 'Only your trees so far' : 'Nothing is growing yet'}
       action={<Button onClick={() => navigate('/plot')}>Open the plot</Button>}
     >
-      Tap a bed there and choose Plant. Sowing, planting and picking then show here when their time
-      comes.
+      Tap a bed and choose Plant. Your jobs will show here when they’re due.
     </EmptyState>
   );
 }

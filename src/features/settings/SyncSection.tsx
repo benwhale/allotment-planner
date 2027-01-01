@@ -40,7 +40,7 @@ const problems: Record<SyncProblem, string> = {
 const photoProblems: Record<PhotoProblem, string> = {
   unreachable:
     'Photos did not get through this time. Your records did, and photos are tried again.',
-  full: 'There is no room for more photos on the sync service. New ones stay on the device that has them. Your records are not affected.',
+  full: 'The sync service is full, so new photos stay on the device that has them. Your records aren’t affected.',
   'update-needed':
     'A photo comes from a newer version of the app. Close the app here and open it again to update it.',
   failed:
@@ -162,8 +162,8 @@ function Join({ open, onClose }: { open: boolean; onClose: () => void }) {
             : {})}
         />
         <p>
-          This device becomes a copy of the other one. Everything in the app here is replaced, apart
-          from photos, and that can’t be undone. Save a backup first if you might want it back.
+          This replaces everything here except photos with a copy of the other device. It can’t be
+          undone, so save a backup first if you might want it back.
         </p>
         <Button variant="secondary" onClick={() => void run(() => backUp(today))} disabled={isBusy}>
           Save a backup
@@ -215,8 +215,8 @@ function Paired({ code, lastSyncedAt }: { code: string; lastSyncedAt: number | n
           <p className="text-small font-semibold">Pairing code</p>
           <p className="text-lead font-semibold select-all">{code}</p>
           <p className="text-small text-ink-muted">
-            Type it into Settings on your other device. Keep it to yourself, because whoever has it
-            can read and change your records. Write it down somewhere safe as well.
+            Type this into Settings on your other device. Anyone with it can read and change your
+            records, so keep it private. Write it down somewhere safe.
           </p>
           <Button icon={Copy} variant="secondary" onClick={() => void copy()}>
             Copy the code
@@ -245,8 +245,8 @@ function Paired({ code, lastSyncedAt }: { code: string; lastSyncedAt: number | n
       >
         <p>
           {where === 'here'
-            ? 'This device keeps its records, but no longer gets changes from the others or sends its own. To pair it again you need the code, and its records are then replaced.'
-            : 'The encrypted copy on the sync service is deleted. Each device keeps its own records and goes on by itself.'}
+            ? 'This device keeps its records but stops syncing. To pair it again you’ll need the code, and its records will be replaced.'
+            : 'Deletes the encrypted copy on the sync service. Each device keeps its own records.'}
         </p>
       </ConfirmDialog>
     </div>

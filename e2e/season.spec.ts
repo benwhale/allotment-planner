@@ -51,8 +51,8 @@ test('a season, from choosing the crops to choosing them again', async ({
     await press(page, 'Tomato, outdoor');
     await press(page, 'Draft my plan');
     await expect(page.getByText('All your 4 crops have a place.')).toBeVisible();
-    await press(page, 'Use this plan');
-    await expect(page.getByText('What you chose for 2027 is in your beds.')).toBeVisible();
+    await press(page, 'Apply this plan');
+    await expect(page.getByText('2027 crops have a bed.')).toBeVisible();
   });
 
   await test.step('in spring, the plan becomes jobs, and the jobs become crops', async () => {

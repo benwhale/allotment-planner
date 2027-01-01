@@ -57,7 +57,7 @@ export function ShapeSection({ target }: SheetProps) {
   if (!found) return null;
   const { thing, layout } = found;
   if (thing.record.locked) {
-    return <p>Locked, so that it stays as it is. Unlock it to change its shape.</p>;
+    return <p>It’s locked. Unlock it to change its shape.</p>;
   }
   const { shape } = thing;
   const form = isFreed(thing, freed) ? 'own' : formOf(shape);

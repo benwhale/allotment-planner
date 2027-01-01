@@ -34,12 +34,7 @@ export function Finder({
       />
       {!name && <p>Type a few letters of the variety or the crop, such as “nantes” or “leek”.</p>}
       {found.length > 0 && <Suggestions suggestions={found} onPick={onPick} />}
-      {name && found.length === 0 && (
-        <p>
-          The library has no “{name}”. That is fine: say which crop it is, and it goes in under that
-          name.
-        </p>
-      )}
+      {name && found.length === 0 && <p>“{name}” isn’t in the library. Which crop is it?</p>}
       {name && (
         <Button
           variant={found.length > 0 ? 'quiet' : 'primary'}

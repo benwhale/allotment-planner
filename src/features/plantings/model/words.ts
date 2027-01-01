@@ -141,7 +141,7 @@ export function sowingGapWords({
   const days = sowings.flatMap(({ plan }) => plan[firstStage(wish.method)]?.from ?? []);
   const gaps = days.slice(1).map((day, i) => daysBetween(days[i] as ISODate, day));
   const apart = `Start them ${listOf(gaps.map(String))} ${gaps.at(-1) === 1 ? 'day' : 'days'} apart.`;
-  return `${apart} A crop grows more slowly in the cold, so evenly spaced sowings would not be ready evenly.`;
+  return `${apart} Crops grow more slowly in the cold, so the gaps aren’t even.`;
 }
 
 /** 'Sow indoors from 13 to 27 Feb', or 'Sow indoors now' */

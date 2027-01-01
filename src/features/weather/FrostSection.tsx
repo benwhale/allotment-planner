@@ -196,10 +196,10 @@ function Source({ years }: { years: number | undefined }) {
   const text = years
     ? `Each dot is one of the last ${years} years near your plot.`
     : status === 'no-location'
-      ? 'These are typical dates for inland Britain. Say where your plot is to see its own.'
+      ? 'These are typical dates for inland Britain. Add your plot’s location to see your own.'
       : refreshing
-        ? 'Working out your own dates from 30 years of weather. Until then these are typical ones.'
-        : '30 years of local weather have not loaded yet. Until then these are typical dates.';
+        ? 'These are typical dates. Your own are being worked out now.'
+        : 'These are typical dates. Your local weather hasn’t loaded yet.';
   return <p className="text-small text-ink-muted">{text}</p>;
 }
 

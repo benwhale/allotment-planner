@@ -139,8 +139,8 @@ export function PlotSheet({
               That is about {compassPoint(heading)}, so north is {placeOfNorth(heading)}.
             </p>
             <p className="text-small text-ink-muted">
-              Stand on the plot and point your phone the way that the top of the map goes. Its
-              compass shows this number.
+              Stand on the plot and point your phone towards the top of the map. Enter the number
+              its compass shows.
             </p>
           </div>
         </Card>

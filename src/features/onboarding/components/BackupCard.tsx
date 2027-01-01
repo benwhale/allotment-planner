@@ -44,9 +44,8 @@ export function BackupCard() {
       }
     >
       {due.last === null
-        ? 'Everything that you have entered is only on your own devices.'
-        : `The last one was ${formatAgo(due.last, Date.now())}. What you have entered since is only on your own devices.`}{' '}
-      Keep the file somewhere else, for example in an email to yourself.
+        ? 'Your records are only on your own devices. Keep a copy somewhere else, such as in an email to yourself.'
+        : `Your last backup was ${formatAgo(due.last, Date.now())}. Save a new one somewhere else, such as in an email to yourself.`}
     </Notice>
   );
 }

@@ -138,9 +138,7 @@ function Choices({
         })}
       </div>
       {now.length > 0 && (
-        <p role="status">
-          Logged for today. Tap one again to say more, change the day or remove it.
-        </p>
+        <p role="status">Logged for today. Tap it again to change or remove it.</p>
       )}
       <AdviceList advice={oncePerRule(warnings.flat())} today={today} />
     </>

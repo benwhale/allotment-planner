@@ -93,7 +93,7 @@ export function CropStrip({ strip, waiting, hand, hands, season, hasPlans }: Str
           <div className={cn(ROW, 'px-4')}>
             <p className="flex-1">
               {hasPlans
-                ? `Everything on your list for ${season} has a bed.`
+                ? `Everything on your ${season} list has a bed.`
                 : `Your list for ${season} is empty. Add what you want to grow.`}
             </p>
             <Button variant="secondary" onClick={() => show({ what: 'crops' })}>

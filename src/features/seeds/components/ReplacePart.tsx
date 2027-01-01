@@ -92,7 +92,7 @@ export function ReplacePart({
   if (shown.length === 0) {
     return (
       <EmptyState icon={ListChecks} title="Nothing to replace">
-        What is used up or too old shows here, and what you plan to grow and have no seed for.
+        Any seed you need to buy will show here.
       </EmptyState>
     );
   }

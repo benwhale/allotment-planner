@@ -51,9 +51,9 @@ describe('the draft in a line', () => {
   });
 
   it('compares the list with the plot', () => {
-    expect(words(4, 0, 6.8, 8.1)).toContain('about 7 beds, and you have about 8 beds free.');
-    expect(words(4, 3, 11, 8)).toContain('about 11 beds, and you only have about 8 beds free.');
-    expect(words(1, 0, 0.5, 1)).toContain('about half a bed, and you have about one bed free.');
+    expect(words(4, 0, 6.8, 8.1)).toContain('about 7 beds and have about 8 beds free.');
+    expect(words(4, 3, 11, 8)).toContain('about 11 beds and have about 8 beds free.');
+    expect(words(1, 0, 0.5, 1)).toContain('about half a bed and have about one bed free.');
   });
 });
 
@@ -178,7 +178,7 @@ describe('a crop without a place', () => {
       'No bed has room for it from about late May to late Sep. There is room for a little of it in Bed 2.',
     );
     const full = 'No bed has room for it from about late May to late Sep.';
-    expect(why({ reasons })).toBe(`${full} As a must it would choose before the others.`);
+    expect(why({ reasons })).toBe(`${full} Make it a must-have to place it first.`);
     expect(why({ reasons, item: { ...item, mustHave: true } })).toBe(full);
     expect(why({})).toBe('There is no bed for it.');
   });
@@ -187,7 +187,7 @@ describe('a crop without a place', () => {
     const rotation = { kind: 'rotation' as const, group: 'allium', lastYear: 2026, minGapYears: 3 };
     const rot = { kind: 'soil-disease' as const, problemId: 'onion-white-rot', untilYear: 2036 };
     expect(why({ why: 'avoid', reasons: [rotation, rot] })).toBe(
-      'Every bed that it could go in has had a disease of it.',
+      'Every bed it could go in has had a disease it can catch.',
     );
     expect(why({ why: 'avoid' })).toBe('The soil is not ready for it in any bed.');
   });

@@ -211,7 +211,7 @@ test('a locked bed stays where it is until it is unlocked', async ({ page }) => 
   await expect(page.getByTestId('edit-handles')).toBeVisible();
   await press(page, 'Show more');
   await press(page, 'Lock');
-  await expect(sheet(page).getByText(/^Locked, so that it stays as it is/)).toBeVisible();
+  await expect(sheet(page).getByText(/^It’s locked/)).toBeVisible();
   await lowerSheet(page);
   await expect(page.getByTestId('edit-handles')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Move right by 10 cm' })).toBeHidden();

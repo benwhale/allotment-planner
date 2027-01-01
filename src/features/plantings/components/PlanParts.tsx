@@ -83,8 +83,8 @@ export function GiveUpPlan(props: PlanProps & { all: readonly Grown[] }) {
     <Card title="If you change your mind">
       <p>
         {canTakeOut
-          ? `Out of the bed, ${isMix ? 'they go' : 'it goes'} back on your grow list until you know where. Dropping ${isMix ? 'them takes them' : 'it takes it'} off the list as well.`
-          : `Nothing has been sown, so dropping ${isMix ? 'them' : 'it'} leaves no trace.${wanted && !bed ? ' It goes off your grow list as well.' : ''}`}
+          ? `Take ${isMix ? 'them' : 'it'} out of the bed and ${isMix ? 'they go' : 'it goes'} back on your grow list. Drop ${isMix ? 'them and they come' : 'it and it comes'} off the list too.`
+          : `Nothing’s been sown, so dropping ${isMix ? 'them removes them' : 'it removes it'} completely.${wanted && !bed ? ' It goes off your grow list as well.' : ''}`}
         {lost && ` ${lost}`}
       </p>
       {guests.length > 0 && (

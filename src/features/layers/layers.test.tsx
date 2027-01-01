@@ -288,7 +288,7 @@ describe('Moisture', () => {
   it('says what it needs before it can tell anything', async () => {
     await makeBeds({});
     expect(await keyOf('moisture')).toEqual([]);
-    expect(screen.getByText('Say in Settings where your plot is, to see this.')).toBeTruthy();
+    expect(screen.getByText('Add your plot’s location in Settings to see this.')).toBeTruthy();
     expect(await linesOf('moisture')).toEqual([['Bed 1', 'Not known']]);
   });
 });

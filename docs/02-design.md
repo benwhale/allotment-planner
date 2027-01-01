@@ -280,7 +280,7 @@ One month at a time, for the twelve months from this one, with a bar under each 
 
 ### 4.8 Crops and the seed box
 
-**Plan has two views** (`PlanScreen`). *My year* opens first. It has a sentence on how far the plan has got ("Your draft has a place for 18 of your 20 crops. Nothing is planned until you use it."), and one button, which is always the next step: "Draft my plan", "Open my draft", "Plan the empty beds" or "Change my plan" (4.10). So a draft that was made before is found again without knowing where it is kept. Under it is the year bed by bed (4.7b), with the plot as it is drafted or planned one tap away, or beside it on a computer. Then come the grow list, the sowing calendar, the rotation and the free ground, each a page of its own. *Crops* has "All crops" and "Your seeds". In the list each crop says whether there is seed for it, and how good that still is. A magnifying glass in the title bar of My year leads to the search. A feature adds a page or a choice with `under` on its `planView`.
+**Plan has two views** (`PlanScreen`). *My year* opens first. It has a sentence on how far the plan has got ("Your draft fits 18 of your 20 crops. Open it to change it or apply it."), and one button, which is always the next step: "Draft my plan", "Open my draft", "Plan the empty beds" or "Change my plan" (4.10). So a draft that was made before is found again without knowing where it is kept. Under it is the year bed by bed (4.7b), with the plot as it is drafted or planned one tap away, or beside it on a computer. Then come the grow list, the sowing calendar, the rotation and the free ground, each a page of its own. *Crops* has "All crops" and "Your seeds". In the list each crop says whether there is seed for it, and how good that still is. A magnifying glass in the title bar of My year leads to the search. A feature adds a page or a choice with `under` on its `planView`.
 
 **Crops** is the catalogue (`#/crops`), with an "Add to seed box" action on each variety. A variety that is in the box shows its packets, and the action goes once one of them is good. The crop picker in "Add planting" (4.2) is a shorter list of its own over the same search, so both find the same crops.
 
@@ -386,7 +386,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 
 **Step 2: the draft.** It is there at once, because it is worked out on the phone.
 
-- Every button says under it what it does: "Puts these crops in your plan, with dates and jobs. You can undo it."
+- Every button says under it what it does: "Adds these crops, dates and jobs to your plan. You can undo it."
 - A line sums it up ("18 of your 20 crops have a place"). Under it is the calendar of the beds (4.7b), with what is drafted dashed. A tap on a bed opens its sheet, with a row for each crop, in the order in which they go in: how much of the bed, from when to when, and after which other crop ("Half the bed for about 40 leeks, Jul to Feb, after the early potatoes"). The row shows the two strongest things that speak for the place, everything small that speaks against it, such as squash after squash, and every caution as a stamp. A crop with a caution has a triangle on the calendar, so no serious drawback waits unseen behind a tap.
 - "On the plot" shows a picture of the plot in place of the calendar, and on a computer it is beside it. It has the crops of the draft in their beds, each with its name on its ground where that fits, after the name of the bed if there is room for both. A bed where a name does not fit, or with a caution about one of its crops, has a tile for each in place of the names. All of them are dashed like everything that is not real yet (5.2), beside what stands there already. The strip of the year changes the day that it shows, as in the sketch, so that one crop can be seen after another. A tap on a bed opens the same sheet.
 - A tap on a row opens the sheet of that crop: when it is sown, planted out and picked, everything that speaks for the place and against it, a sentence each, and the actions in the table below.
@@ -407,7 +407,7 @@ The owner asked for "some form of automatic planting suggestion if I give you a 
 | Try other beds | Finds other beds for everything that is not locked, wherever that does about as well. Undo brings the last one back. |
 | Draft again | Works out everything that is not locked from the start, such as after new crops or new records. |
 
-**Using it.** "Use this plan" turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. "Use this bed", in the sheet of a bed, does so for one. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
+**Using it.** "Apply this plan" turns the draft into plans with their dates and jobs, in one step that a single Undo takes back, and shows them on the plot in the sketch (4.2), where each can be dragged on. "Apply this bed only", in the sheet of a bed, does so for one. From then on they are plans like any other, which can be changed, moved and taken out again. The list then shows them as in the plan, and the draft has only what is left. A plan that is taken out of its bed is back on the list, and can be drafted again.
 
 **What it weighs.** First, that every crop finds a place, and the must-haves before the others. Then what would harm a crop, and last what does it good:
 
@@ -425,7 +425,7 @@ Reasons are shown with the strongest first. A caution is always shown, and never
 **Sharing, space and seed.** The owner asked for beds "sharing" and not "just monoculture", for enough from the list first and others suggested "if there's still space", and for the seed they have to be used "when sensible".
 
 - A quick crop, such as radish or lettuce, goes where there is room among a slow one, or into ground that is free before or after it. It never costs a main crop its place. Its row says so: "Among the courgettes with room for about 40 radishes".
-- "Space left" is about the ground that the draft leaves, which the calendar shows. "Suggest crops for it" lists each piece, with up to three crops that are not on the list. "Add" puts one on the list and in the draft. Nothing is added by itself.
+- "Space left" is about the ground that the draft leaves, which the calendar shows. "Suggest crops" lists each piece, with up to three crops that are not on the list. "Add" puts one on the list and in the draft. Nothing is added by itself.
 - "Seed for it" says for which crops the seed box has what they need, and lists what to get and why. With an empty box it lists all of it. While it is only a draft, the list waits behind "Show what to get". It does not order anything or remind anybody.
 - "Rearrange what isn’t started", under "More ways to change it", takes the plans that nobody has begun back into the draft, at the places that they have. What is sown or planted stays, and so does what is too late to start again or has a note. The button and the message name those. It has one Undo.
 - Using the draft stays on this page. It then says that everything is in the beds, with what seed to get, the way to the plot, and "Rearrange what isn’t started" as a button of its own. So a plan can be changed at any point in the season from the place where it was made.
@@ -614,6 +614,8 @@ The four seed states: Good and Use this year are outlined stamps, and Test first
 ### 5.4 Words
 
 Plain UK English. Sentence case. Verbs on buttons ("Water all", "Plant", "Log harvest"). States as words people use: Wet, Fine, Water soon, Water today, and Dry for a bed that can wait for rain. Dates as "Thu 14 May" and ranges as "late Jul to Oct". Say "about" for estimates. Empty states do a job: "Nothing is due today. Next: sow broad beans from Tue 9 Mar."
+
+Say what to do, or what the reader gets, and leave out how the app works it out. Talk to them as "you", with contractions. Where a button answers it, ask a question: "There's still free space in your draft. Want some suggestions?" A draft is *applied*, never "used", so the button, the heading and every sentence about it say the same. Keep every fact in a warning about losing data.
 
 Write whole short sentences. No middle dots joining facts, no arrows on buttons or links, no emoji, no capitals for emphasis. A number always has its unit and its noun: "4 cans", "3 mm of rain".
 

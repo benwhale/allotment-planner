@@ -88,7 +88,7 @@ export function limitWords({
   return [
     // The longest gap is three years, so it asks about the two seasons before.
     ...(since !== undefined && since > season - 2
-      ? [`Nothing is written down before ${since}, and what grew then could change it.`]
+      ? [`Nothing is recorded before ${since}, so this could change.`]
       : []),
     ...(blank.length > 0
       ? [`Nothing at all is written down for ${names(blank)}, so what suits there is a guess.`]

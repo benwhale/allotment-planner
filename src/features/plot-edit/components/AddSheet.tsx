@@ -35,7 +35,7 @@ export function AddSheet({
       onSizeChange={setSize}
       peek={
         <p className="text-small text-ink-muted">
-          It lands near the middle of the map, ready to move.
+          It goes near the middle of the map. Move it where you want it.
         </p>
       }
     >
@@ -57,7 +57,7 @@ export function AddPanel({ layout }: { layout: MapLayout }) {
   return (
     <StandingPanel
       title="Add to the plot"
-      subtitle="It lands near the middle of the map, ready to move."
+      subtitle="It goes near the middle of the map. Move it where you want it."
     >
       <Kinds layout={layout} onChoose={choose} />
     </StandingPanel>

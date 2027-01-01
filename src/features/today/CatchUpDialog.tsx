@@ -136,10 +136,7 @@ export function CatchUpDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        <p>
-          Say what became of each, and roughly when. Leave out what you don’t know, and it stays on
-          your list.
-        </p>
+        <p>What happened to each one, and roughly when? Skip any you’re not sure of.</p>
         <ul aria-label="Overdue jobs" className="divide-y divide-line">
           {jobs.map((job) => {
             const [first] = job.tasks;
@@ -165,7 +162,7 @@ export function CatchUpDialog({
                 />
                 {questionOf(first) && (
                   <p className="text-small">
-                    If you did this, tap it on your list: it needs an answer first.
+                    Did this one? Tap it on your list to answer a question first.
                   </p>
                 )}
                 {isWhen && (
