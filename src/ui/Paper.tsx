@@ -64,11 +64,14 @@ export function PaperSection({ title, children }: { title: string; children: Rea
 export function PaperRow({
   title,
   aside,
+  notes = [],
   hasLine = true,
 }: {
   title: string;
   /** By when. */
   aside?: string;
+  /** What to know while doing it, such as how deep. Each starts a line of its own, and is not bold. */
+  notes?: readonly string[];
   /** Without it, twice as much goes on a page. */
   hasLine?: boolean;
 }) {
@@ -84,6 +87,11 @@ export function PaperRow({
             </>
           )}
         </span>
+        {notes.map((note) => (
+          <span key={note} className="block text-small print:text-label print:font-normal">
+            {note}
+          </span>
+        ))}
         {hasLine && <span aria-hidden className="block h-6 border-b border-line print:h-[18px]" />}
       </span>
     </li>
