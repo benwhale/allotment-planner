@@ -4,7 +4,7 @@
  */
 import { addDays, daysBetween, yearOf } from '../dates';
 import { groupBy } from '../group-by';
-import { expectationOf, isPerennial, isRoughly, perennialSeasons } from '../schedule';
+import { expectationOf, isDate, isPerennial, isRoughly, perennialSeasons } from '../schedule';
 import { yearlyWindow } from '../schedule/anchors';
 import type { Crop, Harvest, ISODate, Observation, Planting, Variety } from '../types';
 import { widthOf } from './estimate';
@@ -86,7 +86,10 @@ function resultOf({ planting, ctx }: Grown): Result | null {
   const before: Planting = {
     ...planting,
     actual: Object.fromEntries(started),
-    ...(pinned && { pinned: pinned.filter(({ stage }) => STARTS.some((s) => s === stage)) }),
+    // What warmth explains of the plan is no news about the plot.
+    ...(pinned && {
+      pinned: pinned.filter((pin) => !isDate(pin) || STARTS.some((s) => s === pin.stage)),
+    }),
   };
   const then: ForecastContext = { ...ctx, today: picked, record: undefined };
   const e = expectationOf(before, then);

@@ -13,6 +13,9 @@ import {
 } from './reflow';
 import type { Lead, MovableStage, Plan, StoredPlan } from './resolve';
 
+/** How much later warmth makes a harvest stays known, for when the user lets go of a date of theirs. */
+const isSetOn = (pin: Pin, stage: StageKey): boolean => pin.stage === stage && isDate(pin);
+
 /**
  * The dates to store so that `stage` is due in `when`, and stays there. All else that the user set is
  * stored as it was, so moving a date and moving it back changes nothing. For a stage that has
@@ -28,7 +31,7 @@ export function editWindow(
   const plan: Plan = { ...base.stored, [stage]: when };
   const root = rootStage(plan);
   const start = root && !isPerennial(ctx.crop) ? plan[root]?.from : undefined;
-  const others = base.pins.filter((pin) => pin.stage !== stage);
+  const others = base.pins.filter((pin) => !isSetOn(pin, stage));
   const pinnedBy = (lead: Lead): Pin[] => [...others, { stage, ...lead, ...(start && { start }) }];
   // The lead it needs is what it would be put back by without one, if nothing after it cut it short.
   const bare = pinnedBy({ sooner: 0, hardenDays: 0 });
@@ -55,7 +58,7 @@ export function resetWindow(
 ): StoredPlan {
   const base = basePlan(planting, ctx);
   const plan: Plan = { ...base.stored };
-  const pinned = base.pins.filter((pin) => pin.stage !== stage);
+  const pinned = base.pins.filter((pin) => !isSetOn(pin, stage));
   if (stage !== rootStage(plan)) {
     delete plan[stage];
     const when = modelled(stage, plan, base.choice, base.frost);

@@ -643,6 +643,24 @@ describe('repeat sowings', () => {
       expect(starts(more)[4]).toBe('2027-05-31');
     });
 
+    it('goes on from the last of them while nobody knows the warmth, as far apart', () => {
+      const kept = keptOf(series({ start: { from: '2027-03-27', to: '2027-03-27' } }));
+      const more = { kept, start: undefined, repeat: { everyDays: 14, times: 6 } };
+      for (const there of [at, place()]) {
+        const p = series(more, there);
+        expect(p.sowings).toHaveLength(6);
+        expect(keptOf(p).slice(0, 4)).toEqual(kept);
+        expect(starts(p)).toEqual([...starts(p)].sort());
+        expect(new Set(starts(p)).size).toBe(6);
+        expect(daysApart(p.sowings, p.wish.method)).toBe(14);
+        expect(
+          allSowings(p, there)
+            .slice(0, 6)
+            .map(({ plan }) => plan),
+        ).toEqual(p.sowings.map(({ plan }) => plan));
+      }
+    });
+
     it('says until which month there is something to pick', () => {
       const all = allSowings(series(), at);
       const ends = pickingEnds(all);

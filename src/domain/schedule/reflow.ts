@@ -280,8 +280,10 @@ export function modelled(
   plan: Plan,
   choice: CropChoice,
   frost: FrostDates,
+  lateDays?: number,
 ): DateWindow | undefined {
-  const harvest = (first?: DateWindow) => harvestPlan(choice, startsOf(plan), frost, first);
+  const harvest = (first?: DateWindow) =>
+    harvestPlan(choice, startsOf(plan), frost, first, lateDays);
   const sowing = plan.sowIndoors ?? plan.sowDirect;
   switch (stage) {
     case 'prickOut':
@@ -446,7 +448,7 @@ function timelineOf(
   };
 
   const engine = (stage: StageKey, from: Plan) =>
-    modelled(stage, from, choice, frost) ?? (plan[stage] as DateWindow);
+    modelled(stage, from, choice, frost, own[stage]?.shiftDays) ?? (plan[stage] as DateWindow);
   const overtaken = new Set<StageKey>();
   const isPinned = (stage: StageKey) =>
     own[stage] !== undefined && own[stage].shiftDays === undefined && !overtaken.has(stage);
@@ -480,9 +482,8 @@ function timelineOf(
     let when = engine(stage, expected);
     // The user may expect the first of it as late as the season ends as a rule.
     if (stage === 'lastHarvest' && first && isPinned('firstHarvest')) when = notBefore(when, first);
-    const set = own[stage];
-    if (set?.shiftDays !== undefined) when = move(when, set.shiftDays);
-    else if (set && stage === 'firstHarvest') when = putBack(set.when, move(when, -set.sooner));
+    const set = own[stage]?.shiftDays === undefined ? own[stage] : undefined;
+    if (set && stage === 'firstHarvest') when = putBack(set.when, move(when, -set.sooner));
     else if (set && began && set.when.to < began) overtaken.add(stage);
     else if (set) when = set.when;
     settle(stage, after ? notBefore(when, day(after)) : when, false);

@@ -5,6 +5,7 @@ import type { Warmth } from '../weather/warmth';
 import { later } from './anchors';
 import { type CropChoice, firstStage, harvestSeason, isPerennial } from './crop';
 import { goesByWarmth, growingOf } from './pace';
+import { isDate } from './reflow';
 import {
   cropsBeforeFrost,
   harvestPlan,
@@ -47,7 +48,10 @@ export interface SuccessionOptions {
    * at even gaps: what is sown in the cold takes longer, so the next sowing catches it up.
    */
   warmth?: Warmth | null | undefined;
-  /** The first sowing as it is planned, where that is known. A picking that is pinned stays as it is. */
+  /**
+   * The first sowing as it is planned, where that is known. A picking that is pinned stays as it is,
+   * and without `warmth` the other sowings are picked as much later as this one.
+   */
   first?: StoredPlan | undefined;
 }
 
@@ -89,6 +93,9 @@ export function successionPlan(
   const known = first ?? { plan: sownOn(firstSow), pinned: [] };
   const pickings = warmth ? pickingsOf(choice, known, warmth, frost, season) : null;
 
+  // Without the warmth, what is known of the sowing before is the best guess for the next ones.
+  const carried = known.pinned.find((pin) => !isDate(pin))?.shiftDays ?? 0;
+
   const sowings: RepeatSowing[] = [{ index: 0, date: firstSow, ...(pickings?.first ?? known) }];
   let stoppedBySeason = false;
   let date = firstSow;
@@ -109,10 +116,9 @@ export function successionPlan(
     }
     date = next;
     const usual = sownOn(date);
-    const { plan, pinned } = pickings?.settled(interval * index, usual) ?? {
-      plan: usual,
-      pinned: [],
-    };
+    const { plan, pinned } =
+      pickings?.settled(interval * index, usual) ??
+      shifted(choice, { plan: usual, pinned: [] }, carried, frost);
     if (!cropsBeforeFrost(choice, plan, frost)) {
       stoppedBySeason = true;
       break;
@@ -128,6 +134,22 @@ const isBroughtOnByWarmth = (choice: CropChoice): boolean =>
   !isPerennial(choice.crop) &&
   choice.crop.category !== 'green-manure' &&
   harvestSeason(choice) === null;
+
+/** The plan with its picking so many days after the day that the library has. */
+function shifted(
+  choice: CropChoice,
+  { plan, pinned }: StoredPlan,
+  shiftDays: number,
+  frost: FrostDates,
+): StoredPlan {
+  if (shiftDays === 0 || !plan.firstHarvest) return { plan, pinned };
+  const start = plan[firstStage(choice.method)]?.from;
+  const pin: Pin = { stage: 'firstHarvest', sooner: 0, shiftDays, ...(start && { start }) };
+  return {
+    plan: { ...plan, ...harvestPlan(choice, plan, frost, undefined, shiftDays) },
+    pinned: [...pinned, pin],
+  };
+}
 
 /**
  * When sowings are picked, if the days in the library hold for one that is early in the usual time.
@@ -158,23 +180,7 @@ function pickingsOf(
   };
   const pickedOn = (plan: Plan): ISODate =>
     addDays(midpoint(plan.firstHarvest as DateWindow), shiftOf(plan));
-  /** The plan with its picking so many days later. */
-  const moved = ({ plan, pinned }: StoredPlan, shift: number): StoredPlan => {
-    if (shift === 0 || !plan.firstHarvest) return { plan, pinned };
-    const { from, to } = plan.firstHarvest;
-    const when = { from: addDays(from, shift), to: addDays(to, shift) };
-    const start = plan[firstStage(choice.method)]?.from;
-    const pin: Pin = {
-      stage: 'firstHarvest',
-      sooner: 0,
-      shiftDays: shift,
-      ...(start && { start }),
-    };
-    return {
-      plan: { ...plan, ...harvestPlan(choice, plan, frost, when) },
-      pinned: [...pinned, pin],
-    };
-  };
+  const moved = (stored: StoredPlan, shift: number) => shifted(choice, stored, shift, frost);
 
   const isSet = known.pinned.some(({ stage }) => HARVESTS.includes(stage));
   const first = isSet ? known : moved(known, shiftOf(known.plan));
@@ -214,8 +220,14 @@ export function mostSowings(
   frost: FrostDates,
   firstSow: ISODate,
   intervalDays: number,
-  known: Pick<SuccessionOptions, 'warmth' | 'first'> = {},
+  {
+    already = 0,
+    ...known
+  }: Pick<SuccessionOptions, 'warmth' | 'first'> & {
+    /** How many there are before the first of these. */
+    already?: number;
+  } = {},
 ): RepeatSowing[] {
-  const options = { ...known, firstSow, intervalDays, count: MOST_SOWINGS };
+  const options = { ...known, firstSow, intervalDays, count: MOST_SOWINGS - already };
   return successionPlan(choice, frost, options).sowings;
 }

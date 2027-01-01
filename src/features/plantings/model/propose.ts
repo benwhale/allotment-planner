@@ -410,14 +410,19 @@ export function allSowings(
   { crop, variety, wish, sowings }: Proposal,
   { frost, warmth }: Pick<Place, 'frost' | 'warmth'>,
 ): Pick<Sowing, 'plan'>[] {
-  const [begun] = sowings;
-  const first = begun?.plan[firstStage(wish.method)]?.from;
+  const last = sowings.at(-1);
+  const from = last?.plan[firstStage(wish.method)]?.from;
+  if (!last || !from) return sowings.slice(0, 1);
   const { everyDays } = wish.repeat ?? usualRepeat(crop);
   const choice = { crop, variety, method: wish.method };
   // Sowings that are so many days apart stay so until somebody changes that.
   const goesByDays = sowings.length > 1 && !isSpacedByWarmth(sowings);
-  const known = { warmth: goesByDays ? null : warmth, first: begun };
-  return first ? mostSowings(choice, frost, first, everyDays, known) : sowings.slice(0, 1);
+  const [, ...more] = mostSowings(choice, frost, from, everyDays, {
+    warmth: goesByDays ? null : warmth,
+    first: last,
+    already: sowings.length - 1,
+  });
+  return [...sowings, ...more];
 }
 
 /** A month in which the last sowing would be picked, and how many sowings it takes. */

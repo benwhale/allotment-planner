@@ -10,6 +10,8 @@ import {
   methodOf,
   midpoint,
   type Plan,
+  planFrom,
+  resetWindow,
   successionPlan,
 } from '.';
 import { frost } from './test-crops';
@@ -137,8 +139,30 @@ describe('a harvest that is shifted', () => {
   it('gives way to a day that somebody chooses', () => {
     const when = { from: '2027-07-20', to: '2027-07-20' };
     const chosen = editWindow(stored, 'firstHarvest', when, ctx);
-    expect(chosen.pinned).toHaveLength(1);
     expect(asPlanned({ ...stored, ...chosen }, ctx).firstHarvest).toEqual(when);
+    expect(expectationOf({ ...stored, ...chosen }, ctx).get('firstHarvest')?.pinned).toBe(true);
+    const moved = editWindow({ ...stored, ...chosen }, 'firstHarvest', when, ctx);
+    expect(moved.pinned).toHaveLength(2);
+    const reset = resetWindow({ ...stored, ...moved }, 'firstHarvest', ctx);
+    expect(reset).toEqual({ plan: stored.plan, pinned: stored.pinned });
+  });
+
+  it('ends with the first frost for a tender crop, however cold it is before that', () => {
+    const beans = cropNamed('dwarf-french-bean');
+    const method = methodOf(beans, 'direct-sow');
+    const sown = { from: '2027-07-30', to: '2027-07-30' };
+    const shift = { stage: 'firstHarvest' as const, sooner: 0, shiftDays: 25, start: sown.from };
+    const plan = planFrom({ crop: beans, method }, sown, frost);
+    const due = asPlanned(
+      { plan, pinned: [shift], actual: {}, methodId: 'direct-sow' },
+      { crop: beans, frost, today: '2027-07-01' },
+    );
+    const before = asPlanned(
+      { plan, pinned: [], actual: {}, methodId: 'direct-sow' },
+      { crop: beans, frost, today: '2027-07-01' },
+    );
+    expect((due.firstHarvest?.from ?? '') > (before.firstHarvest?.from ?? '')).toBe(true);
+    expect(due.lastHarvest?.to).toBe(before.lastHarvest?.to);
   });
 });
 

@@ -139,22 +139,23 @@ export function repeated(
   // Once they are to be further apart than they were, or closer together, only the first stays.
   const kept = before.slice(0, (apart ?? everyDays) === everyDays ? times : 1);
   const known = kept.length > 0 ? kept : isFixed ? [first] : [];
-  // More of those that are so many days apart go on in the same way.
-  const goesByDays = kept.length > 1 && !isSpacedByWarmth(kept);
+  const last = kept.length > 1 ? (kept.at(-1) as Dated) : first;
   const { sowings } = successionPlan(choice, frost, {
-    firstSow: start,
+    // More of those that there are go on from the last of them, in the same way.
+    firstSow: last.plan[firstStage(choice.method)]?.from ?? start,
     intervalDays: everyDays,
-    count: times,
-    warmth: goesByDays ? null : warmth,
-    first,
+    count: times - Math.max(0, kept.length - 1),
+    warmth: kept.length > 1 && !isSpacedByWarmth(kept) ? null : warmth,
+    first: last,
   });
-  const others = sowings.slice(known.length).map(({ plan, pinned }) => planned(plan, pinned));
-  const [begun] = sowings;
+  const [begun, ...rest] = sowings;
+  const others = rest.map(({ plan, pinned }) => planned(plan, pinned));
+  if (kept.length > 1) return [...kept, ...others];
   // One that is sown again is picked when the warmth says, as the others are.
-  if (known.length === 1 && others.length > 0 && begun) {
+  if (begun && (others.length > 0 || known.length === 0)) {
     return [{ ...first, plan: begun.plan, pinned: begun.pinned }, ...others];
   }
-  return [...known, ...others];
+  return known;
 }
 
 function together(first: Slot, sowings: readonly Slot[], { bed }: Place): Slot {

@@ -175,12 +175,12 @@ export function RepeatPart({
       />
       {repeat && (
         <>
-          {weekly && (
+          {weekly && weekly.from(plants) > 0 && (
             <Stepper
               label={`${capital(weekly.unit)} a week`}
               value={weekly.from(plants)}
               min={1}
-              max={Math.max(1, weekly.from(proposal.mostPlants))}
+              max={Math.max(weekly.from(plants), weekly.from(proposal.mostPlants))}
               onChange={(aWeek) => {
                 const count = weekly.plants(aWeek);
                 onChange({
@@ -189,7 +189,7 @@ export function RepeatPart({
               }}
             />
           )}
-          {end && ends.length > 1 && (
+          {end && ends.length > 1 && times > 1 && (
             <SelectField
               label="Keep picking until"
               value={end.month}

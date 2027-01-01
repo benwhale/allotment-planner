@@ -259,13 +259,15 @@ export function planFrom(
 
 /**
  * The stages from the first harvest on, for a crop started as `starts` says. When the first harvest
- * is known, or was moved by the user, `first` makes the rest follow from that.
+ * is known, or was moved by the user, `first` makes the rest follow from that. `lateDays` is by how
+ * many days warmth puts it after the library's own, which frost ends all the same.
  */
 export function harvestPlan(
   choice: CropChoice,
   starts: Plan,
   frost: FrostDates,
   first?: DateWindow,
+  lateDays = 0,
 ): Plan {
   const { crop } = choice;
   const root = starts.sowIndoors ?? starts.sowDirect ?? starts.plantOut;
@@ -290,7 +292,7 @@ export function harvestPlan(
   if (crop.category === 'green-manure') return { clear: ready };
 
   const { durationDays } = crop.harvest;
-  let begin = first ?? ready;
+  let begin = first ?? { from: addDays(ready.from, lateDays), to: addDays(ready.to, lateDays) };
   let end = { from: addDays(begin.from, durationDays), to: addDays(begin.to, durationDays) };
   if (withVariety(crop, choice.variety).hardiness === 'tender') {
     // Frost ends it, even before there is anything to pick: see `cropsBeforeFrost`.
