@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PlotFrost } from '../frost';
 import {
   aPlanting,
   firstEarlyPotato,
@@ -21,16 +22,20 @@ const planted = (crop: Crop, over: Partial<New<Planting>> = {}) =>
   aRow({ ...aPlanting(crop, { bedId: '1', ...over }), id: over.cropId ?? crop.id });
 
 interface Night {
+  frostSettings?: PlotFrost;
   on?: string;
   minC?: Record<string, number>;
   hour?: number;
   cover?: Cover;
 }
 
-function watch(plantings: Planting[], { on = today, minC, hour, cover = 'open' }: Night = {}) {
+function watch(
+  plantings: Planting[],
+  { on = today, minC, hour, cover = 'open', frostSettings }: Night = {},
+) {
   const cold = minC ?? { [tonight]: -1 };
   const plot = records({ beds: [aBed('1', { cover }), aBed('2')], plantings });
-  const view = outlook({ today: on, weather: forecast(on, cold), hour });
+  const view = outlook({ today: on, weather: forecast(on, cold), hour, frostSettings });
   const found = frostWatch(frostRisks(placePlantings(plot, view), view));
   if (!found) return null;
   const { title, text } = frostWords(found, namesOf(plot), on);
@@ -59,6 +64,17 @@ describe('which plants a frost would harm', () => {
     const planned = planted(runnerBean);
     expect(watch([...hardy, indoors, planned])).toBeNull();
     expect(watch([out], { minC: {} })).toBeNull();
+  });
+
+  it('goes by what a thermometer on the plot has taught, and says so', () => {
+    const learned = { tempC: -2.5, readings: 6, coldestC: -4, warmestC: -1 };
+    const frostSettings = { microclimate: 'average' as const, learned };
+    const minC = { [tonight]: 2.5 };
+    expect(watch([out], { minC })).toBeNull();
+    expect(watch([out], { minC, frostSettings })).toMatchObject({
+      title: 'Frost tonight',
+      text: 'Down to about 0 °C. Your plot gets about 3 °C colder than the forecast, and this allows for it. Cover the outdoor tomatoes in Bed 1 with fleece before dark.',
+    });
   });
 
   it('says nothing when the weather is not known', () => {

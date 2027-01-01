@@ -1,7 +1,7 @@
 /** Every job on the plot: from the plantings, the soil, the trees and the user's own list. */
 import { conditionTasks } from '../condition';
 import { addDays } from '../dates';
-import { AIR_FROST_C, frostOutlook } from '../frost';
+import { AIR_FROST_C, frostOutlook, type PlotFrost } from '../frost';
 import { area, overlapFraction } from '../geometry';
 import {
   cropNoun,
@@ -36,7 +36,6 @@ import type {
   Crop,
   CustomTask,
   FrostDates,
-  FrostSettings,
   Harvest,
   ISODate,
   Planting,
@@ -68,7 +67,7 @@ export interface PlotOutlook {
   today: ISODate;
   /** The plot's own dates, before any cover. */
   frost: FrostDates;
-  frostSettings?: FrostSettings | undefined;
+  frostSettings?: PlotFrost | undefined;
   /** Without it nothing waits for the weather. */
   weather?: readonly WeatherDay[] | undefined;
   /** The hour now at the plot. */

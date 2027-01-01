@@ -1,4 +1,4 @@
-import { CloudOff, MapPin } from 'lucide-react';
+import { CloudOff, MapPin, Thermometer } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useSetting } from '@/db';
@@ -20,7 +20,7 @@ const STALE_MS = 12 * 3_600_000;
 
 /** What it is like out there. The rain of the last week and the days ahead are a tap away. */
 export function WeatherCard() {
-  const { today, hour, plot, records } = useDay();
+  const { today, hour, frostSettings, records } = useDay();
   const { status, days, problem, age, updatedAt } = useWeather();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
@@ -40,7 +40,7 @@ export function WeatherCard() {
   }
 
   const now = { date: today, hour };
-  const sky = skyWords(days, now, plot.frost, windUnit);
+  const sky = skyWords(days, now, frostSettings, windUnit);
   const timeline = buildTimeline({
     weather: days,
     rainReadings: records.rainReadings,
@@ -85,7 +85,7 @@ export function WeatherCard() {
           />
         </div>
         <List label="The week ahead">
-          {weekAhead(days, today, plot.frost, windUnit).map(
+          {weekAhead(days, today, frostSettings, windUnit).map(
             ({ date, name, conditions, sky, gusts, rainMm, probPct }) => (
               <ListRow
                 key={date}
@@ -111,6 +111,14 @@ export function WeatherCard() {
             ),
           )}
         </List>
+        <Button
+          variant="secondary"
+          icon={Thermometer}
+          className="mt-4"
+          onClick={() => navigate('/thermometer')}
+        >
+          Your thermometer
+        </Button>
         <div className="mt-3 text-small text-ink-muted">
           {age && <p>Updated {age}.</p>}
           <a

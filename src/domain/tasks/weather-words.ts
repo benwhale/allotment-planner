@@ -1,8 +1,8 @@
 /** The weather as a gardener asks for it: what it is like out there, tonight's low, and the rain. */
 import { addDays, daysBetween } from '../dates';
-import { nightLow } from '../frost';
+import { nightLow, type PlotFrost } from '../frost';
 import { formatDay, formatWind } from '../reasons';
-import type { FrostSettings, ISODate, WeatherDay, WindUnit } from '../types';
+import type { ISODate, WeatherDay, WindUnit } from '../types';
 import { NOTABLE_MM, type Timeline } from '../water';
 import {
   type Conditions,
@@ -42,7 +42,7 @@ export interface SkyWords {
 export function skyWords(
   days: readonly WeatherDay[],
   now: PlotTime,
-  frost?: FrostSettings,
+  frost?: PlotFrost,
   windUnit?: WindUnit,
 ): SkyWords | null {
   const isEvening = now.hour >= EVENING_HOUR;
@@ -79,7 +79,7 @@ export interface DayAhead {
 export function weekAhead(
   days: readonly WeatherDay[],
   today: ISODate,
-  frost?: FrostSettings,
+  frost?: PlotFrost,
   windUnit?: WindUnit,
 ): DayAhead[] {
   return Array.from({ length: 7 }, (_, n) => addDays(today, n + 1)).flatMap((date, n) => {

@@ -1,3 +1,4 @@
+import { Thermometer } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Screen, useToday } from '@/app/shell';
@@ -58,6 +59,16 @@ export function LogScreen() {
         actions={actions}
         onPick={(id) => navigate(`/log/${id}`, { state: depth ? { depth: depth + 1 } : null })}
       />
+      {/* It is about the whole plot, so it is not one of the things that have a place. */}
+      <Button
+        variant="secondary"
+        icon={Thermometer}
+        block
+        className="mt-3"
+        onClick={() => navigate('/thermometer')}
+      >
+        Thermometer reading
+      </Button>
     </Screen>
   );
 }
