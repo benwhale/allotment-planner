@@ -1,20 +1,27 @@
+import { Thermometer } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { repo, usePlot } from '@/db';
 import { monthOf, onYear, yearOf } from '@/domain/dates';
 import {
   type FrostRange,
   frostDates,
   frostRanges,
+  type LearnedCold,
+  learnedWords,
   type Microclimate,
   microclimates,
 } from '@/domain/frost';
 import { formatRange } from '@/domain/reasons';
 import type { FrostDates, FrostSettings, ISODate, MonthDay } from '@/domain/types';
+import { usePlotFrost } from '@/services/weather/cold-readings';
 import { usePlotTime, useWeather } from '@/services/weather/hooks';
+import { List, ListRow } from '@/ui/Card';
 import { DateDots, type DateMark } from '@/ui/DateDots';
 import { Loading } from '@/ui/EmptyState';
 import { SwitchRow, TextField } from '@/ui/Fields';
 import { SegmentedControl } from '@/ui/SegmentedControl';
+import { kinds } from './kinds';
 
 /** '5 May', which a line never breaks in two. */
 const dayOf = (date: ISODate) => formatRange({ from: date, to: date }).replace(' ', '\u00A0');
@@ -196,23 +203,14 @@ function Source({ years }: { years: number | undefined }) {
   return <p className="text-small text-ink-muted">{text}</p>;
 }
 
-const kinds: { value: Microclimate; label: string; where: string }[] = [
-  {
-    value: 'frost-pocket',
-    label: 'Frost pocket',
-    where: 'Low ground, or a hedge or wall that stops cold air from draining away.',
-  },
-  { value: 'average', label: 'Average', where: 'Open and fairly level, like most plots.' },
-  { value: 'sheltered', label: 'Sheltered', where: 'In a town, or warmed by walls and buildings.' },
-];
-
 /** What the choice does, in the numbers that the calculation uses. */
-function effectOf(kind: Microclimate): string {
+function effectOf(kind: Microclimate, learned: LearnedCold | undefined): string {
   const { springDays, tempC } = microclimates[kind];
-  if (springDays === 0) return '';
+  const nights = learned ? ` ${learnedWords(learned)}, by your thermometer.` : '';
+  if (springDays === 0) return nights;
   const [spring, autumn] = springDays > 0 ? ['later', 'earlier'] : ['earlier', 'later'];
   const [days, degrees] = [Math.abs(springDays), Math.abs(tempC)];
-  return ` Frost ends ${days} days ${spring} and starts ${days} days ${autumn}, and nights count as ${degrees} °C ${tempC < 0 ? 'colder' : 'warmer'}.`;
+  return ` Frost ends ${days} days ${spring} and starts ${days} days ${autumn}${learned ? `.${nights}` : `, and nights count as ${degrees} °C ${tempC < 0 ? 'colder' : 'warmer'}.`}`;
 }
 
 function PlotKind({
@@ -222,6 +220,8 @@ function PlotKind({
   value: Microclimate;
   onChange: (kind: Microclimate) => void;
 }) {
+  const learned = usePlotFrost()?.learned;
+  const navigate = useNavigate();
   const where = kinds.find((k) => k.value === value)?.where;
   return (
     <div className="flex flex-col gap-1">
@@ -234,8 +234,16 @@ function PlotKind({
       />
       <p className="text-small text-ink-muted">
         {where}
-        {effectOf(value)}
+        {effectOf(value, learned)}
       </p>
+      <List label="Thermometer">
+        <ListRow
+          icon={Thermometer}
+          title="Your thermometer"
+          detail="Its lowest readings teach the frost warning what your plot is like."
+          onSelect={() => navigate('/thermometer')}
+        />
+      </List>
     </div>
   );
 }

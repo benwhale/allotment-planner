@@ -1,5 +1,6 @@
 /** Fields that the forms of the journal share. */
 import type { ISODate } from '@/domain/types';
+import { Chip } from '@/ui/Chip';
 import { SelectField, TextField } from '@/ui/Fields';
 import { More } from '@/ui/More';
 import { everything, type Place, type Things } from '../model/entries';
@@ -47,6 +48,60 @@ export function PlaceField({
     />
   );
 }
+
+/** The same in more places. Each gets an entry of its own, and all are one step to undo. */
+export function AlsoField({
+  place,
+  value,
+  journal: { beds, trees },
+  onChange,
+}: {
+  /** Where it is in the first place. */
+  place: Place;
+  value: readonly Place[];
+  journal: Things;
+  onChange: (also: Place[]) => void;
+}) {
+  const first = fieldValue(place);
+  const chosen = value.map(fieldValue);
+  const others = [
+    ...beds.map(({ id, name }) => ({ place: { bedId: id }, name })),
+    ...trees.map(({ id, name }) => ({ place: { treeId: id }, name })),
+  ].filter((one) => fieldValue(one.place) !== first);
+  if (others.length === 0) return null;
+  return (
+    <More label="It was in other places too" isOpen={value.length > 0}>
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-small font-semibold">Also in</legend>
+        <div className="flex flex-wrap gap-2">
+          {others.map((one) => {
+            const key = fieldValue(one.place);
+            const isOn = chosen.includes(key);
+            return (
+              <Chip
+                key={key}
+                selected={isOn}
+                onClick={() =>
+                  onChange(
+                    isOn
+                      ? value.filter((other) => fieldValue(other) !== key)
+                      : [...value, one.place],
+                  )
+                }
+              >
+                {one.name}
+              </Chip>
+            );
+          })}
+        </div>
+      </fieldset>
+    </More>
+  );
+}
+
+/** Those that are not where it is in the first place, which can have been changed since. */
+export const elsewhere = (place: Place | null, also: readonly Place[]): Place[] =>
+  place ? also.filter((other) => fieldValue(other) !== fieldValue(place)) : [];
 
 /** Today, unless somebody says otherwise. */
 export function DayField({

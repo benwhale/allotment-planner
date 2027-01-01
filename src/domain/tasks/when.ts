@@ -52,6 +52,17 @@ export function doneAnswers(
   ];
 }
 
+/** It can have been this much later than the day that is given for it so far. */
+const LATER_DAYS = 30;
+/** Two months in all, so that a wrong guess can be put right in one tap. */
+const SPAN_DAYS = 61;
+
+/** When something was started, around the day that is given for it so far, the earliest first. */
+export function startAnswers(around: ISODate, today: ISODate): WhenAnswer[] {
+  const to = earlier(addDays(around, LATER_DAYS), today);
+  return partsOfMonths(addDays(to, -SPAN_DAYS), to).slice(-MOST_PARTS);
+}
+
 /** How far back most people notice that something has died. */
 const LOOK_BACK_DAYS = 28;
 /** More recent than this is as good as today, or a day that they know. */

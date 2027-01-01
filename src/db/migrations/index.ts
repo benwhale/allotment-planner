@@ -15,6 +15,7 @@ import { noDigBeds } from './014-no-dig-beds';
 import { packetPhotos } from './015-packet-photos';
 import { coldReadings } from './016-cold-readings';
 import { earlierPlaces } from './017-earlier-places';
+import { shiftedHarvests } from './018-shifted-harvests';
 
 export interface Migration {
   /** 1, 2, 3 … in order, never reused and never edited after release. */
@@ -51,4 +52,5 @@ export const migrations: readonly Migration[] = [
   packetPhotos,
   coldReadings,
   earlierPlaces,
+  shiftedHarvests,
 ];

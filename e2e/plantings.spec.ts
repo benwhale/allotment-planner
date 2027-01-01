@@ -419,6 +419,24 @@ test('a crop that is in the ground already is dated from the day it was sown', a
   ]);
 });
 
+test('a sowing can be dated about right, and exactly after all', async ({ page }) => {
+  await goToDate(page, '2026-12-24');
+  await choose(page, 'Bed 5', 'Broad bean');
+  await sheet(page).getByRole('radio', { name: 'Growing now' }).check();
+  await sheet(page).getByLabel('Sown on').fill('2026-11-10');
+  await sheet(page).getByRole('button', { name: 'I only know roughly' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Early Nov' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await sheet(page).getByRole('button', { name: 'Mid Nov' }).click();
+  await sheet(page).getByRole('button', { name: 'I know the day' }).click();
+  await expect(sheet(page).getByLabel('Sown on')).toHaveValue('2026-11-15');
+  await sheet(page).getByRole('button', { name: 'I only know roughly' }).click();
+  await save(page).click();
+  await expect(growing(page)).toHaveText([/Sown outdoors about mid Nov\. /]);
+});
+
 test('a few plants are counted one by one', async ({ page }) => {
   await goToDate(page, '2027-05-10');
   await choose(page, 'Bed 5', 'Tomato, outdoor');

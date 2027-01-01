@@ -2,7 +2,7 @@ import { PackageOpen } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Screen } from '@/app/shell';
-import type { Crop, New, SeedPacket } from '@/domain/types';
+import type { Crop, SeedPacket } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { type Box, useSeedBox } from '../data';
@@ -10,7 +10,7 @@ import { draftOf, newDraft } from '../model/draft';
 import { packetTitle } from '../model/words';
 import { type Named, pathToEditPacket, pathToNewPacket, SEEDS, useLeave } from '../paths';
 import { say, unsay } from '../say';
-import { savePacket } from '../writes';
+import { type Filled, savePacket } from '../writes';
 import { CropFinder, Finder } from './Finder';
 import { PacketForm } from './PacketForm';
 
@@ -72,11 +72,11 @@ function NewPacket({
   const [isSaving, setIsSaving] = useState(false);
   // Links from elsewhere in the app name a variety by its id.
   const name = crop.varieties.find(({ id }) => id === variety)?.name ?? variety;
-  const save = async (packet: New<SeedPacket>, goOn: () => void) => {
+  const save = async (filled: Filled, goOn: () => void) => {
     setIsSaving(true);
     try {
-      const said = `${packetTitle(crop, packet)} added to the box`;
-      const { packetId, historyId } = await savePacket(said, packet);
+      const said = `${packetTitle(crop, filled.packet)} added to the box`;
+      const { packetId, historyId } = await savePacket(said, filled);
       goOn();
       say(said, historyId, {
         otherAction: { label: 'Change it', run: () => navigate(pathToEditPacket(packetId)) },
@@ -99,18 +99,18 @@ function NewPacket({
           Change crop
         </Button>
       }
-      actions={(packet, isReady) => (
+      actions={(filled, isReady) => (
         <>
           <Button
             disabled={isSaving || !isReady}
-            onClick={() => void save(packet, () => leave(steps + 1, SEEDS))}
+            onClick={() => void save(filled, () => leave(steps + 1, SEEDS))}
           >
             Add to the box
           </Button>
           <Button
             variant="secondary"
             disabled={isSaving || !isReady}
-            onClick={() => void save(packet, () => leave(steps, pathToNewPacket()))}
+            onClick={() => void save(filled, () => leave(steps, pathToNewPacket()))}
           >
             Add it, then another
           </Button>
@@ -146,11 +146,11 @@ export function EditPacketPage() {
 function EditPacket({ box, crop, packet }: { box: Box; crop: Crop; packet: SeedPacket }) {
   const leave = useLeave();
   const [isSaving, setIsSaving] = useState(false);
-  const save = async (changed: New<SeedPacket>) => {
+  const save = async (changed: Filled) => {
     setIsSaving(true);
     try {
-      const said = `${packetTitle(crop, changed)} changed`;
-      const { historyId } = await savePacket(said, changed, packet.id);
+      const said = `${packetTitle(crop, changed.packet)} changed`;
+      const { historyId } = await savePacket(said, changed, packet);
       leave(1, SEEDS);
       say(said, historyId);
     } finally {

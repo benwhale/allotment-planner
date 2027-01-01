@@ -14,8 +14,10 @@ import { Button } from '@/ui/Button';
 import { Card, List, ListRow } from '@/ui/Card';
 import { EmptyState, Loading } from '@/ui/EmptyState';
 import { LogIcon, TodayIcon } from '@/ui/icons';
-import { DayContext, useWorkedOutDay } from './day';
-import { useHeld } from './use-held';
+import { useCarry } from './carry';
+import { DayContext, type Day as DayOfPlot, useWorkedOutDay } from './day';
+import { type Ticks, useHeld } from './use-held';
+import { useVisit } from './visit';
 
 const LATER = '/today/later';
 const LATER_TITLE = 'No hurry';
@@ -106,7 +108,18 @@ export function LaterScreen() {
 function Day({ children }: { children: ReactNode }) {
   const [day, ticks] = useHeld(useWorkedOutDay());
   if (!day) return <Loading label="Working out the day" />;
-  return <DayContext value={{ ...day, ticks }}>{children}</DayContext>;
+  return (
+    <Visit day={day} ticks={ticks}>
+      {children}
+    </Visit>
+  );
+}
+
+/** Adds what somebody has said about their visit: how much they can carry, and how long they have. */
+function Visit({ day, ticks, children }: { day: DayOfPlot; ticks: Ticks; children: ReactNode }) {
+  const carry = useCarry(day.today, day.plot.defaults, day.poured);
+  const visit = useVisit(day, carry);
+  return <DayContext value={{ ...day, ...visit, ticks, carry }}>{children}</DayContext>;
 }
 
 const Cards = ({ cards }: { cards: readonly TodayCard[] }) =>

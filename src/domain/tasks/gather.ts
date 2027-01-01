@@ -1,7 +1,7 @@
 /** Every job on the plot: from the plantings, the soil, the trees and the user's own list. */
 import { conditionTasks } from '../condition';
 import { addDays } from '../dates';
-import { AIR_FROST_C, frostOutlook } from '../frost';
+import { AIR_FROST_C, frostOutlook, type PlotFrost } from '../frost';
 import { area, overlapFraction } from '../geometry';
 import {
   cropNoun,
@@ -36,7 +36,6 @@ import type {
   Crop,
   CustomTask,
   FrostDates,
-  FrostSettings,
   Harvest,
   ISODate,
   Planting,
@@ -68,7 +67,7 @@ export interface PlotOutlook {
   today: ISODate;
   /** The plot's own dates, before any cover. */
   frost: FrostDates;
-  frostSettings?: FrostSettings | undefined;
+  frostSettings?: PlotFrost | undefined;
   /** Without it nothing waits for the weather. */
   weather?: readonly WeatherDay[] | undefined;
   /** The hour now at the plot. */
@@ -286,6 +285,10 @@ function coversBed(task: Task): Task {
   return cover ? { ...task, action: { cover: cover as 'fleece' | 'mesh' | 'cloche' } } : task;
 }
 
+/** One of the jobs in the library that are for frosty nights only. */
+export const isForFrost = ({ kind, title }: Pick<Task, 'kind' | 'title'>): boolean =>
+  (kind === 'care' || kind === 'tree-care') && /\bfrosty?\b/i.test(title);
+
 /**
  * Jobs such as 'Protect blossom from frost' stand in the library for a whole season. They are worth
  * a line only when a frost is coming, and then once for each frost: tonight, or tomorrow night.
@@ -301,8 +304,7 @@ function onFrostyNights(
     ...(frostSettings && { frost: frostSettings }),
   }).filter((night) => night.date > today && night.date <= addDays(today, 2));
   return tasks.flatMap((task) => {
-    const isYearly = task.kind === 'care' || task.kind === 'tree-care';
-    if (!isYearly || !/\bfrosty?\b/i.test(task.title)) return [task];
+    if (!isForFrost(task)) return [task];
     const { from, to } = task.window;
     // Cold air has to reach a branch, while flowers near the ground are caught by a ground frost.
     const night = nights.find(

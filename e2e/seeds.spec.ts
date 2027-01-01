@@ -282,6 +282,39 @@ test('seeds that were counted go down by the number, and Undo puts it back', asy
   await expect(rows(page, 'In the box')).toHaveText([/^Courgette ‘Defender’2026, 7 seeds left/]);
 });
 
+test('a packet has photos, from the form or once it is in the box', async ({ page }) => {
+  const file = 'public/icons/apple-touch-icon.png';
+  const choose = async (name: string) => {
+    const choosing = page.waitForEvent('filechooser');
+    await press(page, name);
+    await (await choosing).setFiles(file);
+  };
+  await goToDate(page, '2027-03-01');
+  await page.goto('./#/seeds/new?crop=leek&variety=musselburgh');
+  await choose('Add a photo');
+  await expect(page.getByRole('img', { name: 'Photo 1' })).toBeVisible();
+  await press(page, 'Add to the box');
+  await putAway(page, 'Leek ‘Musselburgh’ added to the box');
+
+  await press(page, /^Leek ‘Musselburgh’/);
+  const packet = opened(page, 'Leek ‘Musselburgh’');
+  const small = packet.getByRole('button', { name: /^Open photo \d: Leek ‘Musselburgh’$/ });
+  await expect(small).toHaveCount(1);
+  await choose('Add another photo');
+  await expect(small).toHaveCount(2);
+  await small.last().click();
+  const large = page.getByRole('img', { name: 'Leek ‘Musselburgh’' });
+  await expect(large).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).last().click();
+  await expect(large).toBeHidden();
+
+  await packet.getByRole('button', { name: 'Edit' }).click();
+  await press(page, 'Take photo 1 away');
+  await press(page, 'Save');
+  // The packet is still open behind the form.
+  await expect(small).toHaveCount(1);
+});
+
 test('a line can be settled without buying anything', async ({ page }) => {
   await goToDate(page, '2027-03-01');
   await page.goto('./#/seeds/new?crop=carrot&variety=Nantes 2');
